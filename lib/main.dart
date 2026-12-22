@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() => runApp(const WorklyFarmApp());
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (supabaseConfigured) {
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabasePublishableKey);
+  }
+  runApp(const WorklyFarmApp());
+}
 
 class WorklyFarmApp extends StatelessWidget {
   const WorklyFarmApp({super.key});
@@ -23,22 +34,59 @@ class WorklyFarmApp extends StatelessWidget {
 }
 
 class FarmProduct {
-  const FarmProduct(this.name, this.category, this.price, this.unit, this.emoji, this.tag);
+  const FarmProduct({
+    required this.name,
+    required this.category,
+    required this.price,
+    required this.unit,
+    required this.emoji,
+    required this.tag,
+    this.id,
+  });
+
+  final String? id;
   final String name;
   final String category;
-  final int price;
+  final num price;
   final String unit;
   final String emoji;
   final String tag;
+
+  factory FarmProduct.fromMap(Map<String, dynamic> row) {
+    final categoryName = (row['categories'] is Map)
+        ? (row['categories']['name']?.toString() ?? 'Farm products')
+        : 'Farm products';
+    return FarmProduct(
+      id: row['id']?.toString(),
+      name: row['name']?.toString() ?? 'Farm product',
+      category: categoryName,
+      price: (row['price'] as num?) ?? 0,
+      unit: row['unit']?.toString() ?? 'kg',
+      emoji: _emojiFor(categoryName),
+      tag: 'Verified listing',
+    );
+  }
 }
 
-const products = <FarmProduct>[
-  FarmProduct('Premium Wheat', 'Grains', 2650, 'quintal', '🌾', 'Fresh harvest'),
-  FarmProduct('Basmati Rice', 'Grains', 4200, 'quintal', '🍚', 'Quality checked'),
-  FarmProduct('Groundnut', 'Oilseeds', 5800, 'quintal', '🥜', 'Direct from farm'),
-  FarmProduct('Fresh Onion', 'Vegetables', 24, 'kg', '🧅', 'New arrival'),
-  FarmProduct('Yellow Maize', 'Grains', 2250, 'quintal', '🌽', 'Bulk available'),
-  FarmProduct('Red Chilli', 'Spices', 145, 'kg', '🌶️', 'Sun dried'),
+String _emojiFor(String category) {
+  switch (category.toLowerCase()) {
+    case 'grains': return '🌾';
+    case 'pulses': return '🫘';
+    case 'fruits': return '🍎';
+    case 'vegetables': return '🥬';
+    case 'oilseeds': return '🥜';
+    case 'spices': return '🌶️';
+    default: return '🌱';
+  }
+}
+
+const demoProducts = <FarmProduct>[
+  FarmProduct(name: 'Premium Wheat', category: 'Grains', price: 2650, unit: 'quintal', emoji: '🌾', tag: 'Fresh harvest'),
+  FarmProduct(name: 'Basmati Rice', category: 'Grains', price: 4200, unit: 'quintal', emoji: '🍚', tag: 'Quality checked'),
+  FarmProduct(name: 'Groundnut', category: 'Oilseeds', price: 5800, unit: 'quintal', emoji: '🥜', tag: 'Direct from farm'),
+  FarmProduct(name: 'Fresh Onion', category: 'Vegetables', price: 24, unit: 'kg', emoji: '🧅', tag: 'New arrival'),
+  FarmProduct(name: 'Yellow Maize', category: 'Grains', price: 2250, unit: 'quintal', emoji: '🌽', tag: 'Bulk available'),
+  FarmProduct(name: 'Red Chilli', category: 'Spices', price: 145, unit: 'kg', emoji: '🌶️', tag: 'Sun dried'),
 ];
 
 class FarmHomePage extends StatefulWidget {
@@ -52,7 +100,80 @@ class _FarmHomePageState extends State<FarmHomePage> {
   int tab = 0;
   String category = 'All';
   String query = '';
+  bool loading = false;
+  List<FarmProduct> products = demoProducts;
   final categories = const ['All', 'Grains', 'Pulses', 'Vegetables', 'Fruits', 'Oilseeds', 'Spices'];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProducts();
+  }
+
+  Future<void> _loadProducts() async {
+    if (!supabaseConfigured) return;
+    setState(() => loading = true);
+    try {
+      final rows = await Supabase.instance.client
+          .from('products')
+          .select('id,name,price,unit,categories(name)')
+          .eq('status', 'active')
+          .order('created_at', ascending: false);
+      if (!mounted) return;
+      setState(() => products = rows.map((row) => FarmProduct.fromMap(row)).toList());
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load live products. Showing sample catalogue.')),
+      );
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _addToCart(FarmProduct product) async {
+    if (!supabaseConfigured || product.id == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Connect Supabase and sign in to use the live cart.')),
+      );
+      return;
+    }
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) {
+      await _showAuth();
+      return;
+    }
+    try {
+      await client.from('cart_items').upsert({
+        'user_id': client.auth.currentUser!.id,
+        'product_id': product.id,
+        'quantity': 1,
+      }, onConflict: 'user_id,product_id');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cart update failed: $error')));
+      }
+    }
+  }
+
+  Future<void> _showAuth() async {
+    if (!supabaseConfigured) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add Supabase URL and publishable key to enable account sign-in.')),
+      );
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _AuthSheet(),
+    );
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,15 +191,15 @@ class _FarmHomePageState extends State<FarmHomePage> {
           Text('WORKLY FARM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
         ]),
         actions: [
-          IconButton(onPressed: () {}, icon: const Icon(Icons.location_on_outlined), tooltip: 'Choose location'),
-          IconButton(onPressed: () {}, icon: const Icon(Icons.shopping_cart_outlined), tooltip: 'Cart'),
+          IconButton(onPressed: _loadProducts, icon: const Icon(Icons.refresh), tooltip: 'Refresh products'),
+          IconButton(onPressed: _showAuth, icon: const Icon(Icons.person_outline), tooltip: 'Account'),
         ],
       ),
       body: IndexedStack(index: tab, children: [
         _home(filtered),
-        const _PlaceholderPage(icon: Icons.category_outlined, title: 'Categories', subtitle: 'Explore crops and farm essentials'),
-        const _PlaceholderPage(icon: Icons.receipt_long_outlined, title: 'My Orders', subtitle: 'Your purchases will appear here'),
-        const _PlaceholderPage(icon: Icons.person_outline, title: 'My Account', subtitle: 'Sign in to manage your account'),
+        _categoriesPage(),
+        const _OrdersPage(),
+        _AccountPage(onSignIn: _showAuth),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
@@ -94,81 +215,103 @@ class _FarmHomePageState extends State<FarmHomePage> {
   }
 
   Widget _home(List<FarmProduct> filtered) {
-    return CustomScrollView(slivers: [
-      SliverToBoxAdapter(child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-        child: TextField(
-          onChanged: (value) => setState(() => query = value),
-          decoration: InputDecoration(
-            hintText: 'Search wheat, rice, vegetables...',
-            prefixIcon: const Icon(Icons.search),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+    return RefreshIndicator(
+      onRefresh: _loadProducts,
+      child: CustomScrollView(slivers: [
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: TextField(
+            onChanged: (value) => setState(() => query = value),
+            decoration: InputDecoration(
+              hintText: 'Search wheat, rice, vegetables...',
+              prefixIcon: const Icon(Icons.search),
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            ),
           ),
-        ),
-      )),
-      SliverToBoxAdapter(child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            gradient: const LinearGradient(colors: [Color(0xFF145B32), Color(0xFF398B4E)]),
+        )),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: const LinearGradient(colors: [Color(0xFF145B32), Color(0xFF398B4E)]),
+            ),
+            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('FROM FARM TO YOU', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
+              SizedBox(height: 8),
+              Text('Buy fresh. Sell better.', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
+              SizedBox(height: 6),
+              Text('A marketplace built for Indian agriculture.', style: TextStyle(color: Colors.white)),
+            ]),
           ),
-          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('FROM FARM TO YOU', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, letterSpacing: 1.1)),
-            SizedBox(height: 8),
-            Text('Buy fresh. Sell better.', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900)),
-            SizedBox(height: 6),
-            Text('A marketplace built for Indian agriculture.', style: TextStyle(color: Colors.white)),
+        )),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            const Text('Shop by category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            TextButton(onPressed: () => setState(() => tab = 1), child: const Text('See all')),
           ]),
-        ),
-      )),
-      SliverToBoxAdapter(child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          const Text('Shop by category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          TextButton(onPressed: () => setState(() => tab = 1), child: const Text('See all')),
-        ]),
-      )),
-      SliverToBoxAdapter(child: SizedBox(height: 92, child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = categories[index];
-          final selected = category == item;
-          return ChoiceChip(label: Text(item), selected: selected, onSelected: (_) => setState(() => category = item));
-        },
-      ))),
-      SliverToBoxAdapter(child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: Text('Popular products', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-      )),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        sliver: SliverGrid(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => _ProductCard(product: filtered[index]),
-            childCount: filtered.length,
+        )),
+        SliverToBoxAdapter(child: SizedBox(height: 92, child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          scrollDirection: Axis.horizontal,
+          itemCount: categories.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final item = categories[index];
+            return ChoiceChip(
+              label: Text(item),
+              selected: category == item,
+              onSelected: (_) => setState(() => category = item),
+            );
+          },
+        ))),
+        SliverToBoxAdapter(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Row(children: [
+            const Expanded(child: Text('Popular products', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            if (loading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          ]),
+        )),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          sliver: SliverGrid(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _ProductCard(product: filtered[index], onAdd: () => _addToCart(filtered[index])),
+              childCount: filtered.length,
+            ),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.78,
+            ),
           ),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.78,
-          ),
         ),
-      ),
-      if (filtered.isEmpty) const SliverToBoxAdapter(child: Padding(
-        padding: EdgeInsets.all(30), child: Center(child: Text('No products found')),
-      )),
-    ]);
+        if (filtered.isEmpty) const SliverToBoxAdapter(child: Padding(
+          padding: EdgeInsets.all(30), child: Center(child: Text('No products found')),
+        )),
+      ]),
+    );
   }
+
+  Widget _categoriesPage() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: categories.where((item) => item != 'All').map((item) => Card(
+      child: ListTile(
+        leading: CircleAvatar(backgroundColor: const Color(0xFFE8F2E8), child: Text(_emojiFor(item))),
+        title: Text(item, style: const TextStyle(fontWeight: FontWeight.w700)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => setState(() { category = item; tab = 0; }),
+      ),
+    )).toList(),
+  );
 }
 
 class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product});
+  const _ProductCard({required this.product, required this.onAdd});
   final FarmProduct product;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -190,7 +333,7 @@ class _ProductCard extends StatelessWidget {
           Text('₹${product.price} / ${product.unit}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton.tonal(
-            onPressed: () {}, child: const Text('View product'),
+            onPressed: onAdd, child: const Text('Add to cart'),
           )),
         ],
       )),
@@ -198,8 +341,166 @@ class _ProductCard extends StatelessWidget {
   );
 }
 
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({required this.icon, required this.title, required this.subtitle});
+class _AuthSheet extends StatefulWidget {
+  const _AuthSheet();
+
+  @override
+  State<_AuthSheet> createState() => _AuthSheetState();
+}
+
+class _AuthSheetState extends State<_AuthSheet> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final fullName = TextEditingController();
+  bool registering = false;
+  bool busy = false;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    fullName.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (email.text.trim().isEmpty || password.text.length < 6 ||
+        (registering && fullName.text.trim().isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter valid details. Password must be at least 6 characters.')),
+      );
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final auth = Supabase.instance.client.auth;
+      if (registering) {
+        final response = await auth.signUp(
+          email: email.text.trim(),
+          password: password.text,
+          data: {'full_name': fullName.text.trim()},
+        );
+        if (mounted) {
+          final message = response.session == null
+              ? 'Account created. Check your email to confirm, then sign in.'
+              : 'Account created successfully.';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+          Navigator.pop(context);
+        }
+      } else {
+        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
+        if (mounted) Navigator.pop(context);
+      }
+    } on AuthException catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sign-in failed: $error')));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
+    child: SingleChildScrollView(child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(registering ? 'Create your account' : 'Welcome to Workly Farm',
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        const Text('Sign in to manage your cart and orders.'),
+        const SizedBox(height: 18),
+        if (registering) TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
+        if (registering) const SizedBox(height: 12),
+        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
+        const SizedBox(height: 12),
+        TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 characters)', border: OutlineInputBorder())),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: busy ? null : submit,
+          child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(registering ? 'Create account' : 'Sign in'),
+        ),
+        TextButton(
+          onPressed: busy ? null : () => setState(() => registering = !registering),
+          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Farm? Create account'),
+        ),
+      ],
+    )),
+  );
+}
+
+class _OrdersPage extends StatelessWidget {
+  const _OrdersPage();
+
+  @override
+  Widget build(BuildContext context) {
+    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
+      return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
+    }
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at').order('created_at', ascending: false),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
+        final rows = snapshot.data ?? [];
+        if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No orders yet', subtitle: 'Your purchases will appear here.');
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final row = rows[index];
+            return Card(child: ListTile(
+              title: Text('Order #${row['id'].toString().substring(0, 8)}'),
+              subtitle: Text(row['status'].toString()),
+              trailing: Text('₹${row['subtotal']}'),
+            ));
+          },
+        );
+      },
+    );
+  }
+}
+
+class _AccountPage extends StatelessWidget {
+  const _AccountPage({required this.onSignIn});
+  final VoidCallback onSignIn;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
+    return Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const CircleAvatar(radius: 34, child: Icon(Icons.person_outline, size: 36)),
+        const SizedBox(height: 14),
+        Text(user?.email ?? 'Welcome to Workly Farm', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(user == null ? 'Sign in to access your account and orders.' : 'Your account is connected.'),
+        const SizedBox(height: 18),
+        if (user == null)
+          FilledButton.icon(onPressed: onSignIn, icon: const Icon(Icons.login), label: const Text('Sign in / Register'))
+        else
+          OutlinedButton.icon(
+            onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+              if (context.mounted) (context as Element).markNeedsBuild();
+            },
+            icon: const Icon(Icons.logout), label: const Text('Sign out'),
+          ),
+        if (!supabaseConfigured)
+          const Padding(
+            padding: EdgeInsets.only(top: 18),
+            child: Text('Demo mode: add Supabase credentials to enable live accounts and catalogue.', textAlign: TextAlign.center),
+          ),
+      ]),
+    ));
+  }
+}
+
+class _EmptyPage extends StatelessWidget {
+  const _EmptyPage({required this.icon, required this.title, required this.subtitle});
   final IconData icon;
   final String title;
   final String subtitle;
