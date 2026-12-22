@@ -10,7 +10,6 @@ import 'delivery_portal.dart';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
-final ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,10 +25,8 @@ class WorklyFarmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: worklyThemeMode,
-      builder: (context, mode, _) => MaterialApp(
-        title: 'Workly Farm',
+    return MaterialApp(
+        title: 'WORKLY FARM',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.system,
         theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
