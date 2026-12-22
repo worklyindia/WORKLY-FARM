@@ -34,27 +34,11 @@ jobs:
           s = s.replace('android:label="Workly Farm"', 'android:label="WORKLY FARM"')
           p.write_text(s)
           PY
-      # Use PNG mipmap icons so Android builds do not depend on adaptive-icon XML generation.
       - name: Apply WORKLY FARM launcher logo
         run: |
           python3 -m venv .icon-venv
           .icon-venv/bin/pip install pillow
-          .icon-venv/bin/python - <<'PY
-          from pathlib import Path
-          from urllib.request import urlopen
-          from io import BytesIO
-          from PIL import Image, ImageDraw
-          url = "https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png"
-          source = Image.open(BytesIO(urlopen(url, timeout=30).read())).convert("RGBA")
-          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
-              out = Image.new("RGBA", (size,size), (23,107,58,255))
-              mark = source.copy()
-              mark.thumbnail((int(size*.82),int(size*.82)), Image.Resampling.LANCZOS)
-              out.alpha_composite(mark, ((size-mark.width)//2,(size-mark.height)//2))
-              dest = Path("android/app/src/main/res")/folder/"ic_launcher.png"
-              dest.parent.mkdir(parents=True,exist_ok=True)
-              out.save(dest)
-          PY
+          .icon-venv/bin/python .github/scripts/generate_launcher_icons.py
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
