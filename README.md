@@ -7,9 +7,9 @@ This is an independently implemented project. It does not copy source code, asse
 ## Apps and modules
 
 - **Customer Android app (Flutter):** catalogue, categories, search, account sign-in, cart starter and order history starter.
-- **Seller centre (in customer app):** seller application, admin approval status, product submission and seller product list.
+- **Seller centre (in customer app):** seller application, admin approval status, product photo upload, product listing and per-seller order fulfilment (confirm → pack → ship → delivered).
 - **Admin moderation (in customer app for admin accounts):** approve/reject seller applications and publish/reject products. A standalone web dashboard remains planned.
-- **Delivery module:** planned — assigned deliveries and proof of delivery.
+- **Delivery module:** not implemented yet — driver onboarding, dispatch assignment, live tracking and proof of delivery remain planned.
 
 ## Stack
 
@@ -36,4 +36,4 @@ Every push to `main` runs Flutter analysis, widget tests and a release APK build
 
 ## Not production-complete yet
 
-Online payment gateway (COD checkout is implemented), seller KYC document upload, product photo/video upload, standalone admin web dashboard, storage upload policies, delivery operations and end-to-end order tests remain unfinished. Seller and admin screens require the new migration 004. The initial migrations are a development foundation and must be applied to your own Supabase project before live data works.
+Online payment gateway (COD only), seller KYC, product video upload, standalone admin web dashboard, delivery-partner app/dispatch/live tracking, refunds/returns, notifications, production monitoring and end-to-end order tests remain unfinished. Apply every migration in filename order before using live features. The app has not yet passed a full end-to-end test against a configured Supabase project.
