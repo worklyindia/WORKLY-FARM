@@ -1018,7 +1018,7 @@ class _EmptyPage extends StatelessWidget {
           'pincode': pincode.text.trim(),
         },
       });
-      _refresh();
+      if (mounted) _refresh();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Order placed: ' + orderId.toString())));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout failed: ' + error.toString())));
