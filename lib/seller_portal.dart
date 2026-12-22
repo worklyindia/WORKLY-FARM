@@ -50,7 +50,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if (store.text.trim().isEmpty || owner.text.trim().isEmpty) { note('Store name and owner name are required.'); return; }
     setState(() => saving = true);
     try {
-      await db.from('seller_profiles').insert({'user_id': db.auth.currentUser!.id, 'store_name': store.text.trim(), 'owner_name': owner.text.trim(), 'state': stateName.text.trim(), 'district': district.text.trim(), 'address': address.text.trim(), 'verification_status': 'pending'});
+      await db.from('seller_profiles').insert({'user_id': db.auth.currentUser!.id, 'store_name': store.text.trim(), 'owner_name': owner.text.trim(), 'state': stateName.text.trim(), 'district': district.text.trim(), 'address': address.text.trim()});
       note('Seller application submitted for review.'); await _load();
     } catch (e) { note('Application failed: ' + e.toString()); }
     finally { if (mounted) setState(() => saving = false); }
