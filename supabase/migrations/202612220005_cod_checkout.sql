@@ -21,6 +21,13 @@ begin
     raise exception 'Complete delivery name, phone, address and pincode';
   end if;
 
+  -- Serialize checkout attempts for the same customer's cart before locking inventory.
+  perform c.id
+  from public.cart_items c
+  where c.user_id = v_user
+  order by c.id
+  for update;
+
   perform p.id
   from public.products p
   join public.cart_items c on c.product_id = p.id
