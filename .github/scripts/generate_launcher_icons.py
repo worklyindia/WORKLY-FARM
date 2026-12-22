@@ -3,7 +3,7 @@ from urllib.request import urlopen
 from io import BytesIO
 from PIL import Image
 
-LOGO_URL = "https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png"
+LOGO_URL = "https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_00000000dfec8211b8f88ea7ddb81e59.png"
 source = Image.open(BytesIO(urlopen(LOGO_URL, timeout=30).read())).convert("RGBA")
 for folder, size in [
     ("mipmap-mdpi", 48),
