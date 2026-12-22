@@ -4,12 +4,14 @@ import {createClient,SupabaseClient} from "@supabase/supabase-js";
 type Row=Record<string,any>;
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
-const ADMIN_EMAIL="gohilvishal7600@gmail.com";\nconst tables=["seller_profiles","products","orders","return_requests","delivery_assignments","payment_transactions"];
+const ADMIN_EMAIL="gohilvishal7600@gmail.com";
+const tables=["seller_profiles","products","orders","return_requests","delivery_assignments","payment_transactions"];
 export default function Home(){
  const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
  const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview"),[dark,setDark]=useState(false);
  const [data,setData]=useState<Record<string,Row[]>>({}),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{const saved=localStorage.getItem("workly-admin-theme");const initial=saved==="dark"||(saved===null&&window.matchMedia("(prefers-color-scheme: dark)").matches);setDark(initial);document.documentElement.dataset.theme=initial?"dark":"light";},[]);\n useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("workly-admin-theme",dark?"dark":"light");},[dark]);\n useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
+ useEffect(()=>{const saved=localStorage.getItem("workly-admin-theme");const initial=saved==="dark"||(saved===null&&window.matchMedia("(prefers-color-scheme: dark)").matches);setDark(initial);document.documentElement.dataset.theme=initial?"dark":"light";},[]);
+ useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("workly-admin-theme",dark?"dark":"light");},[dark]);\n useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
  async function load(){
   if(!db||!user)return;setBusy(true);
   const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).single();
