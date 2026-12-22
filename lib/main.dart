@@ -1101,34 +1101,108 @@ class _EmptyPage extends StatelessWidget {
   final String subtitle;
 
   @override
-  Widget build(BuildContext context) => Center(child: Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 54, color: const Color(0xFF176B3A)),
-      const SizedBox(height: 14),
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-    ]),
-  ));
-}).hasMatch(v.trim()) ? 'Enter valid 6-digit PIN' : null),
-            const SizedBox(height: 14),
-            const Align(alignment: Alignment.centerLeft, child: Text('Payment method', style: TextStyle(fontWeight: FontWeight.w800))),
-            RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'cod', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Cash on Delivery')),
-            RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'razorpay', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Online payment • UPI / Cards / Netbanking')),
-          ]),
-        ))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: Text(paymentMethod == 'cod' ? 'Place COD order' : 'Continue to payment')),
-        ],
-      )));
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 54, color: const Color(0xFF176B3A)),
+        const SizedBox(height: 14),
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+      ]),
+    ),
+  );
+}
+
+class _CartPage extends StatefulWidget {
+  const _CartPage();
+  @override
+  State<_CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<_CartPage> {
+  late Future<List<Map<String, dynamic>>> cartFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    cartFuture = _loadCart();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadCart() {
+    final db = Supabase.instance.client;
+    final user = db.auth.currentUser;
+    if (user == null) return Future.value([]);
+    return db.from('cart_items')
+      .select('id,quantity,products(id,name,price,unit)')
+      .eq('user_id', user.id);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() => cartFuture = _loadCart());
+  }
+
+  Future<void> _changeQuantity(String id, num quantity) async {
+    try {
+      if (quantity <= 0) {
+        await Supabase.instance.client.from('cart_items').delete().eq('id', id);
+      } else {
+        await Supabase.instance.client.from('cart_items').update({'quantity': quantity.toInt()}).eq('id', id);
+      }
+      _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cart update failed: $e')));
+    }
+  }
+
+  Future<void> _checkout() async {
+    final name = TextEditingController();
+    final phone = TextEditingController();
+    final address = TextEditingController();
+    final district = TextEditingController();
+    final state = TextEditingController(text: 'Gujarat');
+    final pin = TextEditingController();
+    final key = GlobalKey<FormState>();
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Delivery address'),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: key,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  _addressField(name, 'Full name'),
+                  _addressField(phone, 'Mobile number', keyboard: TextInputType.phone),
+                  _addressField(address, 'House / street / area', maxLines: 2),
+                  _addressField(district, 'District / city'),
+                  _addressField(state, 'State'),
+                  _addressField(pin, '6-digit PIN code', keyboard: TextInputType.number, validator: (v) =>
+                    v == null || !RegExp(r'^\\d{6}$').hasMatch(v.trim()) ? 'Enter valid 6-digit PIN' : null),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () {
+              if (key.currentState?.validate() ?? false) Navigator.pop(ctx, true);
+            }, child: const Text('Place COD order')),
+          ],
+        ),
+      );
       if (ok != true) return;
       final orderId = await Supabase.instance.client.rpc('place_order_from_cart', params: {
         'p_delivery_address': {
-          'name': name.text.trim(), 'phone': phone.text.trim(),
-          'address': address.text.trim(), 'district': district.text.trim(),
-          'state': state.text.trim(), 'pincode': pin.text.trim(),
+          'name': name.text.trim(),
+          'phone': phone.text.trim(),
+          'address': address.text.trim(),
+          'district': district.text.trim(),
+          'state': state.text.trim(),
+          'pincode': pin.text.trim(),
         },
       });
       _refresh();
@@ -1136,55 +1210,86 @@ class _EmptyPage extends StatelessWidget {
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout failed: $e')));
     } finally {
-      name.dispose(); phone.dispose(); address.dispose(); district.dispose(); state.dispose(); pin.dispose();
+      name.dispose();
+      phone.dispose();
+      address.dispose();
+      district.dispose();
+      state.dispose();
+      pin.dispose();
     }
   }
+
+  Widget _addressField(TextEditingController controller, String label, {
+    TextInputType keyboard = TextInputType.text,
+    int maxLines = 1,
+    String? Function(String?)? validator,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextFormField(
+      controller: controller,
+      keyboardType: keyboard,
+      maxLines: maxLines,
+      validator: validator ?? (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
-      return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-        body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'));
+      return Scaffold(
+        appBar: AppBar(title: const Text('My Cart')),
+        body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'),
+      );
     }
-    return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please try again later.');
-        final rows = snap.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
-        num total = 0;
-        for (final row in rows) {
-          final p = row['products'];
-          if (p is Map) total += ((p['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
-        }
-        return Column(children: [
-          Expanded(child: ListView.separated(
-            padding: const EdgeInsets.all(16), itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-              final q = (row['quantity'] as num?) ?? 1;
-              return Card(child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.grass)),
-                title: Text(p['name']?.toString() ?? 'Farm product'),
-                subtitle: Text('₹${p['price'] ?? 0} / ${p['unit'] ?? 'unit'}'),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q - 1), icon: const Icon(Icons.remove_circle_outline)),
-                  Center(child: Text(q.toString())),
-                  IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q + 1), icon: const Icon(Icons.add_circle_outline)),
-                ]),
-              ));
-            },
-          )),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            ])),
-            FilledButton(onPressed: _checkout, child: const Text('Place COD order')),
-          ]))),
-        ]);
-      }),
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Cart')),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: cartFuture,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please try again later.');
+          final rows = snap.data ?? [];
+          if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
+          num total = 0;
+          for (final row in rows) {
+            final product = row['products'];
+            if (product is Map) total += ((product['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
+          }
+          return Column(children: [
+            Expanded(child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, i) {
+                final row = rows[i];
+                final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
+                final quantity = (row['quantity'] as num?) ?? 1;
+                return Card(color: Colors.white, elevation: 0, child: ListTile(
+                  leading: const CircleAvatar(child: Icon(Icons.grass)),
+                  title: Text(product['name']?.toString() ?? 'Farm product'),
+                  subtitle: Text('₹${product['price'] ?? 0} / ${product['unit'] ?? 'unit'}'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
+                    Text(quantity.toString()),
+                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ));
+              },
+            )),
+            SafeArea(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Subtotal'),
+                  Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                ])),
+                FilledButton(onPressed: _checkout, child: const Text('Place COD order')),
+              ]),
+            )),
+          ]);
+        },
+      ),
     );
   }
 }
-
