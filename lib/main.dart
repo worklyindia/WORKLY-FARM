@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'seller_portal.dart';
+import 'delivery_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -570,7 +571,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name))').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(status,proof_note,delivery_partner_profiles(full_name,phone))').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
@@ -586,11 +587,16 @@ class _OrdersPage extends StatelessWidget {
               subtitle: Text(() {
                 final parts = row['seller_order_fulfillments'] is List ? row['seller_order_fulfillments'] as List : <dynamic>[];
                 if (parts.isEmpty) return row['status'].toString();
-                return parts.map((entry) {
+                final sellerStatus = parts.map((entry) {
                   final item = entry is Map ? entry : <String, dynamic>{};
                   final store = item['seller_profiles'] is Map ? item['seller_profiles'] as Map : <String, dynamic>{};
                   return '${store['store_name'] ?? 'Seller'}: ${item['status'] ?? 'pending'}';
                 }).join(' • ');
+                final delivery = row['delivery_assignments'] is List ? row['delivery_assignments'] as List : <dynamic>[];
+                if (delivery.isEmpty) return sellerStatus;
+                final assignment = delivery.first is Map ? delivery.first as Map : <String, dynamic>{};
+                final partner = assignment['delivery_partner_profiles'] is Map ? assignment['delivery_partner_profiles'] as Map : <String, dynamic>{};
+                return '$sellerStatus • Delivery: ${assignment['status'] ?? 'assigned'} (${partner['full_name'] ?? 'Partner'})';
               }()),
               trailing: Text('₹${row['subtotal']}'),
             ));
@@ -634,6 +640,32 @@ class _AccountPage extends StatelessWidget {
           icon: const Icon(Icons.logout), label: const Text('Sign out'),
         ),
       const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () {
+          if (!supabaseConfigured) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to apply as a delivery partner.')));
+            return;
+          }
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeliveryPartnerPage()));
+        },
+        icon: const Icon(Icons.delivery_dining),
+        label: const Text('Join as Delivery Partner'),
+      ),
+      if (user != null && supabaseConfigured)
+        FutureBuilder<Map<String, dynamic>?>(
+          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+          builder: (context, snapshot) {
+            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmDispatchAdminPage())),
+                icon: const Icon(Icons.local_shipping_outlined),
+                label: const Text('Dispatch management'),
+              ),
+            );
+          },
+        ),
       OutlinedButton.icon(
         onPressed: () {
           if (!supabaseConfigured) {
