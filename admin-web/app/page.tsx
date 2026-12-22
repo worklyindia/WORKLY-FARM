@@ -15,7 +15,9 @@ export default function Home(){
   const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).single();
   if(profile?.role!=="admin"){setMessage("Admin access required.");await db.auth.signOut();setUser(null);setBusy(false);return}
   const result=await Promise.all(tables.map(t=>db.from(t).select("*").order(t==="delivery_assignments"?"assigned_at":"created_at",{ascending:false}).limit(100)));
-  const next:Record<string,Row[]>={};tables.forEach((t,i)=>{next[t]=result[i].data??[]});setData(next);\n  const ranked=await Promise.all((next.seller_profiles??[]).filter(s=>s.verification_status==="approved").map(async s=>{const {data:count}=await db.rpc("get_seller_follower_count",{p_seller_id:s.id});return {...s,follower_count:Number(count??0)}}));\n  setTopSellers(ranked.sort((a,b)=>b.follower_count-a.follower_count).slice(0,10));setBusy(false);
+  const next:Record<string,Row[]>={};tables.forEach((t,i)=>{next[t]=result[i].data??[]});setData(next);
+  const ranked=await Promise.all((next.seller_profiles??[]).filter(s=>s.verification_status==="approved").map(async s=>{const {data:count}=await db.rpc("get_seller_follower_count",{p_seller_id:s.id});return {...s,follower_count:Number(count??0)}}));
+  setTopSellers(ranked.sort((a,b)=>b.follower_count-a.follower_count).slice(0,10));setBusy(false);
  }
  useEffect(()=>{void load()},[db,user]);
  async function signIn(){if(!db)return;setBusy(true);const {data,error}=await db.auth.signInWithPassword({email,password});if(error)setMessage(error.message);else setUser(data.user);setBusy(false)}
