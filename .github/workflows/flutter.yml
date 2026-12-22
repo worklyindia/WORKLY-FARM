@@ -36,8 +36,9 @@ jobs:
           PY
       - name: Apply WORKLY FARM launcher logo
         run: |
-          pip install pillow
-          python3 - <<'PY'
+          python3 -m venv .icon-venv
+          .icon-venv/bin/pip install pillow
+          .icon-venv/bin/python - <<'PY
           from pathlib import Path
           from urllib.request import urlopen
           from io import BytesIO
