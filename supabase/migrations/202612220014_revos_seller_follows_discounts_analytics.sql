@@ -21,8 +21,7 @@ create table if not exists public.seller_follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
   seller_id uuid not null references public.seller_profiles(id) on delete cascade,
   created_at timestamptz not null default now(),
-  primary key (follower_id, seller_id),
-  check (follower_id <> (select user_id from public.seller_profiles where id = seller_id))
+  primary key (follower_id, seller_id)
 );
 
 create index if not exists seller_follows_seller_created_idx
