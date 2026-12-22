@@ -604,10 +604,31 @@ class _AccountPage extends StatelessWidget {
         ),
       const SizedBox(height: 12),
       OutlinedButton.icon(
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerPortalPage())),
+        onPressed: () {
+          if (!supabaseConfigured) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to register as a seller.')));
+            return;
+          }
+          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerPortalPage()));
+        },
         icon: const Icon(Icons.storefront_outlined),
         label: const Text('Sell on Workly Farm'),
       ),
+      if (user != null && supabaseConfigured)
+        FutureBuilder<Map<String, dynamic>?>(
+          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
+          builder: (context, snapshot) {
+            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmAdminPage())),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                label: const Text('Admin moderation'),
+              ),
+            );
+          },
+        ),
       const SizedBox(height: 8),
       if (!supabaseConfigured)
         const Padding(
