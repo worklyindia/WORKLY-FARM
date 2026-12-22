@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'revos_seller_tools.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
@@ -137,6 +138,12 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     return Scaffold(appBar: AppBar(title: const Text('Seller Centre'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.storefront)), title: Text(seller!['store_name'].toString()), subtitle: const Text('Verified seller'), trailing: const Icon(Icons.verified, color: Colors.green))),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RevosSellerToolsPage())),
+          icon: const Icon(Icons.insights_outlined),
+          label: const Text('Discounts & seller analytics'),
+        ),
         const SizedBox(height: 16), const Text('Add a product', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         const SizedBox(height: 10), field(name, 'Product name'), field(description, 'Description', lines: 3),
         DropdownButtonFormField<String>(value: categoryId, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
