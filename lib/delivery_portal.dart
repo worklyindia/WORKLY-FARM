@@ -211,14 +211,21 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
         ...readyOrders.map((o) {
           final id = o['id'].toString();
           final address = o['delivery_address'] is Map ? o['delivery_address'] as Map : <String, dynamic>{};
-          final assigned = assignments.where((a) => a['order_id'] == id).firstOrNull;
+          Map<String, dynamic>? assigned;
+          for (final candidate in assignments) { if (candidate['order_id'] == id) { assigned = candidate; break; } }
+          String? assignedPartnerId;
+          if (assigned != null) {
+            for (final partner in partners) {
+              if (partner['full_name'] == ((assigned!['delivery_partner_profiles'] as Map?)?['full_name'])) { assignedPartnerId = partner['id'].toString(); break; }
+            }
+          }
           return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Order #${id.substring(0, 8)} • ₹${o['subtotal']}', style: const TextStyle(fontWeight: FontWeight.w900)),
             Text('${address['name'] ?? 'Customer'} • ${address['district'] ?? ''}, ${address['state'] ?? ''}'),
             if (assigned != null) Text('Current: ${(assigned['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${assigned['status']}'),
             if (partners.isEmpty) const Text('Approve a delivery partner before assigning.'),
             if (partners.isNotEmpty) DropdownButtonFormField<String>(
-              value: selected[id] ?? (assigned == null ? null : partners.where((p) => p['full_name'] == ((assigned['delivery_partner_profiles'] as Map?)?['full_name'])).map((p) => p['id'].toString()).firstOrNull),
+              value: selected[id] ?? assignedPartnerId,
               decoration: const InputDecoration(labelText: 'Assign delivery partner'),
               items: partners.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['full_name'].toString()))).toList(),
               onChanged: (v) => setState(() { if (v != null) selected[id] = v; }),
