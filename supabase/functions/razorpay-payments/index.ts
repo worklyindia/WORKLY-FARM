@@ -1,0 +1,52 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+function hex(b:ArrayBuffer){return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,"0")).join("");}
+async function hmac(secret:string,value:string){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(value)));}
+function equal(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
+const url=Deno.env.get("SUPABASE_URL")!, anon=Deno.env.get("SUPABASE_ANON_KEY")!, service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin=createClient(url,service,{auth:{persistSession:false}});
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ const path=new URL(req.url).pathname;
+ if(path.endsWith("/webhook")){
+  const secret=Deno.env.get("RAZORPAY_WEBHOOK_SECRET");if(!secret)return json({error:"Webhook secret not configured"},503);
+  const raw=await req.text(),sig=req.headers.get("x-razorpay-signature")??"";
+  if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
+  let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
+  const p=event.payload?.payment?.entity,eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
+  const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
+  if(error)return json({error:"Payment lookup failed"},500);if(!tx)return json({received:true,unmatched:true});
+  if(Number(p.amount)!==Math.round(Number(tx.amount)*100)||p.currency!=="INR")return json({error:"Amount/currency mismatch"},400);
+  if(event.event==="payment.captured"){
+   const {error:e}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"captured",signature_verified:true,webhook_event_id:eventId,captured_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",tx.id);
+   if(e)return json({error:"Payment record update failed"},500);
+   const {error:oe}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id);
+   if(oe)return json({error:"Order payment update failed"},500);
+  }else if(event.event==="payment.failed"){
+   await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
+  }
+  return json({received:true});
+ }
+ if(!path.endsWith("/create-order"))return json({error:"Unknown route"},404);
+ const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
+ if(!token||token===auth)return json({error:"Authentication required"},401);
+ const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+ const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
+ let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+ const orderId=String(body.order_id??"");if(!/^[0-9a-f-]{36}$/i.test(orderId))return json({error:"Invalid order_id"},400);
+ const {data:o,error:oe}=await admin.from("orders").select("id,customer_id,subtotal,status,payment_status").eq("id",orderId).maybeSingle();
+ if(oe||!o||o.customer_id!==u.user.id)return json({error:"Order not found"},404);
+ if(o.status==="cancelled"||o.payment_status==="paid")return json({error:"Order cannot be paid"},409);
+ const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+ const amount=Math.round(Number(o.subtotal)*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
+ const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},body:JSON.stringify({amount,currency:"INR",receipt:o.id,notes:{workly_order_id:o.id}})});
+ const gateway=await response.json();if(!response.ok||!gateway.id)return json({error:"Razorpay order creation failed",details:gateway.error?.description??"Gateway error"},502);
+ const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:o.subtotal,currency:"INR",status:"created"});
+ if(ie)return json({error:"Could not store payment intent"},500);
+ return json({key_id:kid,razorpay_order_id:gateway.id,amount,currency:"INR",order_id:o.id});
+});
