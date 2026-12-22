@@ -1,39 +1,34 @@
 # Workly Farm
 
-India-focused agricultural marketplace by Workly India.
+India-focused agricultural marketplace by Workly India. Independently implemented; no third-party proprietary source or assets are copied.
 
-This is an independently implemented project. It does not copy source code, assets, or proprietary UI from third-party repositories.
-
-## Apps and modules
-
-- **Customer Android app (Flutter):** catalogue, categories, search, account sign-in, cart starter and order history starter.
-- **Seller centre (in customer app):** seller application, admin approval status, product photo upload, product listing and per-seller order fulfilment (confirm → pack → ship → delivered).
-- **Admin moderation (in customer app for admin accounts):** approve/reject seller applications and publish/reject products. A standalone web dashboard remains planned.
-- **Delivery module:** not implemented yet — driver onboarding, dispatch assignment, live tracking and proof of delivery remain planned.
+## Current modules
+- Flutter Android customer storefront, categories, search, Supabase Auth, cart, COD checkout and order history.
+- Seller onboarding, product listings, product image upload and seller-wise order fulfilment.
+- In-app admin moderation and delivery dispatch.
+- Delivery partner onboarding, dispatch queue, foreground GPS updates, and photo + recipient signature proof.
+- Customer order screen subscribes to live delivery coordinates and can open the point in Google Maps.
+- Standalone Next.js admin dashboard source in `admin-web/` for sellers, products, orders, returns, dispatch and payment records.
+- Supabase schema for Razorpay payment intents, webhook transaction records, returns/refunds, live GPS and proof-of-delivery.
 
 ## Stack
+- Flutter / Dart Android app
+- Existing WORKLY FARM Supabase project: PostgreSQL, Auth, RLS, Storage, Realtime, Edge Functions
+- Next.js admin dashboard (Vercel)
+- GitHub Actions for Flutter analysis, tests and APK artifacts
 
-- Flutter + Dart
-- Supabase Free: PostgreSQL, Auth, Row Level Security and Storage
-- GitHub Actions: analysis, tests and Android APK build
+## Setup
+See [Supabase setup](docs/supabase-setup.md). The existing WORKLY FARM project already has migrations 001–011 applied. Do not replay them on that database.
+Run the Flutter app with the project's URL and publishable key using `--dart-define`. Never expose a service-role key in a client app or browser.
 
-## Supabase setup
+## Admin dashboard
+Deploy `admin-web/` to Vercel with its root directory set to `admin-web`. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Sign in with an account whose profile role is `admin`.
 
-Follow [docs/supabase-setup.md](docs/supabase-setup.md). Credentials are passed at build/run time and are not committed.
+## Payment gateway status
+The Razorpay Edge Function `razorpay-payments` is deployed. Before live payments can be enabled, set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` as Supabase Edge Function secrets, then configure the Razorpay webhook URL documented in the setup guide. The customer-side Razorpay checkout UI and refund execution still require integration and test credentials. Never mark an order paid from the Android success callback; only the verified server webhook may do so.
 
-## Run locally
+## Delivery and returns limitations
+GPS updates are sent while the delivery app page is active; Android background tracking is not yet implemented. Proof capture stores a camera photo and recipient signature in a private Storage bucket. Returns can be requested through the database workflow and reviewed by admins; the customer-facing returns screen and automated provider refunds still need completion.
 
-```sh
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
-```
-
-Without credentials the app opens in demo mode with sample products.
-
-## Build status
-
-Every push to `main` runs Flutter analysis, widget tests and a release APK build. The APK is uploaded as a GitHub Actions artifact for 14 days.
-
-## Not production-complete yet
-
-Online payment gateway (COD only), seller KYC, product video upload, standalone admin web dashboard, delivery-partner app/dispatch/live tracking, refunds/returns, notifications, production monitoring and end-to-end order tests remain unfinished. Apply every migration in filename order before using live features. The app has not yet passed a full end-to-end test against a configured Supabase project.
+## Production readiness
+Not yet production-ready. Complete payment UI + sandbox/live gateway verification, refund provider calls, background location decision, notification delivery, monitoring, backup/recovery checks, and end-to-end tests on physical devices before accepting real orders.
