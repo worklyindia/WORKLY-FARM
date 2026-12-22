@@ -50,7 +50,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final rows=await Supabase.instance.client.from('products').select('id,name,price,unit,image_paths,categories(name)').eq('status','active').order('created_at',ascending:false);
+    try{final rows=await Supabase.instance.client.from('products').select('id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
       if(mounted)setState(()=>products=rows.map((r)=>FarmProduct.fromMap(r)).toList());
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
@@ -100,18 +100,115 @@ class _RevosHomePageState extends State<RevosHomePage>{
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(18,0,18,24),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((ctx,i){
-      final p=list[i];return Container(clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE9EDE7))),
+      final p=list[i];return InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))),
+        borderRadius:BorderRadius.circular(18),child:Container(clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE9EDE7))),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Expanded(child:Container(width:double.infinity,color:const Color(0xFFF0F5ED),alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:52)):Image.network(p.imageUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:52))))),
           Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
             const SizedBox(height:4),Text('₹'+p.price.toString()+' / '+p.unit,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
             const SizedBox(height:7),SizedBox(width:double.infinity,height:32,child:OutlinedButton(onPressed:()=>_add(p),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),child:const Text('Add to cart',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800))))
-          ]))]));
+          ]))])));
     },childCount:list.length),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70))),
     if(list.isEmpty)const SliverToBoxAdapter(child:Padding(padding:EdgeInsets.all(30),child:Center(child:Text('No matching products found'))))
   ]));
   Widget _categories()=>Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(color:Colors.white,elevation:0,child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFFE8F2E8),child:Text(_emojiFor(c))),title:Text(c,style:const TextStyle(fontWeight:FontWeight.w800)),trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>category=c))).toList()));
+}
+
+
+class ProductDetailsPage extends StatefulWidget {
+  const ProductDetailsPage({super.key,required this.product,required this.onAdd});
+  final FarmProduct product;
+  final VoidCallback onAdd;
+  @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
+}
+class _ProductDetailsPageState extends State<ProductDetailsPage>{
+  bool favorite=false,loading=true,saving=false;
+  List<Map<String,dynamic>> reviews=[];
+  int rating=5;
+  final reviewText=TextEditingController();
+  @override void initState(){super.initState();_load();}
+  @override void dispose(){reviewText.dispose();super.dispose();}
+  Future<void> _load()async{
+    if(!supabaseConfigured||widget.product.id==null){setState(()=>loading=false);return;}
+    try{
+      final rows=await Supabase.instance.client.from('product_reviews').select('id,rating,review_text,created_at').eq('product_id',widget.product.id!).order('created_at',ascending:false);
+      final user=Supabase.instance.client.auth.currentUser;
+      var isFav=false;
+      if(user!=null){
+        final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
+        isFav=fav!=null;
+      }
+      if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
+    }catch(e){if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> _toggleFavorite()async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to save favourites.')));return;}
+    final next=!favorite;setState(()=>favorite=next);
+    try{
+      final q=Supabase.instance.client.from('product_favorites');
+      if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
+      else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
+    }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
+  }
+  Future<void> _submitReview()async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to write a review.')));return;}
+    if(reviewText.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Write a short review first.')));return;}
+    setState(()=>saving=true);
+    try{
+      await Supabase.instance.client.from('product_reviews').upsert({
+        'product_id':widget.product.id,'customer_id':user.id,'rating':rating,'review_text':reviewText.text.trim()
+      },onConflict:'product_id,customer_id');
+      reviewText.clear();await _load();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Review saved.')));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Review could not be saved. Only customers who purchased this product can review it. $e')));}
+    finally{if(mounted)setState(()=>saving=false);}
+  }
+  @override Widget build(BuildContext context){
+    final p=widget.product;
+    final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
+    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Product details'),actions:[
+      IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
+    ]),body:ListView(children:[
+      AspectRatio(aspectRatio:1.12,child:Container(color:const Color(0xFFEFF5EC),alignment:Alignment.center,
+        child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:100)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,
+          errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:100))))),
+      Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
+        const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
+        const SizedBox(height:8),Row(children:[
+          Text('₹'+p.price.toString()+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          const Spacer(),const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
+          Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
+        ]),
+        const SizedBox(height:14),Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
+        const SizedBox(height:12),Row(children:[
+          const Icon(Icons.inventory_2_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
+          Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
+        ]),
+        if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
+          const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
+          Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))
+        ])),
+        const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.shopping_bag_outlined),label:const Text('Add to cart'))),
+        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:const TextStyle(color:Colors.black54))]),
+        if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
+        if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
+        ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),
+          title:const Text('Verified customer'),subtitle:Text(r['review_text']?.toString()??''),
+          trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
+        if(supabaseConfigured&&p.id!=null)...[
+          const Divider(height:30),const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+          const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
+            icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
+          TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
+          const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
+        ]
+      ]))
+    ]));
+  }
 }
 
 class FarmProduct {
@@ -134,6 +231,10 @@ class FarmProduct {
   final String unit;
   final String emoji;
   final String tag;
+  final String? description;
+  final num? availableQuantity;
+  final String? sellerName;
+  final String? sellerDistrict;
 
   factory FarmProduct.fromMap(Map<String, dynamic> row) {
     final categoryName = (row['categories'] is Map)
@@ -148,6 +249,10 @@ class FarmProduct {
       unit: row['unit']?.toString() ?? 'kg',
       emoji: _emojiFor(categoryName),
       tag: 'Verified listing',
+      description: row['description']?.toString(),
+      availableQuantity: row['available_quantity'] as num?,
+      sellerName: row['seller_profiles'] is Map ? row['seller_profiles']['store_name']?.toString() : null,
+      sellerDistrict: row['seller_profiles'] is Map ? row['seller_profiles']['district']?.toString() : null,
     );
   }
 }
