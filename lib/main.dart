@@ -103,17 +103,67 @@ class _RevosHomePageState extends State<RevosHomePage>{
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
-    SliverPadding(padding:const EdgeInsets.fromLTRB(18,0,18,24),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((ctx,i){
-      final p=list[i];return InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))),
-        borderRadius:BorderRadius.circular(18),child:Container(clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFFE9EDE7))),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Expanded(child:Container(width:double.infinity,color:const Color(0xFFF0F5ED),alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:52)):Image.network(p.imageUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:52))))),
-          Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
-            const SizedBox(height:4),Text('₹'+p.price.toString()+' / '+p.unit,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-            const SizedBox(height:7),SizedBox(width:double.infinity,height:32,child:OutlinedButton(onPressed:()=>_add(p),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),child:const Text('Add to cart',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800))))
-          ]))])));
-    },childCount:list.length),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70))),
+    SliverPadding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+      sliver: SliverGrid(
+        delegate: SliverChildBuilderDelegate((ctx, i) {
+          final p = list[i];
+          return InkWell(
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
+            )),
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFE9EDE7)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    color: const Color(0xFFF0F5ED),
+                    alignment: Alignment.center,
+                    child: p.imageUrl == null
+                      ? Text(p.emoji, style: const TextStyle(fontSize: 52))
+                      : Image.network(p.imageUrl!, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('₹${p.price} / ${p.unit}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
+                    const SizedBox(height: 7),
+                    SizedBox(
+                      width: double.infinity, height: 32,
+                      child: OutlinedButton(
+                        onPressed: () => _add(p),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF176B3A),
+                          side: const BorderSide(color: Color(0xFFB7D3B8)),
+                          padding: EdgeInsets.zero,
+                        ),
+                        child: const Text('Add to cart', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          );
+        }, childCount: list.length),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .70,
+        ),
+      ),
+    ),
     if(list.isEmpty)const SliverToBoxAdapter(child:Padding(padding:EdgeInsets.all(30),child:Center(child:Text('No matching products found'))))
   ]));
   Widget _categories()=>Scaffold(
@@ -290,6 +340,10 @@ class FarmProduct {
     required this.tag,
     this.id,
     this.imageUrl,
+    this.description,
+    this.availableQuantity,
+    this.sellerName,
+    this.sellerDistrict,
   });
 
   final String? id;
@@ -1113,183 +1167,4 @@ class _EmptyPage extends StatelessWidget {
       ]),
     ),
   );
-}
-
-class _CartPage extends StatefulWidget {
-  const _CartPage();
-  @override
-  State<_CartPage> createState() => _CartPageState();
-}
-
-class _CartPageState extends State<_CartPage> {
-  late Future<List<Map<String, dynamic>>> cartFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    cartFuture = _loadCart();
-  }
-
-  Future<List<Map<String, dynamic>>> _loadCart() {
-    final db = Supabase.instance.client;
-    final user = db.auth.currentUser;
-    if (user == null) return Future.value([]);
-    return db.from('cart_items')
-      .select('id,quantity,products(id,name,price,unit)')
-      .eq('user_id', user.id);
-  }
-
-  void _refresh() {
-    if (mounted) setState(() => cartFuture = _loadCart());
-  }
-
-  Future<void> _changeQuantity(String id, num quantity) async {
-    try {
-      if (quantity <= 0) {
-        await Supabase.instance.client.from('cart_items').delete().eq('id', id);
-      } else {
-        await Supabase.instance.client.from('cart_items').update({'quantity': quantity.toInt()}).eq('id', id);
-      }
-      _refresh();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cart update failed: $e')));
-    }
-  }
-
-  Future<void> _checkout() async {
-    final name = TextEditingController();
-    final phone = TextEditingController();
-    final address = TextEditingController();
-    final district = TextEditingController();
-    final state = TextEditingController(text: 'Gujarat');
-    final pin = TextEditingController();
-    final key = GlobalKey<FormState>();
-    try {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Delivery address'),
-          content: SizedBox(
-            width: 420,
-            child: Form(
-              key: key,
-              child: SingleChildScrollView(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  _addressField(name, 'Full name'),
-                  _addressField(phone, 'Mobile number', keyboard: TextInputType.phone),
-                  _addressField(address, 'House / street / area', maxLines: 2),
-                  _addressField(district, 'District / city'),
-                  _addressField(state, 'State'),
-                  _addressField(pin, '6-digit PIN code', keyboard: TextInputType.number, validator: (v) =>
-                    v == null || !RegExp(r'^\\d{6}$').hasMatch(v.trim()) ? 'Enter valid 6-digit PIN' : null),
-                ]),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () {
-              if (key.currentState?.validate() ?? false) Navigator.pop(ctx, true);
-            }, child: const Text('Place COD order')),
-          ],
-        ),
-      );
-      if (ok != true) return;
-      final orderId = await Supabase.instance.client.rpc('place_order_from_cart', params: {
-        'p_delivery_address': {
-          'name': name.text.trim(),
-          'phone': phone.text.trim(),
-          'address': address.text.trim(),
-          'district': district.text.trim(),
-          'state': state.text.trim(),
-          'pincode': pin.text.trim(),
-        },
-      });
-      _refresh();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Order placed: $orderId')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout failed: $e')));
-    } finally {
-      name.dispose();
-      phone.dispose();
-      address.dispose();
-      district.dispose();
-      state.dispose();
-      pin.dispose();
-    }
-  }
-
-  Widget _addressField(TextEditingController controller, String label, {
-    TextInputType keyboard = TextInputType.text,
-    int maxLines = 1,
-    String? Function(String?)? validator,
-  }) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: TextFormField(
-      controller: controller,
-      keyboardType: keyboard,
-      maxLines: maxLines,
-      validator: validator ?? (v) => v == null || v.trim().isEmpty ? 'Required' : null,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('My Cart')),
-        body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'),
-      );
-    }
-    return Scaffold(
-      appBar: AppBar(title: const Text('My Cart')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: cartFuture,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please try again later.');
-          final rows = snap.data ?? [];
-          if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
-          num total = 0;
-          for (final row in rows) {
-            final product = row['products'];
-            if (product is Map) total += ((product['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
-          }
-          return Column(children: [
-            Expanded(child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: rows.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, i) {
-                final row = rows[i];
-                final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-                final quantity = (row['quantity'] as num?) ?? 1;
-                return Card(color: Colors.white, elevation: 0, child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.grass)),
-                  title: Text(product['name']?.toString() ?? 'Farm product'),
-                  subtitle: Text('₹${product['price'] ?? 0} / ${product['unit'] ?? 'unit'}'),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
-                    Text(quantity.toString()),
-                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
-                  ]),
-                ));
-              },
-            )),
-            SafeArea(child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Subtotal'),
-                  Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                ])),
-                FilledButton(onPressed: _checkout, child: const Text('Place COD order')),
-              ]),
-            )),
-          ]);
-        },
-      ),
-    );
-  }
 }
