@@ -41,10 +41,16 @@ class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
-class _RevosHomePageState extends State<RevosHomePage>{
+class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProviderStateMixin{
   int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;
+  late final AnimationController _headerAnimation;
   final categories=const ['All','Grains','Pulses','Vegetables','Fruits','Oilseeds','Spices'];
-  @override void initState(){super.initState();_load();}
+  @override void initState(){
+    super.initState();
+    _headerAnimation=AnimationController(vsync:this,duration:const Duration(milliseconds:2600))..repeat();
+    _load();
+  }
+  @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
     try{final rows=await Supabase.instance.client.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
@@ -76,9 +82,49 @@ class _RevosHomePageState extends State<RevosHomePage>{
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
-      Container(width:54,height:54,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(14)),child:Image.network('https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png',fit:BoxFit.contain,width:52,height:52,errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:34))),
-      const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:TextStyle(fontSize:13,fontWeight:FontWeight.w900,letterSpacing:.15)),Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Color(0xFF68736A),fontSize:10))])),
-      
+      AnimatedBuilder(
+        animation:_headerAnimation,
+        builder:(context,child)=>Transform.translate(
+          offset:Offset(0,-1.2+(_headerAnimation.value*2.4)),
+          child:Container(
+            width:40,height:40,alignment:Alignment.center,
+            decoration:BoxDecoration(
+              color:Theme.of(context).colorScheme.surface,
+              borderRadius:BorderRadius.circular(13),
+              boxShadow:[BoxShadow(color:const Color(0xFF176B3A).withOpacity(.10+.08*_headerAnimation.value),blurRadius:10,spreadRadius:1)],
+            ),
+            child:child,
+          ),
+        ),
+        child:ClipRRect(
+          borderRadius:BorderRadius.circular(10),
+          child:Image.network(
+            'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_00000000dfec8211b8f88ea7ddb81e59.png',
+            fit:BoxFit.contain,width:38,height:38,
+            errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:29),
+          ),
+        ),
+      ),
+      const SizedBox(width:9),
+      Expanded(child:AnimatedBuilder(
+        animation:_headerAnimation,
+        builder:(context,child)=>Opacity(
+          opacity:.88+(.12*_headerAnimation.value),
+          child:Transform.translate(offset:Offset(0,-.5+_headerAnimation.value),child:child),
+        ),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+          ShaderMask(
+            shaderCallback:(bounds)=>LinearGradient(
+              colors:const [Color(0xFF145C32),Color(0xFF55A630),Color(0xFFE4A51A),Color(0xFF145C32)],
+              stops:[0,.35+.2*_headerAnimation.value,.65+.2*_headerAnimation.value,1],
+            ).createShader(bounds),
+            child:const Text('WORKLY FARM',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+              style:TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900,letterSpacing:.25)),
+          ),
+          Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,
+            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:10,fontWeight:FontWeight.w500)),
+        ]),
+      )),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       ]))),
