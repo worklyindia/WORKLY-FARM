@@ -411,7 +411,7 @@ class _CartPageState extends State<_CartPage> {
               return Card(child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.grass)),
                 title: Text(p['name']?.toString() ?? 'Farm product'),
-                subtitle: Text('₹\${p['price'] ?? 0} / \${p['unit'] ?? 'unit'}'),
+                subtitle: Text('₹${p['price'] ?? 0} / ${p['unit'] ?? 'unit'}'),
                 trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q - 1), icon: const Icon(Icons.remove_circle_outline)),
                   Center(child: Text(q.toString())),
@@ -422,7 +422,7 @@ class _CartPageState extends State<_CartPage> {
           )),
           SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹\${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             ])),
             FilledButton(onPressed: _checkout, child: const Text('Place COD order')),
           ]))),
