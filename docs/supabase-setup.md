@@ -14,6 +14,7 @@ For a fresh development database only, apply these files in filename order:
 - `supabase/migrations/202612220009_payments_delivery_proofs_returns.sql`
 - `supabase/migrations/202612220010_delivery_proof_security_returns_admin.sql`
 - `supabase/migrations/202612220011_admin_dashboard_online_checkout.sql`
+- `supabase/migrations/202612220012_revoke_public_rls_helper.sql`
 
 ## Client configuration
 Use the Project URL and publishable key. Never put the service-role key in Flutter, the browser, or a public GitHub file.
