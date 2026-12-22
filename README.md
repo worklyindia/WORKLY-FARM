@@ -3,7 +3,8 @@
 India-focused agricultural marketplace by Workly India. Independently implemented; Revos is used as a visual/feature reference only. No third-party proprietary source or assets are copied.
 
 ## Current modules
-- Revos-inspired Flutter marketplace storefront (custom implementation): promotional hero, category discovery, search, product grid, cart entry, account and order navigation.
+- Revos-inspired Flutter marketplace storefront (custom implementation): promotional hero, category discovery, search, product grid, product details, wishlist, and cart/account/order navigation.
+- Product reviews with server-enforced purchase checks and customer-owned favourites (migration 013).
 - Existing Supabase-backed customer storefront, categories, search, Supabase Auth, cart, COD checkout and order history retained.
 - Seller onboarding, product listings, product image upload and seller-wise order fulfilment.
 - In-app admin moderation and delivery dispatch.
@@ -19,14 +20,14 @@ India-focused agricultural marketplace by Workly India. Independently implemente
 - GitHub Actions for Flutter analysis, tests and APK artifacts
 
 ## Setup
-See [Supabase setup](docs/supabase-setup.md). The existing WORKLY FARM project already has migrations 001–011 applied. Do not replay them on that database.
+See [Supabase setup](docs/supabase-setup.md). The existing WORKLY FARM project has migrations 001–013 applied. Do not replay them on that database.
 Run the Flutter app with the project's URL and publishable key using `--dart-define`. Never expose a service-role key in a client app or browser.
 
 ## Admin dashboard
 Deploy `admin-web/` to Vercel with its root directory set to `admin-web`. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Sign in with an account whose profile role is `admin`.
 
 ## Payment gateway status
-The Razorpay Edge Function `razorpay-payments` is deployed. Before live payments can be enabled, set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` as Supabase Edge Function secrets, then configure the Razorpay webhook URL documented in the setup guide. The customer-side Razorpay checkout UI still needs integration and test credentials. Admin refund initiation is implemented; provider webhook confirmation updates refund status. Never mark an order paid from the Android success callback; only the verified server webhook may do so.
+The Razorpay Edge Function `razorpay-payments` is deployed. Before live payments can be enabled, set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` as Supabase Edge Function secrets, then configure the Razorpay webhook URL documented in the setup guide. The customer-side Razorpay checkout UI is integrated, but it still requires Razorpay test credentials and a verified end-to-end sandbox run. Admin refund initiation is implemented; provider webhook confirmation updates refund status. Never mark an order paid from the Android success callback; only the verified server webhook may do so.
 
 ## Delivery and returns limitations
 GPS updates are sent while the delivery app page is active; Android background tracking is not yet implemented. Proof capture stores a camera photo and recipient signature in a private Storage bucket. Returns can be requested through the database workflow and reviewed by admins; the customer-facing returns screen and automated provider refunds still need completion.
