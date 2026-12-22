@@ -469,34 +469,39 @@ class _AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
-    return Center(child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const CircleAvatar(radius: 34, child: Icon(Icons.person_outline, size: 36)),
-        const SizedBox(height: 14),
-        Text(user?.email ?? 'Welcome to Workly Farm', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        Text(user == null ? 'Sign in to access your account and orders.' : 'Your account is connected.'),
-        const SizedBox(height: 18),
-        if (user == null)
-          FilledButton.icon(onPressed: onSignIn, icon: const Icon(Icons.login), label: const Text('Sign in / Register'))
-        else
-          OutlinedButton.icon(
-            onPressed: () async {
-              await Supabase.instance.client.auth.signOut();
-              if (context.mounted) (context as Element).markNeedsBuild();
-            },
-            icon: const Icon(Icons.logout), label: const Text('Sign out'),
-          ),
-        if (!supabaseConfigured)
-          const Padding(
-            padding: EdgeInsets.only(top: 18),
-            child: Text('Demo mode: add Supabase credentials to enable live accounts and catalogue.', textAlign: TextAlign.center),
-          ),
-      ]),
-    ));
+    if (!supabaseConfigured) {
+      return _accountContent(context, null);
+    }
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
+      builder: (context, snapshot) =>
+          _accountContent(context, Supabase.instance.client.auth.currentUser),
+    );
   }
+
+  Widget _accountContent(BuildContext context, User? user) => Center(child: Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      const CircleAvatar(radius: 34, child: Icon(Icons.person_outline, size: 36)),
+      const SizedBox(height: 14),
+      Text(user?.email ?? 'Welcome to Workly Farm', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      Text(user == null ? 'Sign in to access your account and orders.' : 'Your account is connected.'),
+      const SizedBox(height: 18),
+      if (user == null)
+        FilledButton.icon(onPressed: onSignIn, icon: const Icon(Icons.login), label: const Text('Sign in / Register'))
+      else
+        OutlinedButton.icon(
+          onPressed: () => Supabase.instance.client.auth.signOut(),
+          icon: const Icon(Icons.logout), label: const Text('Sign out'),
+        ),
+      if (!supabaseConfigured)
+        const Padding(
+          padding: EdgeInsets.only(top: 18),
+          child: Text('Demo mode: add Supabase credentials to enable live accounts and catalogue.', textAlign: TextAlign.center),
+        ),
+    ]),
+  ));
 }
 
 class _EmptyPage extends StatelessWidget {
