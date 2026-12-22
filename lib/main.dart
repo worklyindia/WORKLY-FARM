@@ -292,7 +292,7 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false,isOwnSeller=false;
+  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false,isOwnSeller=false,canReview=false;
   int sellerFollowers=0;
   List<Map<String,dynamic>> reviews=[];
   int rating=5;
@@ -308,6 +308,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(user!=null){
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
+        final customerOrders=await Supabase.instance.client.from('orders').select('id').eq('customer_id',user.id);
+        final orderIds=customerOrders.map((o)=>o['id']).toList();
+        if(orderIds.isNotEmpty){
+          final purchased=await Supabase.instance.client.from('order_items').select('id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds).limit(1);
+          canReview=purchased.isNotEmpty;
+        }
         if(widget.product.sellerId!=null){
           final store=await Supabase.instance.client.from('seller_profiles').select('user_id').eq('id',widget.product.sellerId!).maybeSingle();
           isOwnSeller=store?['user_id']==user.id;
@@ -398,11 +404,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           title:const Text('Verified customer'),subtitle:Text(r['review_text']?.toString()??''),
           trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
         if(supabaseConfigured&&p.id!=null)...[
-          const Divider(height:30),const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-          const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
-            icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
-          TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
-          const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
+          const Divider(height:30),
+          if(canReview)...[
+            const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+            const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
+              icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
+            TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
+            const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
+          ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
       ]))
     ]));
