@@ -11,6 +11,8 @@ dependencies:
     sdk: flutter
   supabase_flutter: ^2.18.5
   image_picker: ^1.2.1
+  geolocator: ^14.0.2
+  signature: ^6.3.0
 
 dev_dependencies:
   flutter_test:
