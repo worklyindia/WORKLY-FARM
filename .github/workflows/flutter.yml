@@ -34,6 +34,7 @@ jobs:
           s = s.replace('android:label="Workly Farm"', 'android:label="WORKLY FARM"')
           p.write_text(s)
           PY
+      # Use PNG mipmap icons so Android builds do not depend on adaptive-icon XML generation.
       - name: Apply WORKLY FARM launcher logo
         run: |
           python3 -m venv .icon-venv
