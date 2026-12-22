@@ -70,9 +70,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
   }
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),const _OrdersPage(),_AccountPage(onSignIn:_auth)])),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+      bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
@@ -87,7 +87,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       IconButton(onPressed:_auth,icon:const Icon(Icons.account_circle_outlined))]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:TextField(onChanged:(v)=>setState(()=>query=v),
-      decoration:InputDecoration(hintText:'Search products, crops and grains',prefixIcon:const Icon(Icons.search),filled:true,fillColor:Colors.white,
+      decoration:InputDecoration(hintText:'Search products, crops and grains',prefixIcon:const Icon(Icons.search),filled:true,fillColor:Theme.of(context).colorScheme.surface,
       border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFE7ECE5))))))),
     SliverToBoxAdapter(
       child: Padding(
@@ -217,7 +217,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
-    backgroundColor:const Color(0xFFF7F8F4),
+    backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
     body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(
       color:Colors.white,elevation:0,
@@ -260,7 +260,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     if(!supabaseConfigured||Supabase.instance.client.auth.currentUser==null){
       return Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:const Center(child:Text('Sign in to view saved products.')));
     }
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Wishlist')),
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Wishlist')),
       body:FutureBuilder<List<FarmProduct>>(future:saved,builder:(context,snapshot){
         if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError)return Center(child:Text('Wishlist unavailable: '+snapshot.error.toString()));
@@ -361,7 +361,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
   @override Widget build(BuildContext context){
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Product details'),actions:[
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(children:[
       AspectRatio(aspectRatio:1.12,child:Container(color:const Color(0xFFEFF5EC),alignment:Alignment.center,
