@@ -91,7 +91,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
       child:Stack(children:[const Positioned(right:0,bottom:-12,child:Icon(Icons.eco,size:115,color:Color(0x337FFFFF))),
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:const Color(0x33FFFFFF),borderRadius:BorderRadius.circular(20)),child:const Text('THE FARMER MARKETPLACE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:1))),
           const Spacer(),const Text('Fresh from farms,\\nstraight to you.',style:TextStyle(color:Colors.white,fontSize:23,height:1.08,fontWeight:FontWeight.w900)),const SizedBox(height:7),const Text('Discover quality crops at fair prices',style:TextStyle(color:Colors.white70,fontSize:11))])]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),),TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[
+      const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
+      TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
+    ]))),
     SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categories.length-1,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
       final cat=categories[i+1];final em={'Grains':'🌾','Pulses':'🫘','Vegetables':'🥬','Fruits':'🍎','Oilseeds':'🥜','Spices':'🌶️'};
       return GestureDetector(onTap:()=>setState(()=>category=cat),child:SizedBox(width:68,child:Column(children:[
@@ -112,7 +115,19 @@ class _RevosHomePageState extends State<RevosHomePage>{
     },childCount:list.length),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70))),
     if(list.isEmpty)const SliverToBoxAdapter(child:Padding(padding:EdgeInsets.all(30),child:Center(child:Text('No matching products found'))))
   ]));
-  Widget _categories()=>Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(color:Colors.white,elevation:0,child:ListTile(leading:CircleAvatar(backgroundColor:const Color(0xFFE8F2E8),child:Text(_emojiFor(c))),title:Text(c,style:const TextStyle(fontWeight:FontWeight.w800)),trailing:const Icon(Icons.chevron_right),onTap:()=>setState(()=>category=c))).toList()));
+  Widget _categories()=>Scaffold(
+    backgroundColor:const Color(0xFFF7F8F4),
+    appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
+    body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(
+      color:Colors.white,elevation:0,
+      child:ListTile(
+        leading:CircleAvatar(backgroundColor:const Color(0xFFE8F2E8),child:Text(_emojiFor(c))),
+        title:Text(c,style:const TextStyle(fontWeight:FontWeight.w800)),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:()=>setState(()=>category=c)
+      )
+    )).toList())
+  );
 }
 
 
