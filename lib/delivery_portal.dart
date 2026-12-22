@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DeliveryPartnerPage extends StatefulWidget {
@@ -15,11 +19,13 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   List<Map<String, dynamic>> jobs = [];
   bool loading = true, saving = false;
   String vehicleType = 'two_wheeler';
+  StreamSubscription<Position>? locationSubscription;
+  String? trackingAssignmentId;
 
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { name.dispose(); phone.dispose(); vehicle.dispose(); area.dispose(); super.dispose(); }
+  void dispose() { locationSubscription?.cancel(); name.dispose(); phone.dispose(); vehicle.dispose(); area.dispose(); super.dispose(); }
 
   void note(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
@@ -34,7 +40,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       var rows = <Map<String, dynamic>>[];
       if (p != null && p['verification_status'] == 'approved') {
         rows = List<Map<String, dynamic>>.from(await db.from('delivery_assignments')
-          .select('id,order_id,status,proof_note,orders(id,delivery_address,subtotal,created_at)')
+          .select('id,order_id,status,proof_note,delivery_proofs(id),orders(id,delivery_address,subtotal,created_at)')
           .eq('partner_id', p['id']).order('assigned_at', ascending: false));
       }
       if (!mounted) return;
@@ -60,6 +66,85 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       await load();
     } catch (e) { note('Application failed: $e'); }
     finally { if (mounted) setState(() => saving = false); }
+  }
+
+  Future<void> toggleTracking(Map<String, dynamic> job) async {
+    final id = job['id'].toString();
+    if (trackingAssignmentId == id) {
+      await locationSubscription?.cancel();
+      if (mounted) setState(() { locationSubscription = null; trackingAssignmentId = null; });
+      note('Live tracking stopped.');
+      return;
+    }
+    if (!await Geolocator.isLocationServiceEnabled()) { note('Please enable phone location.'); return; }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      note('Location permission is required for live delivery tracking.'); return;
+    }
+    await locationSubscription?.cancel();
+    final partnerId = profile!['id'].toString();
+    final stream = Geolocator.getPositionStream(locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.high, distanceFilter: 10,
+    ));
+    final subscription = stream.listen((position) async {
+      try {
+        await db.from('delivery_location_updates').insert({
+          'assignment_id': id, 'partner_id': partnerId,
+          'latitude': position.latitude, 'longitude': position.longitude,
+          'accuracy_m': position.accuracy, 'recorded_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (e) { note('Location update failed: $e'); }
+    }, onError: (e) => note('Location stream error: $e'));
+    if (mounted) setState(() { locationSubscription = subscription; trackingAssignmentId = id; });
+    note('Live tracking started while this page stays active.');
+  }
+
+  Future<void> captureDeliveryProof(Map<String, dynamic> job) async {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82);
+    if (photo == null) return;
+    final recipient = TextEditingController();
+    final noteController = TextEditingController();
+    final signature = SignatureController(penStrokeWidth: 3, penColor: Colors.black, exportBackgroundColor: Colors.white);
+    try {
+      final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        title: const Text('Delivery proof'),
+        content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Photo captured: ${photo.name}'),
+          TextField(controller: recipient, decoration: const InputDecoration(labelText: 'Recipient full name')),
+          TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Delivery note (optional)')),
+          const SizedBox(height: 12),
+          const Align(alignment: Alignment.centerLeft, child: Text('Recipient signature')),
+          Container(height: 150, decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
+            child: Signature(controller: signature, backgroundColor: Colors.white)),
+          TextButton(onPressed: signature.clear, child: const Text('Clear signature')),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save proof')),
+        ],
+      ));
+      if (accepted != true) return;
+      if (recipient.text.trim().isEmpty || signature.isEmpty) { note('Recipient name and signature are required.'); return; }
+      final signatureBytes = await signature.toPngBytes();
+      if (signatureBytes == null) { note('Could not capture signature.'); return; }
+      final assignmentId = job['id'].toString();
+      final photoPath = '$assignmentId/delivery-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final signaturePath = '$assignmentId/signature-${DateTime.now().millisecondsSinceEpoch}.png';
+      await db.storage.from('delivery-proofs').uploadBinary(photoPath, await photo.readAsBytes(),
+        fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      await db.storage.from('delivery-proofs').uploadBinary(signaturePath, signatureBytes,
+        fileOptions: const FileOptions(contentType: 'image/png'));
+      await db.from('delivery_proofs').insert({
+        'assignment_id': assignmentId, 'order_id': job['order_id'],
+        'partner_id': profile!['id'], 'recipient_name': recipient.text.trim(),
+        'photo_path': photoPath, 'signature_path': signaturePath,
+        'note': noteController.text.trim(),
+      });
+      note('Delivery proof saved. You can now mark the order delivered.');
+      await load();
+    } catch (e) { note('Proof upload failed: $e'); }
+    finally { recipient.dispose(); noteController.dispose(); signature.dispose(); }
   }
 
   Future<void> updateJob(String id, String status) async {
@@ -132,8 +217,22 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
             const SizedBox(height: 8),
             Row(children: [
               Expanded(child: Text(status.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(fontWeight: FontWeight.w800))),
-              if (next != null) FilledButton.tonal(onPressed: saving ? null : () => updateJob(job['id'].toString(), next), child: Text(switch (next) { 'picked_up' => 'Picked up', 'out_for_delivery' => 'Out for delivery', _ => 'Delivered' })),
+              if (next != null && next != 'delivered') FilledButton.tonal(onPressed: saving ? null : () => updateJob(job['id'].toString(), next), child: Text(next == 'picked_up' ? 'Picked up' : 'Out for delivery')),
+              if (status == 'out_for_delivery') FilledButton.tonal(
+                onPressed: saving ? null : () => captureDeliveryProof(job),
+                child: Text((job['delivery_proofs'] as List? ?? []).isNotEmpty ? 'Proof saved' : 'Add proof'),
+              ),
+              if (next == 'delivered') FilledButton.tonal(
+                onPressed: saving || (job['delivery_proofs'] as List? ?? []).isEmpty ? null : () => updateJob(job['id'].toString(), 'delivered'),
+                child: const Text('Delivered'),
+              ),
             ]),
+            if (status == 'assigned' || status == 'picked_up' || status == 'out_for_delivery')
+              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+                onPressed: () => toggleTracking(job),
+                icon: Icon(trackingAssignmentId == job['id'].toString() ? Icons.location_off : Icons.my_location),
+                label: Text(trackingAssignmentId == job['id'].toString() ? 'Stop live tracking' : 'Start live tracking'),
+              )),
           ])));
         }),
       ])),
