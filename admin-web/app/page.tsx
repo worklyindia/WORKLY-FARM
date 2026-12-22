@@ -7,9 +7,9 @@ const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
 const ADMIN_EMAIL="gohilvishal7600@gmail.com";\nconst tables=["seller_profiles","products","orders","return_requests","delivery_assignments","payment_transactions"];
 export default function Home(){
  const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
- const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview");
+ const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview"),[dark,setDark]=useState(false);
  const [data,setData]=useState<Record<string,Row[]>>({}),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
+ useEffect(()=>{const saved=localStorage.getItem("workly-admin-theme");const initial=saved==="dark"||(saved===null&&window.matchMedia("(prefers-color-scheme: dark)").matches);setDark(initial);document.documentElement.dataset.theme=initial?"dark":"light";},[]);\n useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("workly-admin-theme",dark?"dark":"light");},[dark]);\n useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
  async function load(){
   if(!db||!user)return;setBusy(true);
   const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).single();
@@ -31,7 +31,7 @@ export default function Home(){
  }
  if(!url||!key)return <main className="wrap"><h1>WORKLY FARM Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
  if(!user)return <main className="login"><section className="panel"><h1>WORKLY FARM</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small></section></main>;
- return <main className="wrap"><header><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div><div className="head-actions"><button className="light" onClick={()=>document.documentElement.dataset.theme=document.documentElement.dataset.theme==="dark"?"light":"dark"}>Toggle theme</button><button className="light" onClick={logout}>Sign out</button></div></header>
+ return <main className="wrap"><header><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div><div className="head-actions"><button className="light" onClick={()=>setDark(v=>!v)}>{dark?"Light mode":"Dark mode"}</button><button className="light" onClick={logout}>Sign out</button></div></header>
  <nav>{["overview",...tables].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t.replaceAll("_"," ")}</button>)}</nav>
  {message&&<p className="notice">{message}</p>}{busy&&<p>Loading…</p>}
  {tab==="overview"?<section className="cards">{tables.map(t=><article className="panel" key={t}><span>{t.replaceAll("_"," ")}</span><strong>{data[t]?.length??0}</strong></article>)}</section>:
