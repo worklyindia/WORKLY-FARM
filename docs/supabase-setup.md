@@ -1,59 +1,59 @@
 # WORKLY FARM Supabase setup
 
-The existing **WORKLY FARM** Supabase project is already connected for this app. The eight marketplace migrations below have been applied to that project and verified in its migration history. Do not create a second project or re-run these migrations on the same database.
+This project uses the existing **WORKLY FARM** Supabase project. The database migration history confirms migrations **001–011** are applied. Do not create another project or re-run migrations on this database.
 
-For a fresh development database only, open **SQL Editor** and run these migration files in filename order:
-   - `supabase/migrations/202612220001_initial_marketplace.sql`
-   - `supabase/migrations/202612220002_security_and_cart.sql`
-   - `supabase/migrations/202612220003_data_api_grants.sql`
-   - `supabase/migrations/202612220004_admin_moderation.sql`
-   - `supabase/migrations/202612220005_cod_checkout.sql`
-   - `supabase/migrations/202612220006_product_image_storage.sql`
-   - `supabase/migrations/202612220007_seller_order_fulfilment.sql`
-   - `supabase/migrations/202612220008_delivery_partner_dispatch.sql`
-3. Copy the Project URL and the **publishable key** from the Supabase Connect panel.
-4. Run the app with:
+For a fresh development database only, apply these files in filename order:
+- `supabase/migrations/202612220001_initial_marketplace.sql`
+- `supabase/migrations/202612220002_security_and_cart.sql`
+- `supabase/migrations/202612220003_data_api_grants.sql`
+- `supabase/migrations/202612220004_admin_moderation.sql`
+- `supabase/migrations/202612220005_cod_checkout.sql`
+- `supabase/migrations/202612220006_product_image_storage.sql`
+- `supabase/migrations/202612220007_seller_order_fulfilment.sql`
+- `supabase/migrations/202612220008_delivery_partner_dispatch.sql`
+- `supabase/migrations/202612220009_payments_delivery_proofs_returns.sql`
+- `supabase/migrations/202612220010_delivery_proof_security_returns_admin.sql`
+- `supabase/migrations/202612220011_admin_dashboard_online_checkout.sql`
 
-```sh
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
-```
+## Client configuration
+Use the Project URL and publishable key. Never put the service-role key in Flutter, the browser, or a public GitHub file.
 
-Use only the publishable key in the Android client. Never put the `service_role` or secret key in the app, GitHub source, or a public build.
+## Razorpay Edge Function
+The `razorpay-payments` Edge Function is deployed. Configure these secrets in Supabase → Edge Functions → Secrets:
+- `RAZORPAY_KEY_ID`
+- `RAZORPAY_KEY_SECRET`
+- `RAZORPAY_WEBHOOK_SECRET`
 
-## Current live features
+The function also uses Supabase's server-side `SUPABASE_SERVICE_ROLE_KEY` secret. Do not send any of these secret values in chat or commit them to GitHub.
 
-- Email/password registration and sign-in through Supabase Auth.
-- Authenticated user profile row is created by a database trigger.
-- Public catalogue reads only products with `status = active`.
-- Signed-in customers can add products to their own cart.
-- Orders page reads only the signed-in customer's orders through RLS.
+Configure a Razorpay webhook to:
+`https://bwbzcohfordgshszwggg.supabase.co/functions/v1/razorpay-payments/webhook`
 
-The app falls back to a sample catalogue when Supabase credentials are not provided. COD checkout, seller approval, product photo upload and seller fulfilment are included in the current code. Online payment, standalone admin web dashboard, online payment, returns/refunds and end-to-end production tests are not included. Delivery partner onboarding, admin dispatch assignment and status-based customer tracking are included; live GPS tracking and proof-photo capture are not included. Do not use this build for live commercial orders until all migrations are applied and the complete flow is tested in your own Supabase project.
+Subscribe to `payment.captured` and `payment.failed`. The webhook validates the HMAC SHA-256 signature and verifies the order amount and INR currency before marking an order paid. Test this with Razorpay test mode first. Payment checkout UI and refund API execution are not yet complete, so do not enable live payment collection yet.
 
+## Delivery GPS and proof
+Migration 009 creates Realtime-enabled `delivery_location_updates`, private `delivery-proofs` storage, and proof metadata. Migration 010 requires proof metadata before a delivery partner can mark a job delivered. GPS updates are foreground-only while the partner page remains active; background tracking is not enabled.
 
-## Seller and admin setup
+## Returns and refunds
+Customers can create return requests only for delivered orders. Admins can review requests with `admin_review_return_request`. Refund records are private and read-only to clients; actual gateway refund calls must run server-side after the provider account and refund policy are configured.
 
-Apply `202612220004_admin_moderation.sql` after migrations 001–003. This enables admin-only seller approval and product moderation through Row Level Security. To designate a trusted administrator, first create/sign in to that user's account, then run this SQL in the Supabase SQL Editor using that user's Auth UID:
+## Web Admin Dashboard
+Deploy `admin-web/` as a separate Vercel project with Root Directory `admin-web`. Set:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
+Sign in with an account whose `profiles.role` is `admin`. The dashboard relies on Supabase RLS and never needs a service-role key in the browser.
+
+## Admin account
+Promote a trusted administrator manually from Supabase SQL Editor using the correct Auth UID:
 ```sql
-update public.profiles
-set role = 'admin'
-where id = 'YOUR_AUTH_USER_UUID';
+update public.profiles set role='admin' where id='YOUR_AUTH_USER_UUID';
 ```
 
-Do not expose a service-role key in the app. The admin role must only be assigned by a trusted project owner in the SQL Editor. Sellers apply from Account → Sell on Workly Farm. Admins can review pending seller applications and product listings from Account → Admin moderation.
-
-
-## Cash-on-delivery checkout
-
-Apply `202612220005_cod_checkout.sql` after migrations 001–004. Then apply migration 006 to create the `product-images` Storage bucket and seller-only upload policies, and migration 007 to enable seller-specific order fulfilment. It creates the `place_order_from_cart(jsonb)` database function. The customer app collects a delivery address and calls this function to create an order, snapshot item prices, decrement inventory and clear the cart atomically. Only COD is enabled; online payment must not be represented as active until a payment provider and server-side webhook verification are configured.
-
-
-## Delivery partner and dispatch
-
-Apply `202612220008_delivery_partner_dispatch.sql` after migration 007. Customers can apply from Account → Join as Delivery Partner. An admin reviews applications from Account → Dispatch management. Only approved partners can receive an assignment. Admin assignment is restricted to orders for which every seller has marked their fulfilment as shipped (or delivered).
-
-Partners update each assigned delivery through Assigned → Picked up → Out for delivery → Delivered. A failed attempt can be recorded from the first two active stages. Customers see the assigned partner and current delivery status in Orders. The database RPCs validate the signed-in admin/partner identity and enforce the state transitions.
-
-This is status-based tracking, not live GPS. The current app does not collect background location, show a moving map marker, capture a delivery photo/signature, or integrate SMS/push notifications. Do not promise real-time location or proof-of-delivery features yet.
+## Production checklist
+- Complete Razorpay checkout UI, test-mode transactions, webhook replay/idempotency tests and refunds.
+- Validate GPS permission, foreground lifecycle, reconnect and stale-location handling on physical Android devices.
+- Test proof image/signature upload and access controls with customer, partner and admin accounts.
+- Deploy the Vercel dashboard and verify role-gated access.
+- Test order placement, inventory contention, cancellation, returns and refunds end-to-end.
+- Configure backups, monitoring, rate limits and operational support before production use.
