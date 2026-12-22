@@ -32,7 +32,7 @@ Deno.serve(async(req)=>{
   }
   return json({received:true});
  }
- if(!path.endsWith("/create-order"))return json({error:"Unknown route"},404);
+ if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
  if(!token||token===auth)return json({error:"Authentication required"},401);
  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
