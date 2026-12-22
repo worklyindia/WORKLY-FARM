@@ -81,6 +81,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFF176B3A),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.agriculture,color:Colors.white)),
       const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Farm fresh. Fair prices.',style:TextStyle(color:Color(0xFF68736A),fontSize:11))])),
+      IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       IconButton(onPressed:_auth,icon:const Icon(Icons.account_circle_outlined))]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:TextField(onChanged:(v)=>setState(()=>query=v),
@@ -130,6 +131,59 @@ class _RevosHomePageState extends State<RevosHomePage>{
   );
 }
 
+
+
+class SavedProductsPage extends StatefulWidget {
+  const SavedProductsPage({super.key});
+  @override State<SavedProductsPage> createState()=>_SavedProductsPageState();
+}
+class _SavedProductsPageState extends State<SavedProductsPage>{
+  late Future<List<FarmProduct>> saved;
+  @override void initState(){super.initState();saved=_load();}
+  Future<List<FarmProduct>> _load()async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null)return [];
+    final rows=await Supabase.instance.client.from('product_favorites')
+      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district))')
+      .eq('user_id',user.id).order('created_at',ascending:false);
+    return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>().map(FarmProduct.fromMap).toList();
+  }
+  Future<void> _add(FarmProduct p)async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null||p.id==null)return;
+    try{
+      await Supabase.instance.client.from('cart_items').upsert({'user_id':user.id,'product_id':p.id,'quantity':1},onConflict:'user_id,product_id');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart update failed: '+e.toString())));}
+  }
+  @override Widget build(BuildContext context){
+    if(!supabaseConfigured||Supabase.instance.client.auth.currentUser==null){
+      return Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:const Center(child:Text('Sign in to view saved products.')));
+    }
+    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Wishlist')),
+      body:FutureBuilder<List<FarmProduct>>(future:saved,builder:(context,snapshot){
+        if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snapshot.hasError)return Center(child:Text('Wishlist unavailable: '+snapshot.error.toString()));
+        final products=snapshot.data??[];
+        if(products.isEmpty)return const Center(child:Text('No saved products yet.'));
+        return ListView.separated(padding:const EdgeInsets.all(16),itemCount:products.length,
+          separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
+            final p=products[index];
+            return Card(color:Colors.white,elevation:0,child:ListTile(
+              leading:CircleAvatar(backgroundColor:const Color(0xFFEFF5ED),child:Text(p.emoji)),
+              title:Text(p.name,style:const TextStyle(fontWeight:FontWeight.w800)),
+              subtitle:Text('₹'+p.price.toString()+' / '+p.unit),
+              onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))),
+              trailing:IconButton(onPressed:()async{
+                await Supabase.instance.client.from('product_favorites').delete()
+                  .eq('user_id',Supabase.instance.client.auth.currentUser!.id).eq('product_id',p.id!);
+                if(mounted)setState(()=>saved=_load());
+              },icon:const Icon(Icons.favorite,color:Colors.red)),
+            ));
+          });
+      }));
+  }
+}
 
 class ProductDetailsPage extends StatefulWidget {
   const ProductDetailsPage({super.key,required this.product,required this.onAdd});
