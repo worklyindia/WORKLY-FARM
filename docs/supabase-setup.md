@@ -5,6 +5,10 @@
    - `supabase/migrations/202612220001_initial_marketplace.sql`
    - `supabase/migrations/202612220002_security_and_cart.sql`
    - `supabase/migrations/202612220003_data_api_grants.sql`
+   - `supabase/migrations/202612220004_admin_moderation.sql`
+   - `supabase/migrations/202612220005_cod_checkout.sql`
+   - `supabase/migrations/202612220006_product_image_storage.sql`
+   - `supabase/migrations/202612220007_seller_order_fulfilment.sql`
 3. Copy the Project URL and the **publishable key** from the Supabase Connect panel.
 4. Run the app with:
 
@@ -23,7 +27,7 @@ Use only the publishable key in the Android client. Never put the `service_role`
 - Signed-in customers can add products to their own cart.
 - Orders page reads only the signed-in customer's orders through RLS.
 
-The app falls back to a sample catalogue when Supabase credentials are not provided. Checkout, payment collection, seller approval UI, admin dashboard and delivery assignment are not yet implemented. Do not use this starter for real orders until those flows and database policies have been completed and tested.
+The app falls back to a sample catalogue when Supabase credentials are not provided. COD checkout, seller approval, product photo upload and seller fulfilment are included in the current code. Online payment, standalone admin web dashboard, delivery-partner dispatch/tracking, returns/refunds and end-to-end production tests are not included. Do not use this build for live commercial orders until all migrations are applied and the complete flow is tested in your own Supabase project.
 
 
 ## Seller and admin setup
@@ -41,4 +45,4 @@ Do not expose a service-role key in the app. The admin role must only be assigne
 
 ## Cash-on-delivery checkout
 
-Apply `202612220005_cod_checkout.sql` after migrations 001–004. It creates the `place_order_from_cart(jsonb)` database function. The customer app collects a delivery address and calls this function to create an order, snapshot item prices, decrement inventory and clear the cart atomically. Only COD is enabled; online payment must not be represented as active until a payment provider and server-side webhook verification are configured.
+Apply `202612220005_cod_checkout.sql` after migrations 001–004. Then apply migration 006 to create the `product-images` Storage bucket and seller-only upload policies, and migration 007 to enable seller-specific order fulfilment. It creates the `place_order_from_cart(jsonb)` database function. The customer app collects a delivery address and calls this function to create an order, snapshot item prices, decrement inventory and clear the cart atomically. Only COD is enabled; online payment must not be represented as active until a payment provider and server-side webhook verification are configured.
