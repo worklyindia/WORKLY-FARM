@@ -4,16 +4,19 @@ import {createClient,SupabaseClient} from "@supabase/supabase-js";
 type Row=Record<string,any>;
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
 const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
+const ADMIN_EMAIL="gohilvishal7600@gmail.com";
 const tables=["seller_profiles","products","orders","return_requests","delivery_assignments","payment_transactions"];
 export default function Home(){
  const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
- const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview");
+ const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview"),[dark,setDark]=useState(false);
  const [data,setData]=useState<Record<string,Row[]>>({}),[topSellers,setTopSellers]=useState<Row[]>([]),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(({data})=>{if(data.session)setUser(data.session.user)});},[]);
+ useEffect(()=>{const saved=localStorage.getItem("workly-admin-theme");const initial=saved==="dark"||(saved===null&&window.matchMedia("(prefers-color-scheme: dark)").matches);setDark(initial);document.documentElement.dataset.theme=initial?"dark":"light";},[]);
+ useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("workly-admin-theme",dark?"dark":"light");},[dark]);
+ useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
  async function load(){
   if(!db||!user)return;setBusy(true);
   const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).single();
-  if(profile?.role!=="admin"){setMessage("Admin access required.");await db.auth.signOut();setUser(null);setBusy(false);return}
+  if((user.email||"").toLowerCase()!==ADMIN_EMAIL||profile?.role!=="admin"){setMessage("Admin access restricted to the authorised owner account.");await db.auth.signOut();setUser(null);setBusy(false);return}
   const result=await Promise.all(tables.map(t=>db.from(t).select("*").order(t==="delivery_assignments"?"assigned_at":"created_at",{ascending:false}).limit(100)));
   const next:Record<string,Row[]>={};tables.forEach((t,i)=>{next[t]=result[i].data??[]});setData(next);
   const {data:ranked,error:rankError}=await db.rpc("get_admin_seller_performance");
@@ -21,7 +24,7 @@ export default function Home(){
   setBusy(false);
  }
  useEffect(()=>{void load()},[db,user]);
- async function signIn(){if(!db)return;setBusy(true);const {data,error}=await db.auth.signInWithPassword({email,password});if(error)setMessage(error.message);else setUser(data.user);setBusy(false)}
+ async function signIn(){if(!db)return;if(email.trim().toLowerCase()!==ADMIN_EMAIL){setMessage("Only the authorised owner email can sign in here.");return;}setBusy(true);const {data,error}=await db.auth.signInWithPassword({email:email.trim(),password});if(error)setMessage(error.message);else if((data.user.email||"").toLowerCase()!==ADMIN_EMAIL){await db.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");}else setUser(data.user);setBusy(false)}
  async function logout(){await db?.auth.signOut();setUser(null);setData({})}
  async function update(table:string,id:string,patch:Row){if(!db)return;setBusy(true);const {error}=await db.from(table).update(patch).eq("id",id);setMessage(error?.message??"Updated");await load()}
  async function reviewReturn(id:string,status:string){if(!db)return;setBusy(true);const {error}=await db.rpc("admin_review_return_request",{p_request_id:id,p_status:status,p_admin_note:"Reviewed in Workly Farm Admin"});setMessage(error?.message??"Return updated");await load()}
@@ -34,7 +37,7 @@ export default function Home(){
  }
  if(!url||!key)return <main className="wrap"><h1>WORKLY FARM Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
  if(!user)return <main className="login"><section className="panel"><h1>WORKLY FARM</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small></section></main>;
- return <main className="wrap"><header><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div><button className="light" onClick={logout}>Sign out</button></header>
+ return <main className="wrap"><header><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div><div className="head-actions"><button className="light" onClick={()=>setDark(v=>!v)}>{dark?"Light mode":"Dark mode"}</button><button className="light" onClick={logout}>Sign out</button></div></header>
  <nav>{["overview","top-sellers",...tables].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t.replaceAll("_"," ")}</button>)}</nav>
  {message&&<p className="notice">{message}</p>}{busy&&<p>Loading…</p>}
  {tab==="overview"?<section className="cards">{tables.map(t=><article className="panel" key={t}><span>{t.replaceAll("_"," ")}</span><strong>{data[t]?.length??0}</strong></article>)}</section>:tab==="top-sellers"?<section className="panel"><h2>Top sellers</h2><p>Approved sellers ranked by delivered sales.</p><div className="table">{topSellers.map(row=><article className="record" key={row.seller_id}><div><b>{row.store_name}</b><p>{row.follower_count} followers • {row.active_products} active products</p><small>{row.delivered_orders} delivered orders</small></div><strong>₹{Number(row.gross_sales??0).toLocaleString("en-IN")}</strong></article>)}{topSellers.length===0&&<p>No approved seller performance data yet.</p>}</div></section>:
