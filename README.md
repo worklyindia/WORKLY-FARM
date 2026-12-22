@@ -36,4 +36,4 @@ Every push to `main` runs Flutter analysis, widget tests and a release APK build
 
 ## Not production-complete yet
 
-Checkout, payment gateway, seller KYC document upload, product photo/video upload, standalone admin web dashboard, storage upload policies, delivery operations and end-to-end order tests remain unfinished. Seller and admin screens require the new migration 004. The initial migrations are a development foundation and must be applied to your own Supabase project before live data works.
+Online payment gateway (COD checkout is implemented), seller KYC document upload, product photo/video upload, standalone admin web dashboard, storage upload policies, delivery operations and end-to-end order tests remain unfinished. Seller and admin screens require the new migration 004. The initial migrations are a development foundation and must be applied to your own Supabase project before live data works.
