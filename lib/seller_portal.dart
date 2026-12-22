@@ -14,7 +14,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
   final store = TextEditingController(), owner = TextEditingController(), stateName = TextEditingController(), district = TextEditingController(), address = TextEditingController();
   final name = TextEditingController(), description = TextEditingController(), price = TextEditingController(), quantity = TextEditingController();
   Map<String, dynamic>? seller;
-  List<Map<String, dynamic>> categories = [], products = [];
+  List<Map<String, dynamic>> categories = [], products = [], fulfilments = [];
   String? categoryId;
   String unit = 'kg';
   XFile? selectedImage;
@@ -38,11 +38,13 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final s = await db.from('seller_profiles').select().eq('user_id', user.id).maybeSingle();
       final c = await db.from('categories').select('id,name').eq('is_active', true).order('sort_order');
       var p = <Map<String, dynamic>>[];
+      var f = <Map<String, dynamic>>[];
       if (s != null && s['verification_status'] == 'approved') {
         p = List<Map<String, dynamic>>.from(await db.from('products').select('id,name,price,unit,available_quantity,status').eq('seller_id', s['id']).order('created_at', ascending: false));
+        f = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id', s['id']).order('updated_at', ascending: false));
       }
       if (!mounted) return;
-      setState(() { seller = s; categories = List<Map<String, dynamic>>.from(c); products = p; loading = false; failure = null; });
+      setState(() { seller = s; categories = List<Map<String, dynamic>>.from(c); products = p; fulfilments = f; loading = false; failure = null; });
     } catch (e) { if (mounted) setState(() { failure = e.toString(); loading = false; }); }
   }
   Widget field(TextEditingController c, String label, {bool number = false, int lines = 1}) =>
@@ -69,6 +71,14 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     } catch (e) {
       note('Could not select image: $e');
     }
+  }
+
+  Future<void> updateFulfilment(String orderId, String status) async {
+    try {
+      await db.rpc('update_seller_order_fulfilment', params: {'p_order_id': orderId, 'p_status': status});
+      note('Order updated: $status');
+      await _load();
+    } catch (e) { note('Order update failed: $e'); }
   }
 
   Future<void> addProduct() async {
@@ -153,6 +163,44 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         const SizedBox(height: 22), const Text('Your products', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if (products.isEmpty) const ListTile(title: Text('No products listed yet')),
         ...products.map((p) => Card(child: ListTile(title: Text(p['name'].toString()), subtitle: Text('INR ' + p['price'].toString() + ' / ' + p['unit'].toString() + ' • Stock ' + p['available_quantity'].toString()), trailing: Chip(label: Text(p['status'].toString().replaceAll('_', ' ')))))),
+        const SizedBox(height: 22),
+        const Text('Customer orders', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        if (fulfilments.isEmpty) const ListTile(title: Text('No orders for your store yet')),
+        ...fulfilments.map((f) {
+          final order = f['orders'] is Map ? f['orders'] as Map : <String, dynamic>{};
+          final address = order['delivery_address'] is Map ? order['delivery_address'] as Map : <String, dynamic>{};
+          final items = order['order_items'] is List ? order['order_items'] as List : <dynamic>[];
+          final status = f['status'].toString();
+          final next = switch (status) {
+            'pending' => 'confirmed',
+            'confirmed' => 'packed',
+            'packed' => 'shipped',
+            'shipped' => 'delivered',
+            _ => null,
+          };
+          final itemSummary = items.map((item) {
+            final row = item is Map ? item : <String, dynamic>{};
+            final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
+            return '\${product['name'] ?? 'Product'} × \${row['quantity'] ?? 0}';
+          }).join(', ');
+          return Card(child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Order #\${f['order_id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(itemSummary.isEmpty ? 'Order items' : itemSummary),
+              Text('Deliver to: \${address['name'] ?? ''}, \${address['district'] ?? ''}, \${address['state'] ?? ''} • \${address['pincode'] ?? ''}'),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(child: Text('Status: \${status.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                if (next != null) FilledButton.tonal(
+                  onPressed: saving ? null : () => updateFulfilment(f['order_id'].toString(), next),
+                  child: Text('Mark $next'),
+                ),
+              ]),
+            ]),
+          ));
+        }),
       ]));
   }
 }
