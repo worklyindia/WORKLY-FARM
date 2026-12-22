@@ -21,18 +21,37 @@ jobs:
           channel: stable
       - name: Generate Android platform scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
-      - name: Add foreground location permissions
+      - name: Set Android app label and permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          marker = '<manifest'
-          insert = '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
               i = s.find('>') + 1
-              s = s[:i] + '\n' + insert + s[i:]
-              p.write_text(s)
+              s = s[:i] + '\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n' + s[i:]
+          s = s.replace('android:label="workly_farm"', 'android:label="WORKLY FARM"')
+          s = s.replace('android:label="Workly Farm"', 'android:label="WORKLY FARM"')
+          p.write_text(s)
+          PY
+      - name: Apply WORKLY FARM launcher logo
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from urllib.request import urlopen
+          from io import BytesIO
+          from PIL import Image, ImageDraw
+          url = "https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png"
+          source = Image.open(BytesIO(urlopen(url, timeout=30).read())).convert("RGBA")
+          for folder, size in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+              out = Image.new("RGBA", (size,size), (23,107,58,255))
+              mark = source.copy()
+              mark.thumbnail((int(size*.82),int(size*.82)), Image.Resampling.LANCZOS)
+              out.alpha_composite(mark, ((size-mark.width)//2,(size-mark.height)//2))
+              dest = Path("android/app/src/main/res")/folder/"ic_launcher.png"
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              out.save(dest)
           PY
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
@@ -42,10 +61,12 @@ jobs:
           flutter build apk --release
           --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co
           --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz
+      - name: Name release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/WORKLY-FARM.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: workly-farm-android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: WORKLY-FARM-Android
+          path: build/app/outputs/flutter-apk/WORKLY-FARM.apk
           if-no-files-found: error
           retention-days: 14
 
