@@ -199,7 +199,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
         ...pending.map((p) => Card(child: ListTile(
           title: Text(p['full_name'].toString()),
           subtitle: Text('${p['phone']} • ${p['vehicle_type']} • ${p['service_area'] ?? ''}'),
-          trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'approved'), icon: const Icon(Icons.check_circle, color: Colors.green)),
             IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
           ]),
