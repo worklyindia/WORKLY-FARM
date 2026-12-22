@@ -9,7 +9,7 @@ import 'delivery_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;\nfinal ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,16 +25,28 @@ class WorklyFarmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
-    return MaterialApp(
-      title: 'Workly Farm',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light),
-        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: worklyThemeMode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Workly Farm',
+        debugShowCheckedModeBanner: false,
+        themeMode: mode,
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light),
+          scaffoldBackgroundColor: const Color(0xFFF7F8F5),
+          appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0),
+        ),
+        darkTheme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark),
+          scaffoldBackgroundColor: const Color(0xFF101512),
+          appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0),
+          cardColor: const Color(0xFF1B241E),
+        ),
+        home: const RevosHomePage(),
       ),
-      home: const RevosHomePage(),
     );
   }
 }
@@ -80,7 +92,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFF176B3A),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.agriculture,color:Colors.white)),
-      const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Farm fresh. Fair prices.',style:TextStyle(color:Color(0xFF68736A),fontSize:11))])),
+      const SizedBox(width:8),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:TextStyle(fontSize:13,fontWeight:FontWeight.w900,letterSpacing:.15)),Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Color(0xFF68736A),fontSize:10))])),
+      IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:40,minHeight:40),onPressed:()=>worklyThemeMode.value=worklyThemeMode.value==ThemeMode.dark?ThemeMode.light:ThemeMode.dark,icon:ValueListenableBuilder<ThemeMode>(valueListenable:worklyThemeMode,builder:(context,mode,_)=>Icon(mode==ThemeMode.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),tooltip:'Toggle dark mode'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       IconButton(onPressed:_auth,icon:const Icon(Icons.account_circle_outlined))]))),
@@ -1148,7 +1161,7 @@ class _AccountPage extends StatelessWidget {
         FutureBuilder<Map<String, dynamic>?>(
           future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
           builder: (context, snapshot) {
-            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
+            if (user.email?.toLowerCase() != 'gohilvishal7600@gmail.com' || snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
             return Padding(
               padding: const EdgeInsets.only(top: 8),
               child: FilledButton.tonalIcon(
