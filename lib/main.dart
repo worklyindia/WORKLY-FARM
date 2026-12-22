@@ -387,17 +387,41 @@ class _CartPageState extends State<_CartPage> {
     final state = TextEditingController(), pin = TextEditingController();
     var paymentMethod = 'cod';
     try {
-      final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
-        title: const Text('Delivery details'),
-        content: SizedBox(width: 420, child: SingleChildScrollView(child: Form(
-          key: key,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter name' : null),
-            TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number'), validator: (v) => v == null || !RegExp(r'^[6-9][0-9]{9}$').hasMatch(v.trim()) ? 'Enter valid 10-digit mobile' : null),
-            TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter address' : null),
-            TextFormField(controller: district, decoration: const InputDecoration(labelText: 'District'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter district' : null),
-            TextFormField(controller: state, decoration: const InputDecoration(labelText: 'State'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter state' : null),
-            TextFormField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN code'), validator: (v) => v == null || !RegExp(r'^[0-9]{6}
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('Delivery details'),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: key,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter name' : null),
+                      TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number'), validator: (v) => v == null || !RegExp(r'^[6-9][0-9]{9}$').hasMatch(v.trim()) ? 'Enter valid 10-digit mobile' : null),
+                      TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter address' : null),
+                      TextFormField(controller: district, decoration: const InputDecoration(labelText: 'District'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter district' : null),
+                      TextFormField(controller: state, decoration: const InputDecoration(labelText: 'State'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter state' : null),
+                      TextFormField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN code'), validator: (v) => v == null || !RegExp(r'^[0-9]{6}$').hasMatch(v.trim()) ? 'Enter valid 6-digit PIN' : null),
+                      const SizedBox(height: 14),
+                      const Align(alignment: Alignment.centerLeft, child: Text('Payment method', style: TextStyle(fontWeight: FontWeight.w800))),
+                      RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'cod', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Cash on Delivery')),
+                      RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'razorpay', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Online payment • UPI / Cards / Netbanking')),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: Text(paymentMethod == 'cod' ? 'Place COD order' : 'Continue to payment')),
+            ],
+          ),
+        ),
+      );
       if (ok != true) return;
       final orderId = await Supabase.instance.client.rpc('place_order_from_cart_with_method', params: {
         'p_delivery_address': {
@@ -915,345 +939,3 @@ class _EmptyPage extends StatelessWidget {
   }
 }
 
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.product, required this.onAdd});
-  final FarmProduct product;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    color: Colors.white,
-    elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9ECE7))),
-    clipBehavior: Clip.antiAlias,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Container(
-        width: double.infinity, color: const Color(0xFFEFF5EC),
-        child: product.imageUrl == null
-            ? Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))
-            : Image.network(product.imageUrl!, fit: BoxFit.cover, width: double.infinity,
-                errorBuilder: (_, __, ___) => Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))),
-      )),
-      Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(product.tag, style: const TextStyle(color: Color(0xFF39834C), fontSize: 11, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 4),
-          Text(product.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 5),
-          Text('₹${product.price} / ${product.unit}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-          const SizedBox(height: 8),
-          SizedBox(width: double.infinity, child: FilledButton.tonal(
-            onPressed: onAdd, child: const Text('Add to cart'),
-          )),
-        ],
-      )),
-    ]),
-  );
-}
-
-class _AuthSheet extends StatefulWidget {
-  const _AuthSheet();
-
-  @override
-  State<_AuthSheet> createState() => _AuthSheetState();
-}
-
-class _AuthSheetState extends State<_AuthSheet> {
-  final email = TextEditingController();
-  final password = TextEditingController();
-  final fullName = TextEditingController();
-  bool registering = false;
-  bool busy = false;
-
-  @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    fullName.dispose();
-    super.dispose();
-  }
-
-  Future<void> submit() async {
-    if (email.text.trim().isEmpty || password.text.length < 6 ||
-        (registering && fullName.text.trim().isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter valid details. Password must be at least 6 characters.')),
-      );
-      return;
-    }
-    setState(() => busy = true);
-    try {
-      final auth = Supabase.instance.client.auth;
-      if (registering) {
-        final response = await auth.signUp(
-          email: email.text.trim(),
-          password: password.text,
-          data: {'full_name': fullName.text.trim()},
-        );
-        if (mounted) {
-          final message = response.session == null
-              ? 'Account created. Check your email to confirm, then sign in.'
-              : 'Account created successfully.';
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-          Navigator.pop(context);
-        }
-      } else {
-        await auth.signInWithPassword(email: email.text.trim(), password: password.text);
-        if (mounted) Navigator.pop(context);
-      }
-    } on AuthException catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sign-in failed: $error')));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
-    child: SingleChildScrollView(child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(registering ? 'Create your account' : 'Welcome to Workly Farm',
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        const Text('Sign in to manage your cart and orders.'),
-        const SizedBox(height: 18),
-        if (registering) TextField(controller: fullName, decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
-        if (registering) const SizedBox(height: 12),
-        TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
-        const SizedBox(height: 12),
-        TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Password (min 6 characters)', border: OutlineInputBorder())),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: busy ? null : submit,
-          child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(registering ? 'Create account' : 'Sign in'),
-        ),
-        TextButton(
-          onPressed: busy ? null : () => setState(() => registering = !registering),
-          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Farm? Create account'),
-        ),
-      ],
-    )),
-  );
-}
-
-Future<void> _createReturnRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  final details = TextEditingController();
-  try {
-    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Request a return'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
-        TextField(controller: details, decoration: const InputDecoration(labelText: 'Details (optional)'), maxLines: 3),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit request')),
-      ],
-    ));
-    if (confirmed != true) return;
-    if (reason.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a return reason.')));
-      return;
-    }
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-    await Supabase.instance.client.from('return_requests').insert({
-      'order_id': orderId, 'customer_id': user.id,
-      'reason': reason.text.trim(), 'description': details.text.trim(),
-    });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return request submitted.')));
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Return request failed: $e')));
-  } finally {
-    reason.dispose();
-    details.dispose();
-  }
-}
-
-class _OrdersPage extends StatelessWidget {
-  const _OrdersPage();
-
-  @override
-  Widget build(BuildContext context) {
-    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
-      return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
-    }
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status)').order('created_at', ascending: false),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
-        final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No orders yet', subtitle: 'Your purchases will appear here.');
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final row = rows[index];
-            return Card(child: ListTile(
-              title: Text('Order #${row['id'].toString().substring(0, 8)}'),
-              subtitle: Builder(builder: (context) {
-                final parts = row['seller_order_fulfillments'] is List ? row['seller_order_fulfillments'] as List : <dynamic>[];
-                final sellerStatus = parts.map((entry) {
-                  final item = entry is Map ? entry : <String, dynamic>{};
-                  final store = item['seller_profiles'] is Map ? item['seller_profiles'] as Map : <String, dynamic>{};
-                  return '${store['store_name'] ?? 'Seller'}: ${item['status'] ?? 'pending'}';
-                }).join(' • ');
-                final delivery = row['delivery_assignments'] is List ? row['delivery_assignments'] as List : <dynamic>[];
-                final assignment = delivery.isNotEmpty && delivery.first is Map ? delivery.first as Map : null;
-                final partner = assignment?['delivery_partner_profiles'] is Map ? assignment!['delivery_partner_profiles'] as Map : <String, dynamic>{};
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
-                  if (assignment != null) Text('Delivery: ${assignment['status']} • ${partner['full_name'] ?? 'Partner'}'),
-                  if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: Supabase.instance.client.from('delivery_location_updates')
-                      .stream(primaryKey: ['id']).eq('assignment_id', assignment['id'].toString())
-                      .order('recorded_at', ascending: false),
-                    builder: (context, locationSnapshot) {
-                      final locations = locationSnapshot.data ?? [];
-                      if (locations.isEmpty) return const Text('Live location waiting for delivery partner…');
-                      final point = locations.first;
-                      final lat = (point['latitude'] as num).toDouble();
-                      final lng = (point['longitude'] as num).toDouble();
-                      return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        Text('Live GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'),
-                        TextButton(onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), mode: LaunchMode.externalApplication), child: const Text('Open map')),
-                      ]);
-                    },
-                  ),
-                ]);
-              }),
-              trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('₹${row['subtotal']}'),
-                if (row['status'] == 'delivered' && (row['return_requests'] as List? ?? []).isEmpty)
-                  TextButton(onPressed: () => _createReturnRequest(context, row['id'].toString()), child: const Text('Return')),
-                if ((row['return_requests'] as List? ?? []).isNotEmpty)
-                  Text('Return: ${(row['return_requests'] as List).first['status']}', style: const TextStyle(fontSize: 11)),
-              ]),
-            ));
-          },
-        );
-      },
-    );
-  }
-}
-
-class _AccountPage extends StatelessWidget {
-  const _AccountPage({required this.onSignIn});
-  final VoidCallback onSignIn;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!supabaseConfigured) {
-      return _accountContent(context, null);
-    }
-    return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) =>
-          _accountContent(context, Supabase.instance.client.auth.currentUser),
-    );
-  }
-
-  Widget _accountContent(BuildContext context, User? user) => Center(child: Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const CircleAvatar(radius: 34, child: Icon(Icons.person_outline, size: 36)),
-      const SizedBox(height: 14),
-      Text(user?.email ?? 'Welcome to Workly Farm', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(user == null ? 'Sign in to access your account and orders.' : 'Your account is connected.'),
-      const SizedBox(height: 18),
-      if (user == null)
-        FilledButton.icon(onPressed: onSignIn, icon: const Icon(Icons.login), label: const Text('Sign in / Register'))
-      else
-        OutlinedButton.icon(
-          onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout), label: const Text('Sign out'),
-        ),
-      const SizedBox(height: 12),
-      OutlinedButton.icon(
-        onPressed: () {
-          if (!supabaseConfigured) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to apply as a delivery partner.')));
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeliveryPartnerPage()));
-        },
-        icon: const Icon(Icons.delivery_dining),
-        label: const Text('Join as Delivery Partner'),
-      ),
-      if (user != null && supabaseConfigured)
-        FutureBuilder<Map<String, dynamic>?>(
-          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
-          builder: (context, snapshot) {
-            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmDispatchAdminPage())),
-                icon: const Icon(Icons.local_shipping_outlined),
-                label: const Text('Dispatch management'),
-              ),
-            );
-          },
-        ),
-      OutlinedButton.icon(
-        onPressed: () {
-          if (!supabaseConfigured) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to register as a seller.')));
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerPortalPage()));
-        },
-        icon: const Icon(Icons.storefront_outlined),
-        label: const Text('Sell on Workly Farm'),
-      ),
-      if (user != null && supabaseConfigured)
-        FutureBuilder<Map<String, dynamic>?>(
-          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
-          builder: (context, snapshot) {
-            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmAdminPage())),
-                icon: const Icon(Icons.admin_panel_settings_outlined),
-                label: const Text('Admin moderation'),
-              ),
-            );
-          },
-        ),
-      const SizedBox(height: 8),
-      if (!supabaseConfigured)
-        const Padding(
-          padding: EdgeInsets.only(top: 18),
-          child: Text('Demo mode: add Supabase credentials to enable live accounts and catalogue.', textAlign: TextAlign.center),
-        ),
-    ]),
-  ));
-}
-
-class _EmptyPage extends StatelessWidget {
-  const _EmptyPage({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 54, color: const Color(0xFF176B3A)),
-      const SizedBox(height: 14),
-      Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
-    ]),
-  ));
-}
