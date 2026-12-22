@@ -42,11 +42,24 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Build release APK
-        run: >-
-          flutter build apk --release
-          --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz
+      - name: Build release APK (retry transient Maven rate limits)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Android release build attempt ${attempt}/4"
+            if flutter build apk --release \
+              --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency fetch failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Release build failed after 4 attempts."
+          exit 1
       - name: Name release APK
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/WORKLY-FARM.apk
       - uses: actions/upload-artifact@v4
