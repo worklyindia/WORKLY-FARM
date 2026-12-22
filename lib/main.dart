@@ -185,8 +185,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
                     Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text('₹${p.price} / ${p.unit}',
+                    Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
+                    if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
                     const SizedBox(height: 7),
                     SizedBox(
                       width: double.infinity, height: 32,
