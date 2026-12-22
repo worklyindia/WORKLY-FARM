@@ -32,7 +32,6 @@ class WorklyFarmApp extends StatelessWidget {
         theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
         darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark), scaffoldBackgroundColor: const Color(0xFF101512), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0), cardColor: const Color(0xFF1B241E)),
         home: const RevosHomePage(),
-      ),
     );
   }
 }
