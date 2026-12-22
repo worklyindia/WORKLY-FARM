@@ -88,7 +88,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFE7ECE5))))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,18,18,4),child:Container(height:170,padding:const EdgeInsets.all(20),
       decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF104D2C),Color(0xFF2F8750),Color(0xFF79A94F)])),
-      child:Stack(children:[const Positioned(right:0,bottom:-12,child:Icon(Icons.eco,size:115,color:Color(0x337FFFFFF))),
+      child:Stack(children:[const Positioned(right:0,bottom:-12,child:Icon(Icons.eco,size:115,color:Color(0x337FFFFF))),
         Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:const Color(0x33FFFFFF),borderRadius:BorderRadius.circular(20)),child:const Text('THE FARMER MARKETPLACE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:1))),
           const Spacer(),const Text('Fresh from farms,\\nstraight to you.',style:TextStyle(color:Colors.white,fontSize:23,height:1.08,fontWeight:FontWeight.w900)),const SizedBox(height:7),const Text('Discover quality crops at fair prices',style:TextStyle(color:Colors.white70,fontSize:11))])]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),),TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))]))),
