@@ -416,7 +416,7 @@ class _CartPageState extends State<_CartPage> {
                 leading: const CircleAvatar(child: Icon(Icons.grass)),
                 title: Text(p['name']?.toString() ?? 'Farm product'),
                 subtitle: Text('₹${p['price'] ?? 0} / ${p['unit'] ?? 'unit'}'),
-                trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q - 1), icon: const Icon(Icons.remove_circle_outline)),
                   Center(child: Text(q.toString())),
                   IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q + 1), icon: const Icon(Icons.add_circle_outline)),
