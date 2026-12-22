@@ -10,7 +10,7 @@ import 'delivery_portal.dart';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
-final ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+final ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,7 @@ class WorklyFarmApp extends StatelessWidget {
       builder: (context, mode, _) => MaterialApp(
         title: 'Workly Farm',
         debugShowCheckedModeBanner: false,
-        themeMode: mode,
+        themeMode: ThemeMode.system,
         theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
         darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark), scaffoldBackgroundColor: const Color(0xFF101512), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0), cardColor: const Color(0xFF1B241E)),
         home: const RevosHomePage(),
@@ -80,12 +80,12 @@ class _RevosHomePageState extends State<RevosHomePage>{
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
-      Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFF176B3A),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.agriculture,color:Colors.white)),
+      Container(width:54,height:54,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(14)),child:Image.network('https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png',fit:BoxFit.contain,width:52,height:52,errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:34))),
       const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',maxLines:1,softWrap:false,overflow:TextOverflow.visible,style:TextStyle(fontSize:13,fontWeight:FontWeight.w900,letterSpacing:.15)),Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Color(0xFF68736A),fontSize:10))])),
-      IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:40,minHeight:40),onPressed:()=>worklyThemeMode.value=worklyThemeMode.value==ThemeMode.dark?ThemeMode.light:ThemeMode.dark,icon:ValueListenableBuilder<ThemeMode>(valueListenable:worklyThemeMode,builder:(context,mode,_)=>Icon(mode==ThemeMode.dark?Icons.light_mode_outlined:Icons.dark_mode_outlined)),tooltip:'Toggle dark mode'),
+      
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
-      IconButton(onPressed:_auth,icon:const Icon(Icons.account_circle_outlined))]))),
+      ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:TextField(onChanged:(v)=>setState(()=>query=v),
       decoration:InputDecoration(hintText:'Search products, crops and grains',prefixIcon:const Icon(Icons.search),filled:true,fillColor:Theme.of(context).colorScheme.surface,
       border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFE7ECE5))))))),
@@ -148,7 +148,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categories.length-1,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
       final cat=categories[i+1];final em={'Grains':'🌾','Pulses':'🫘','Vegetables':'🥬','Fruits':'🍎','Oilseeds':'🥜','Spices':'🌶️'};
       return GestureDetector(onTap:()=>setState(()=>category=cat),child:SizedBox(width:68,child:Column(children:[
-        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):const Color(0xFFE8ECE5))),child:Text(em[cat]??'🌱',style:const TextStyle(fontSize:27))),
+        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:Text(em[cat]??'🌱',style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
@@ -165,15 +165,15 @@ class _RevosHomePageState extends State<RevosHomePage>{
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE9EDE7)),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Container(
                     width: double.infinity,
-                    color: const Color(0xFFF0F5ED),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     alignment: Alignment.center,
                     child: p.imageUrl == null
                       ? Text(p.emoji, style: const TextStyle(fontSize: 52))
@@ -220,12 +220,12 @@ class _RevosHomePageState extends State<RevosHomePage>{
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
     body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(
-      color:Colors.white,elevation:0,
+      color:Theme.of(context).colorScheme.surface,elevation:0,
       child:ListTile(
-        leading:CircleAvatar(backgroundColor:const Color(0xFFE8F2E8),child:Text(_emojiFor(c))),
+        leading:CircleAvatar(backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:Text(_emojiFor(c))),
         title:Text(c,style:const TextStyle(fontWeight:FontWeight.w800)),
         trailing:const Icon(Icons.chevron_right),
-        onTap:()=>setState(()=>category=c)
+        onTap:()=>setState((){category=c;tab=0;})
       )
     )).toList())
   );
@@ -269,7 +269,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
         return ListView.separated(padding:const EdgeInsets.all(16),itemCount:products.length,
           separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
             final p=products[index];
-            return Card(color:Colors.white,elevation:0,child:ListTile(
+            return Card(color:Theme.of(context).colorScheme.surface,elevation:0,child:ListTile(
               leading:CircleAvatar(backgroundColor:const Color(0xFFEFF5ED),child:Text(p.emoji)),
               title:Text(p.name,style:const TextStyle(fontWeight:FontWeight.w800)),
               subtitle:Text('₹'+p.price.toString()+' / '+p.unit),
@@ -292,7 +292,7 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false;
+  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false,isOwnSeller=false;
   int sellerFollowers=0;
   List<Map<String,dynamic>> reviews=[];
   int rating=5;
@@ -309,6 +309,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
         if(widget.product.sellerId!=null){
+          final store=await Supabase.instance.client.from('seller_profiles').select('user_id').eq('id',widget.product.sellerId!).maybeSingle();
+          isOwnSeller=store?['user_id']==user.id;
           final follow=await Supabase.instance.client.from('seller_follows').select('seller_id').eq('follower_id',user.id).eq('seller_id',widget.product.sellerId!).maybeSingle();
           sellerFollowed=follow!=null;
         }
@@ -384,11 +386,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
           const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
           Expanded(child:Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))),
-          if(p.sellerId!=null)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow'))
+          if(p.sellerId!=null&&!isOwnSeller)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow'))
+          else if(isOwnSeller)const Text('Your store')
         ])),
-        if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:25,top:2),child:Text('$sellerFollowers followers',style:const TextStyle(fontSize:11,color:Colors.black54))),
+        if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:25,top:2),child:Text('$sellerFollowers followers',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant))),
         const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.shopping_bag_outlined),label:const Text('Add to cart'))),
-        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:const TextStyle(color:Colors.black54))]),
+        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
         if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
         ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),
@@ -625,7 +628,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
               hintText: 'Search wheat, rice, vegetables...',
               prefixIcon: const Icon(Icons.search),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Theme.of(context).colorScheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
             ),
           ),
@@ -913,7 +916,7 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: Colors.white,
+    color: Theme.of(context).colorScheme.surface,
     elevation: 0,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9ECE7))),
     clipBehavior: Clip.antiAlias,
