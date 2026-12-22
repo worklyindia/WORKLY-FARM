@@ -216,7 +216,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
           String? assignedPartnerId;
           if (assigned != null) {
             for (final partner in partners) {
-              if (partner['full_name'] == ((assigned!['delivery_partner_profiles'] as Map?)?['full_name'])) { assignedPartnerId = partner['id'].toString(); break; }
+              if (partner['full_name'] == ((assigned['delivery_partner_profiles'] as Map?)?['full_name'])) { assignedPartnerId = partner['id'].toString(); break; }
             }
           }
           return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
