@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -15,6 +17,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
   List<Map<String, dynamic>> categories = [], products = [];
   String? categoryId;
   String unit = 'kg';
+  XFile? selectedImage;
   bool loading = true, saving = false;
   String? failure;
 
@@ -55,13 +58,50 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     } catch (e) { note('Application failed: ' + e.toString()); }
     finally { if (mounted) setState(() => saving = false); }
   }
+  Future<void> chooseProductImage() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1800,
+      );
+      if (picked != null && mounted) setState(() => selectedImage = picked);
+    } catch (e) {
+      note('Could not select image: $e');
+    }
+  }
+
   Future<void> addProduct() async {
     final amount = num.tryParse(price.text.trim()), stock = num.tryParse(quantity.text.trim());
     if (name.text.trim().isEmpty || amount == null || amount <= 0 || stock == null || stock < 0) { note('Enter product name, valid price and quantity.'); return; }
     setState(() => saving = true);
     try {
-      await db.from('products').insert({'seller_id': seller!['id'], 'category_id': categoryId, 'name': name.text.trim(), 'description': description.text.trim(), 'price': amount, 'unit': unit, 'available_quantity': stock, 'state': seller!['state'], 'district': seller!['district'], 'status': 'pending_review'});
+      final imagePaths = <String>[];
+      if (selectedImage != null) {
+        final userId = db.auth.currentUser!.id;
+        final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.jpg';
+        await db.storage.from('product-images').upload(
+          path,
+          File(selectedImage!.path),
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
+        );
+        imagePaths.add(db.storage.from('product-images').getPublicUrl(path));
+      }
+      await db.from('products').insert({
+        'seller_id': seller!['id'],
+        'category_id': categoryId,
+        'name': name.text.trim(),
+        'description': description.text.trim(),
+        'price': amount,
+        'unit': unit,
+        'available_quantity': stock,
+        'state': seller!['state'],
+        'district': seller!['district'],
+        'image_paths': imagePaths,
+        'status': 'pending_review',
+      });
       name.clear(); description.clear(); price.clear(); quantity.clear();
+      if (mounted) setState(() => selectedImage = null);
       note('Product submitted for admin approval.'); await _load();
     } catch (e) { note('Product save failed: ' + e.toString()); }
     finally { if (mounted) setState(() => saving = false); }
@@ -91,7 +131,21 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         const SizedBox(height: 10), field(name, 'Product name'), field(description, 'Description', lines: 3),
         DropdownButtonFormField<String>(value: categoryId, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
           items: categories.map((c) => DropdownMenuItem<String>(value: c['id'].toString(), child: Text(c['name'].toString()))).toList(), onChanged: (v) => setState(() => categoryId = v)),
-        const SizedBox(height: 10), field(price, 'Price (INR)', number: true),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: saving ? null : chooseProductImage,
+          icon: const Icon(Icons.photo_library_outlined),
+          label: Text(selectedImage == null ? 'Choose product photo' : 'Change product photo'),
+        ),
+        if (selectedImage != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.file(File(selectedImage!.path), height: 150, width: double.infinity, fit: BoxFit.cover),
+            ),
+          ),
+        field(price, 'Price (INR)', number: true),
         Row(children: [Expanded(child: field(quantity, 'Stock quantity', number: true)), const SizedBox(width: 10),
           Expanded(child: DropdownButtonFormField<String>(value: unit, decoration: const InputDecoration(labelText: 'Unit', border: OutlineInputBorder()),
             items: ['kg','quintal','tonne','piece','bag','litre'].map((v) => DropdownMenuItem<String>(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => unit = v ?? 'kg')))]),
