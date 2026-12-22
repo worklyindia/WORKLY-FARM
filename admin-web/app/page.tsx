@@ -1,39 +1,45 @@
-# Workly Farm
-
-India-focused agricultural marketplace by Workly India.
-
-This is an independently implemented project. It does not copy source code, assets, or proprietary UI from third-party repositories.
-
-## Apps and modules
-
-- **Customer Android app (Flutter):** catalogue, categories, search, account sign-in, cart starter and order history starter.
-- **Seller centre (in customer app):** seller application, admin approval status, product photo upload, product listing and per-seller order fulfilment (confirm → pack → ship → delivered).
-- **Admin moderation (in customer app for admin accounts):** approve/reject seller applications and publish/reject products. A standalone web dashboard remains planned.
-- **Delivery module:** not implemented yet — driver onboarding, dispatch assignment, live tracking and proof of delivery remain planned.
-
-## Stack
-
-- Flutter + Dart
-- Supabase Free: PostgreSQL, Auth, Row Level Security and Storage
-- GitHub Actions: analysis, tests and Android APK build
-
-## Supabase setup
-
-Follow [docs/supabase-setup.md](docs/supabase-setup.md). Credentials are passed at build/run time and are not committed.
-
-## Run locally
-
-```sh
-flutter pub get
-flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
-```
-
-Without credentials the app opens in demo mode with sample products.
-
-## Build status
-
-Every push to `main` runs Flutter analysis, widget tests and a release APK build. The APK is uploaded as a GitHub Actions artifact for 14 days.
-
-## Not production-complete yet
-
-Online payment gateway (COD only), seller KYC, product video upload, standalone admin web dashboard, delivery-partner app/dispatch/live tracking, refunds/returns, notifications, production monitoring and end-to-end order tests remain unfinished. Apply every migration in filename order before using live features. The app has not yet passed a full end-to-end test against a configured Supabase project.
+"use client";
+import {useEffect,useState} from "react";
+import {createClient,SupabaseClient} from "@supabase/supabase-js";
+type Row=Record<string,any>;
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
+const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
+const tables=["seller_profiles","products","orders","return_requests","delivery_assignments","payment_transactions"];
+export default function Home(){
+ const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
+ const [email,setEmail]=useState(""),[password,setPassword]=useState(""),[tab,setTab]=useState("overview");
+ const [data,setData]=useState<Record<string,Row[]>>({}),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
+ useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(({data})=>{if(data.session)setUser(data.session.user)});},[]);
+ async function load(){
+  if(!db||!user)return;setBusy(true);
+  const {data:profile}=await db.from("profiles").select("role").eq("id",user.id).single();
+  if(profile?.role!=="admin"){setMessage("Admin access required.");await db.auth.signOut();setUser(null);setBusy(false);return}
+  const result=await Promise.all(tables.map(t=>db.from(t).select("*").order(t==="delivery_assignments"?"assigned_at":"created_at",{ascending:false}).limit(100)));
+  const next:Record<string,Row[]>={};tables.forEach((t,i)=>{next[t]=result[i].data??[]});setData(next);setBusy(false);
+ }
+ useEffect(()=>{void load()},[db,user]);
+ async function signIn(){if(!db)return;setBusy(true);const {data,error}=await db.auth.signInWithPassword({email,password});if(error)setMessage(error.message);else setUser(data.user);setBusy(false)}
+ async function logout(){await db?.auth.signOut();setUser(null);setData({})}
+ async function update(table:string,id:string,patch:Row){if(!db)return;setBusy(true);const {error}=await db.from(table).update(patch).eq("id",id);setMessage(error?.message??"Updated");await load()}
+ async function reviewReturn(id:string,status:string){if(!db)return;setBusy(true);const {error}=await db.rpc("admin_review_return_request",{p_request_id:id,p_status:status,p_admin_note:"Reviewed in Workly Farm Admin"});setMessage(error?.message??"Return updated");await load()}
+ async function issueRefund(row:Row){
+  if(!db)return;const value=window.prompt("Refund amount in INR (not above remaining captured payment):");if(value===null)return;
+  const amount=Number(value);if(!Number.isFinite(amount)||amount<=0){setMessage("Enter a valid amount.");return}
+  const {data:{session}}=await db.auth.getSession();if(!session)return;setBusy(true);
+  const res=await fetch(url+"/functions/v1/razorpay-payments/create-refund",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,apikey:key,"Content-Type":"application/json"},body:JSON.stringify({return_request_id:row.id,amount})});
+  const body=await res.json();setMessage(res.ok?"Refund submitted; final status is confirmed by Razorpay webhook.":body.error??"Refund failed");await load();
+ }
+ if(!url||!key)return <main className="wrap"><h1>WORKLY FARM Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
+ if(!user)return <main className="login"><section className="panel"><h1>WORKLY FARM</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small></section></main>;
+ return <main className="wrap"><header><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div><button className="light" onClick={logout}>Sign out</button></header>
+ <nav>{["overview",...tables].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t.replaceAll("_"," ")}</button>)}</nav>
+ {message&&<p className="notice">{message}</p>}{busy&&<p>Loading…</p>}
+ {tab==="overview"?<section className="cards">{tables.map(t=><article className="panel" key={t}><span>{t.replaceAll("_"," ")}</span><strong>{data[t]?.length??0}</strong></article>)}</section>:
+ <section className="panel"><h2>{tab.replaceAll("_"," ")}</h2><div className="table">{(data[tab]??[]).map(row=><article className="record" key={row.id}><div><b>{row.store_name||row.name||row.full_name||row.order_id||row.provider_order_id||row.id}</b><p>{row.verification_status||row.status||row.payment_status||row.created_at}</p><small>{row.phone||row.reason||row.provider||row.customer_id||""}</small></div><div className="actions">
+ {tab==="seller_profiles"&&row.verification_status==="pending"&&<><button onClick={()=>update(tab,row.id,{verification_status:"approved"})}>Approve</button><button className="danger" onClick={()=>update(tab,row.id,{verification_status:"rejected"})}>Reject</button></>}
+ {tab==="products"&&row.status==="pending_review"&&<><button onClick={()=>update(tab,row.id,{status:"active"})}>Publish</button><button className="danger" onClick={()=>update(tab,row.id,{status:"rejected"})}>Reject</button></>}
+ {tab==="return_requests"&&row.status==="requested"&&<><button onClick={()=>reviewReturn(row.id,"approved")}>Approve return</button><button className="danger" onClick={()=>reviewReturn(row.id,"rejected")}>Reject</button></>}
+ {tab==="return_requests"&&["approved","received"].includes(row.status)&&<button onClick={()=>issueRefund(row)}>Issue refund</button>}
+ </div></article>)}</div></section>}
+ <footer>Supabase RLS enforced • Admin-only access</footer></main>
+}
