@@ -570,7 +570,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name))').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
@@ -583,7 +583,15 @@ class _OrdersPage extends StatelessWidget {
             final row = rows[index];
             return Card(child: ListTile(
               title: Text('Order #${row['id'].toString().substring(0, 8)}'),
-              subtitle: Text(row['status'].toString()),
+              subtitle: Text(() {
+                final parts = row['seller_order_fulfillments'] is List ? row['seller_order_fulfillments'] as List : <dynamic>[];
+                if (parts.isEmpty) return row['status'].toString();
+                return parts.map((entry) {
+                  final item = entry is Map ? entry : <String, dynamic>{};
+                  final store = item['seller_profiles'] is Map ? item['seller_profiles'] as Map : <String, dynamic>{};
+                  return '${store['store_name'] ?? 'Seller'}: ${item['status'] ?? 'pending'}';
+                }).join(' • ');
+              }()),
               trailing: Text('₹${row['subtotal']}'),
             ));
           },
