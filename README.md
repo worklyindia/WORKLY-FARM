@@ -1,9 +1,10 @@
 # Workly Farm
 
-India-focused agricultural marketplace by Workly India. Independently implemented; no third-party proprietary source or assets are copied.
+India-focused agricultural marketplace by Workly India. Independently implemented; Revos is used as a visual/feature reference only. No third-party proprietary source or assets are copied.
 
 ## Current modules
-- Flutter Android customer storefront, categories, search, Supabase Auth, cart, COD checkout and order history.
+- Revos-inspired Flutter marketplace storefront (custom implementation): promotional hero, category discovery, search, product grid, cart entry, account and order navigation.
+- Existing Supabase-backed customer storefront, categories, search, Supabase Auth, cart, COD checkout and order history retained.
 - Seller onboarding, product listings, product image upload and seller-wise order fulfilment.
 - In-app admin moderation and delivery dispatch.
 - Delivery partner onboarding, dispatch queue, foreground GPS updates, and photo + recipient signature proof.
