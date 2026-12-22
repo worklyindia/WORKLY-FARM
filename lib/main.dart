@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'seller_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -601,6 +602,13 @@ class _AccountPage extends StatelessWidget {
           onPressed: () => Supabase.instance.client.auth.signOut(),
           icon: const Icon(Icons.logout), label: const Text('Sign out'),
         ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerPortalPage())),
+        icon: const Icon(Icons.storefront_outlined),
+        label: const Text('Sell on Workly Farm'),
+      ),
+      const SizedBox(height: 8),
       if (!supabaseConfigured)
         const Padding(
           padding: EdgeInsets.only(top: 18),
