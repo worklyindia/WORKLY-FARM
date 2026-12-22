@@ -21,6 +21,19 @@ jobs:
           channel: stable
       - name: Generate Android platform scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
+      - name: Add foreground location permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          marker = '<manifest'
+          insert = '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\\n'
+          if 'android.permission.ACCESS_FINE_LOCATION' not in s:
+              i = s.find('>') + 1
+              s = s[:i] + '\\n' + insert + s[i:]
+              p.write_text(s)
+          PY
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
