@@ -53,20 +53,6 @@ jobs:
               dest = Path("android/app/src/main/res")/folder/"ic_launcher.png"
               dest.parent.mkdir(parents=True,exist_ok=True)
               out.save(dest)
-          # Android 8+ adaptive launcher icon: transparent foreground over brand green.
-          fg = Image.new("RGBA", (432,432), (0,0,0,0))
-          mark = source.copy()
-          mark.thumbnail((300,300), Image.Resampling.LANCZOS)
-          fg.alpha_composite(mark, ((432-mark.width)//2,(432-mark.height)//2))
-          fg_dir = Path("android/app/src/main/res/mipmap-xxxhdpi")
-          fg_dir.mkdir(parents=True,exist_ok=True)
-          fg.save(fg_dir/"ic_launcher_foreground.png")
-          adaptive = Path("android/app/src/main/res/mipmap-anydpi-v26")
-          adaptive.mkdir(parents=True,exist_ok=True)
-          (adaptive/"ic_launcher.xml").write_text('''<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/ic_launcher_background"/><foreground android:drawable="@mipmap/ic_launcher_foreground"/></adaptive-icon>''')
-          values = Path("android/app/src/main/res/values")
-          values.mkdir(parents=True,exist_ok=True)
-          (values/"ic_launcher_background.xml").write_text('''<resources><color name="ic_launcher_background">#176B3A</color></resources>''')
           PY
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
