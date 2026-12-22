@@ -1,7 +1,8 @@
-# Supabase setup
+# WORKLY FARM Supabase setup
 
-1. Create a Supabase project on the Free plan.
-2. Open **SQL Editor** and run these migration files in filename order:
+The existing **WORKLY FARM** Supabase project is already connected for this app. The eight marketplace migrations below have been applied to that project and verified in its migration history. Do not create a second project or re-run these migrations on the same database.
+
+For a fresh development database only, open **SQL Editor** and run these migration files in filename order:
    - `supabase/migrations/202612220001_initial_marketplace.sql`
    - `supabase/migrations/202612220002_security_and_cart.sql`
    - `supabase/migrations/202612220003_data_api_grants.sql`
