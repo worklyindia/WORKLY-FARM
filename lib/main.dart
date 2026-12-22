@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'seller_portal.dart';
 import 'delivery_portal.dart';
 
@@ -571,7 +572,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(status,proof_note,delivery_partner_profiles(full_name,phone))').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone))').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
@@ -584,20 +585,37 @@ class _OrdersPage extends StatelessWidget {
             final row = rows[index];
             return Card(child: ListTile(
               title: Text('Order #${row['id'].toString().substring(0, 8)}'),
-              subtitle: Text(() {
+              subtitle: Builder(builder: (context) {
                 final parts = row['seller_order_fulfillments'] is List ? row['seller_order_fulfillments'] as List : <dynamic>[];
-                if (parts.isEmpty) return row['status'].toString();
                 final sellerStatus = parts.map((entry) {
                   final item = entry is Map ? entry : <String, dynamic>{};
                   final store = item['seller_profiles'] is Map ? item['seller_profiles'] as Map : <String, dynamic>{};
                   return '${store['store_name'] ?? 'Seller'}: ${item['status'] ?? 'pending'}';
                 }).join(' • ');
                 final delivery = row['delivery_assignments'] is List ? row['delivery_assignments'] as List : <dynamic>[];
-                if (delivery.isEmpty) return sellerStatus;
-                final assignment = delivery.first is Map ? delivery.first as Map : <String, dynamic>{};
-                final partner = assignment['delivery_partner_profiles'] is Map ? assignment['delivery_partner_profiles'] as Map : <String, dynamic>{};
-                return '$sellerStatus • Delivery: ${assignment['status'] ?? 'assigned'} (${partner['full_name'] ?? 'Partner'})';
-              }()),
+                final assignment = delivery.isNotEmpty && delivery.first is Map ? delivery.first as Map : null;
+                final partner = assignment?['delivery_partner_profiles'] is Map ? assignment!['delivery_partner_profiles'] as Map : <String, dynamic>{};
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
+                  if (assignment != null) Text('Delivery: ${assignment['status']} • ${partner['full_name'] ?? 'Partner'}'),
+                  if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
+                    stream: Supabase.instance.client.from('delivery_location_updates')
+                      .stream(primaryKey: ['id']).eq('assignment_id', assignment['id'].toString())
+                      .order('recorded_at', ascending: false),
+                    builder: (context, locationSnapshot) {
+                      final locations = locationSnapshot.data ?? [];
+                      if (locations.isEmpty) return const Text('Live location waiting for delivery partner…');
+                      final point = locations.first;
+                      final lat = (point['latitude'] as num).toDouble();
+                      final lng = (point['longitude'] as num).toDouble();
+                      return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                        Text('Live GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'),
+                        TextButton(onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), mode: LaunchMode.externalApplication), child: const Text('Open map')),
+                      ]);
+                    },
+                  ),
+                ]);
+              }),
               trailing: Text('₹${row['subtotal']}'),
             ));
           },
