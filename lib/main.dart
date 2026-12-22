@@ -9,7 +9,8 @@ import 'delivery_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;\nfinal ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
+final ValueNotifier<ThemeMode> worklyThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
