@@ -181,18 +181,18 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
           final itemSummary = items.map((item) {
             final row = item is Map ? item : <String, dynamic>{};
             final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-            return '\${product['name'] ?? 'Product'} × \${row['quantity'] ?? 0}';
+            return '${product['name'] ?? 'Product'} × ${row['quantity'] ?? 0}';
           }).join(', ');
           return Card(child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Order #\${f['order_id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text('Order #${f['order_id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
               Text(itemSummary.isEmpty ? 'Order items' : itemSummary),
-              Text('Deliver to: \${address['name'] ?? ''}, \${address['district'] ?? ''}, \${address['state'] ?? ''} • \${address['pincode'] ?? ''}'),
+              Text('Deliver to: ${address['name'] ?? ''}, ${address['district'] ?? ''}, ${address['state'] ?? ''} • ${address['pincode'] ?? ''}'),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: Text('Status: \${status.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Status: ${status.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w700))),
                 if (next != null) FilledButton.tonal(
                   onPressed: saving ? null : () => updateFulfilment(f['order_id'].toString(), next),
                   child: Text('Mark $next'),
