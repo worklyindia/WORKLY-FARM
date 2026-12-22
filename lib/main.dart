@@ -164,7 +164,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         ),
       ),
     ),
-    if (list.isEmpty) const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found')))),
+    SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
     backgroundColor:const Color(0xFFF7F8F4),
