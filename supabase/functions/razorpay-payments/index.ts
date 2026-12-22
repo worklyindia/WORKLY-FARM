@@ -30,7 +30,62 @@ Deno.serve(async(req)=>{
   }else if(event.event==="payment.failed"){
    await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
   }
+  if(event.event==="refund.processed" || event.event==="refund.failed"){
+   const refund=event.payload?.refund?.entity;
+   if(refund?.id){
+    const {data:record}=await admin.from("refund_transactions").select("id,return_request_id,payment_transaction_id").eq("provider_refund_id",refund.id).maybeSingle();
+    if(record){
+     const status=event.event==="refund.processed"?"processed":"failed";
+     await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
+     if(status==="processed"){
+      await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
+      if(record.payment_transaction_id){
+       const {data:paymentTx}=await admin.from("payment_transactions").select("amount").eq("id",record.payment_transaction_id).maybeSingle();
+       if(paymentTx) await admin.from("payment_transactions").update({status:Number(refund.amount)>=Math.round(Number(paymentTx.amount)*100)?"refunded":"partially_refunded",updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
+      }
+     }
+    }
+   }
+   return json({received:true});
+  }
   return json({received:true});
+ }
+ if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund"){
+  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
+  if(!token||token===auth)return json({error:"Authentication required"},401);
+  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+  const {data:user,error:userError}=await client.auth.getUser(token);
+  if(userError||!user.user)return json({error:"Invalid session"},401);
+  const {data:profile}=await admin.from("profiles").select("role").eq("id",user.user.id).maybeSingle();
+  if(profile?.role!=="admin")return json({error:"Admin access required"},403);
+  let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+  const returnId=String(input.return_request_id??""),amount=Number(input.amount);
+  if(!/^[0-9a-f-]{36}$/i.test(returnId)||!Number.isFinite(amount)||amount<=0)return json({error:"Valid return_request_id and amount required"},400);
+  const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
+  if(!rr||!["approved","received","refund_pending"].includes(rr.status))return json({error:"Return must be approved before refund"},409);
+  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",rr.order_id).eq("status","captured").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  if(!tx?.provider_payment_id)return json({error:"No captured Razorpay payment found"},409);
+  const {data:prior}=await admin.from("refund_transactions").select("amount,status").eq("payment_transaction_id",tx.id).in("status",["pending","processed"]);
+  const already=(prior??[]).reduce((sum:any,row:any)=>sum+Number(row.amount),0);
+  if(amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
+  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
+  if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+  const {data:refundRow,error:insertError}=await admin.from("refund_transactions").insert({
+   return_request_id:returnId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
+  }).select("id").single();
+  if(insertError)return json({error:"Could not create refund record"},500);
+  const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
+   method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},
+   body:JSON.stringify({amount:Math.round(amount*100),notes:{workly_return_request_id:returnId}})
+  });
+  const gateway=await response.json();
+  if(!response.ok||!gateway.id){
+   await admin.from("refund_transactions").update({status:"failed",failure_message:gateway.error?.description??"Gateway refund failed",updated_at:new Date().toISOString()}).eq("id",refundRow.id);
+   return json({error:"Razorpay refund failed"},502);
+  }
+  await admin.from("refund_transactions").update({provider_refund_id:gateway.id,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
+  await admin.from("return_requests").update({status:"refund_pending",updated_at:new Date().toISOString()}).eq("id",returnId);
+  return json({refund_id:gateway.id,status:gateway.status??"pending"});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
