@@ -191,6 +191,11 @@ class _FarmHomePageState extends State<FarmHomePage> {
           Text('WORKLY FARM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
         ]),
         actions: [
+          IconButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _CartPage())),
+            icon: const Icon(Icons.shopping_cart_outlined),
+            tooltip: 'Cart',
+          ),
           IconButton(onPressed: _loadProducts, icon: const Icon(Icons.refresh), tooltip: 'Refresh products'),
           IconButton(onPressed: _showAuth, icon: const Icon(Icons.person_outline), tooltip: 'Account'),
         ],
@@ -306,6 +311,107 @@ class _FarmHomePageState extends State<FarmHomePage> {
       ),
     )).toList(),
   );
+}
+
+class _CartPage extends StatefulWidget {
+  const _CartPage();
+
+  @override
+  State<_CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<_CartPage> {
+  late Future<List<Map<String, dynamic>>> cartFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    cartFuture = _loadCart();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadCart() async {
+    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) return [];
+    return Supabase.instance.client
+        .from('cart_items')
+        .select('id,quantity,products(name,price,unit)')
+        .order('created_at', ascending: false);
+  }
+
+  void _refresh() => setState(() => cartFuture = _loadCart());
+
+  Future<void> _changeQuantity(String id, num quantity) async {
+    if (quantity <= 0) {
+      await Supabase.instance.client.from('cart_items').delete().eq('id', id);
+    } else {
+      await Supabase.instance.client.from('cart_items').update({'quantity': quantity}).eq('id', id);
+    }
+    _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('My Cart')),
+        body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(title: const Text('My Cart')),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: cartFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please try again later.');
+          final rows = snapshot.data ?? [];
+          if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
+          num total = 0;
+          for (final row in rows) {
+            final product = row['products'];
+            if (product is Map) total += ((product['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
+          }
+          return Column(children: [
+            Expanded(child: ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
+                final quantity = (row['quantity'] as num?) ?? 1;
+                return Card(child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    const CircleAvatar(backgroundColor: Color(0xFFEFF5EC), child: Icon(Icons.grass, color: Color(0xFF176B3A))),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(product['name']?.toString() ?? 'Farm product', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text('₹${product['price'] ?? 0} / ${product['unit'] ?? 'unit'}'),
+                    ])),
+                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity - 1), icon: const Icon(Icons.remove_circle_outline)),
+                    Text(quantity.toString()),
+                    IconButton(onPressed: () => _changeQuantity(row['id'].toString(), quantity + 1), icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ));
+              },
+            )),
+            SafeArea(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Subtotal', style: TextStyle(color: Colors.black54)),
+                  Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                ])),
+                FilledButton(onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Checkout will be enabled after delivery and payment setup.')));
+                }, child: const Text('Continue')),
+              ]),
+            )),
+          ]);
+        },
+      ),
+    );
+  }
 }
 
 class _ProductCard extends StatelessWidget {
