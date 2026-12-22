@@ -48,3 +48,17 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  web-admin-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install admin dashboard dependencies
+        working-directory: admin-web
+        run: npm install
+      - name: Build admin dashboard
+        working-directory: admin-web
+        run: npm run build
