@@ -2,27 +2,38 @@
 
 India-focused agricultural marketplace by Workly India.
 
-> This is an independently implemented project. It does not copy source code, assets, or proprietary UI from third-party repositories.
+This is an independently implemented project. It does not copy source code, assets, or proprietary UI from third-party repositories.
 
-## Planned applications
-- **Customer (Flutter / Android):** browse crops and farm products, search, cart, checkout, orders, wishlist, profile.
-- **Seller (Flutter / Android):** seller onboarding, KYC review status, product and inventory management, order fulfilment, payouts overview.
-- **Admin (web):** seller approvals, product moderation, category management, order oversight, marketplace metrics.
-- **Delivery (later phase):** assigned deliveries, pickup/drop status, proof of delivery.
+## Apps and modules
+
+- **Customer Android app (Flutter):** catalogue, categories, search, account sign-in, cart starter and order history starter.
+- **Seller app:** planned next — onboarding, KYC status, products, inventory and order fulfilment.
+- **Admin web dashboard:** planned — seller approval, product moderation, categories and order oversight.
+- **Delivery module:** planned — assigned deliveries and proof of delivery.
 
 ## Stack
-- Flutter + Dart for Android applications
-- Supabase Free: PostgreSQL, Auth, Row Level Security, Storage
-- GitHub Actions for Flutter checks
 
-No paid service is required for the initial development setup. Payment gateway, SMS/WhatsApp and production delivery integrations will need provider configuration before launch.
+- Flutter + Dart
+- Supabase Free: PostgreSQL, Auth, Row Level Security and Storage
+- GitHub Actions: analysis, tests and Android APK build
 
-## Repository status
-The repository starts with a runnable Flutter customer-app shell and an initial Supabase schema. Seller workflows, admin dashboard, storage policies, checkout and production integrations are planned follow-up work; they are not represented as complete yet.
+## Supabase setup
 
-## Run
-1. Install Flutter stable.
-2. Run `flutter pub get`.
-3. Run `flutter run`.
+Follow [docs/supabase-setup.md](docs/supabase-setup.md). Credentials are passed at build/run time and are not committed.
 
-The starter currently uses local sample catalogue data. Supabase credentials are intentionally not committed.
+## Run locally
+
+```sh
+flutter pub get
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+Without credentials the app opens in demo mode with sample products.
+
+## Build status
+
+Every push to `main` runs Flutter analysis, widget tests and a release APK build. The APK is uploaded as a GitHub Actions artifact for 14 days.
+
+## Not production-complete yet
+
+Checkout, payment gateway, seller approval screens, admin dashboard, storage upload policies, delivery operations and end-to-end order tests remain unfinished. The initial migrations are a development foundation and must be applied to your own Supabase project before live data works.
