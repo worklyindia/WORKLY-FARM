@@ -51,7 +51,7 @@ Deno.serve(async(req)=>{
   return json({received:true});
  }
  if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund"){
-  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
+  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
   const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
   const {data:user,error:userError}=await client.auth.getUser(token);
