@@ -43,9 +43,11 @@ class FarmProduct {
     required this.emoji,
     required this.tag,
     this.id,
+    this.imageUrl,
   });
 
   final String? id;
+  final String? imageUrl;
   final String name;
   final String category;
   final num price;
@@ -59,6 +61,7 @@ class FarmProduct {
         : 'Farm products';
     return FarmProduct(
       id: row['id']?.toString(),
+      imageUrl: (row['image_paths'] is List && (row['image_paths'] as List).isNotEmpty) ? row['image_paths'][0]?.toString() : null,
       name: row['name']?.toString() ?? 'Farm product',
       category: categoryName,
       price: (row['price'] as num?) ?? 0,
@@ -117,7 +120,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
     try {
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,name,price,unit,categories(name)')
+          .select('id,name,price,unit,image_paths,categories(name)')
           .eq('status', 'active')
           .order('created_at', ascending: false);
       if (!mounted) return;
@@ -446,7 +449,10 @@ class _ProductCard extends StatelessWidget {
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Container(
         width: double.infinity, color: const Color(0xFFEFF5EC),
-        child: Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58))),
+        child: product.imageUrl == null
+            ? Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))
+            : Image.network(product.imageUrl!, fit: BoxFit.cover, width: double.infinity,
+                errorBuilder: (_, __, ___) => Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
