@@ -563,6 +563,41 @@ class _AuthSheetState extends State<_AuthSheet> {
   );
 }
 
+Future<void> _createReturnRequest(BuildContext context, String orderId) async {
+  final reason = TextEditingController();
+  final details = TextEditingController();
+  try {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Request a return'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
+        TextField(controller: details, decoration: const InputDecoration(labelText: 'Details (optional)'), maxLines: 3),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit request')),
+      ],
+    ));
+    if (confirmed != true) return;
+    if (reason.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a return reason.')));
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    await Supabase.instance.client.from('return_requests').insert({
+      'order_id': orderId, 'customer_id': user.id,
+      'reason': reason.text.trim(), 'description': details.text.trim(),
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return request submitted.')));
+  } catch (e) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Return request failed: $e')));
+  } finally {
+    reason.dispose();
+    details.dispose();
+  }
+}
+
 class _OrdersPage extends StatelessWidget {
   const _OrdersPage();
 
@@ -572,7 +607,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone))').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status)').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
@@ -616,7 +651,13 @@ class _OrdersPage extends StatelessWidget {
                   ),
                 ]);
               }),
-              trailing: Text('₹${row['subtotal']}'),
+              trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('₹${row['subtotal']}'),
+                if (row['status'] == 'delivered' && (row['return_requests'] as List? ?? []).isEmpty)
+                  TextButton(onPressed: () => _createReturnRequest(context, row['id'].toString()), child: const Text('Return')),
+                if ((row['return_requests'] as List? ?? []).isNotEmpty)
+                  Text('Return: ${(row['return_requests'] as List).first['status']}', style: const TextStyle(fontSize: 11)),
+              ]),
             ));
           },
         );
