@@ -84,9 +84,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       AnimatedBuilder(
         animation:_headerAnimation,
-        builder:(context,child)=>Transform.translate(
-          offset:Offset(0,-1.2+(_headerAnimation.value*2.4)),
-          child:Container(
+        builder:(context,child)=>Container(
             width:40,height:40,alignment:Alignment.center,
             decoration:BoxDecoration(
               color:Theme.of(context).colorScheme.surface,
@@ -95,7 +93,6 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
             ),
             child:child,
           ),
-        ),
         child:ClipRRect(
           borderRadius:BorderRadius.circular(10),
           child:Image.network(
@@ -109,8 +106,8 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
       Expanded(child:AnimatedBuilder(
         animation:_headerAnimation,
         builder:(context,child)=>Opacity(
-          opacity:.88+(.12*_headerAnimation.value),
-          child:Transform.translate(offset:Offset(0,-.5+_headerAnimation.value),child:child),
+          opacity:.92+(.08*_headerAnimation.value),
+          child:child,
         ),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
           ShaderMask(
