@@ -37,3 +37,8 @@ where id = 'YOUR_AUTH_USER_UUID';
 ```
 
 Do not expose a service-role key in the app. The admin role must only be assigned by a trusted project owner in the SQL Editor. Sellers apply from Account → Sell on Workly Farm. Admins can review pending seller applications and product listings from Account → Admin moderation.
+
+
+## Cash-on-delivery checkout
+
+Apply `202612220005_cod_checkout.sql` after migrations 001–004. It creates the `place_order_from_cart(jsonb)` database function. The customer app collects a delivery address and calls this function to create an order, snapshot item prices, decrement inventory and clear the cart atomically. Only COD is enabled; online payment must not be represented as active until a payment provider and server-side webhook verification are configured.
