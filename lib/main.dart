@@ -52,7 +52,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
+    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
       if(mounted)setState(() { products=rows.map((r)=>FarmProduct.fromMap(r)).toList();categoryRows=List<Map<String,dynamic>>.from(cats); });
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
@@ -230,6 +230,20 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    if (p.sellerName != null || p.sellerLogoUrl != null) ...[
+                      const SizedBox(height: 5),
+                      Row(children: [
+                        CircleAvatar(
+                          radius: 10,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          backgroundImage: (p.sellerLogoUrl?.isNotEmpty ?? false) ? NetworkImage(p.sellerLogoUrl!) : null,
+                          child: (p.sellerLogoUrl?.isNotEmpty ?? false) ? null : const Icon(Icons.storefront, size: 12),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(child: Text(p.sellerName ?? 'Seller', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                      ]),
+                    ],
                     const SizedBox(height: 4),
                     Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
@@ -296,7 +310,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district))')
+      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district,logo_url))')
       .eq('user_id',user.id).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>().map(FarmProduct.fromMap).toList();
   }
@@ -424,9 +438,15 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           const Icon(Icons.inventory_2_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
           Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
         ]),
-        if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
-          const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
-          Expanded(child:Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))),
+        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
+          CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,
+            backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,
+            child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:18)),
+          const SizedBox(width:9),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(p.sellerName??'Verified seller',style:const TextStyle(fontWeight:FontWeight.w800)),
+            if(p.sellerDistrict!=null)Text(p.sellerDistrict!,style:Theme.of(context).textTheme.bodySmall),
+          ])),
         ])),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
@@ -518,6 +538,7 @@ class FarmProduct {
     this.availableQuantity,
     this.sellerName,
     this.sellerDistrict,
+    this.sellerLogoUrl,
   });
 
   final String? id;
@@ -534,6 +555,7 @@ class FarmProduct {
   final num? availableQuantity;
   final String? sellerName;
   final String? sellerDistrict;
+  final String? sellerLogoUrl;
 
   factory FarmProduct.fromMap(Map<String, dynamic> row) {
     final categoryName = (row['categories'] is Map)
@@ -554,6 +576,7 @@ class FarmProduct {
       availableQuantity: row['available_quantity'] as num?,
       sellerName: row['seller_profiles'] is Map ? row['seller_profiles']['store_name']?.toString() : null,
       sellerDistrict: row['seller_profiles'] is Map ? row['seller_profiles']['district']?.toString() : null,
+      sellerLogoUrl: row['seller_profiles'] is Map ? row['seller_profiles']['logo_url']?.toString() : null,
     );
   }
 }
