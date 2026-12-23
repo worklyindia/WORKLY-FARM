@@ -278,8 +278,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
       },
     ),
   );
-
-
+}
 
 class SavedProductsPage extends StatefulWidget {
   const SavedProductsPage({super.key});
