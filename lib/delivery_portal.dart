@@ -235,11 +235,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
               )),
           ])));
         }),
-      ]));
-    if(widget.embedded) return content;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
-      body: content,
+      ])),
     );
   }
 }
@@ -345,7 +341,11 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
           title: Text('Order #${a['order_id'].toString().substring(0, 8)}'),
           subtitle: Text('${(a['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${a['status'].toString().replaceAll('_',' ')}${a['proof_note']==null?'':' • ${a['proof_note']}'}'),
         )),
-      ])),
+      ]));
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      body: content,
     );
   }
 }
