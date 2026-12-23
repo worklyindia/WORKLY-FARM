@@ -28,7 +28,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
       if(mounted)setState(() { seller=s; products=p; orders=o; loading=false; failure=null; });
-    }catch(e){if(mounted)setState(()=>{loading=false,failure=e.toString()});}
+    }catch(e){if(mounted)setState(() { loading=false; failure=e.toString(); });}
   }
   Future<void> apply() async {
     final store=TextEditingController(),owner=TextEditingController(),state=TextEditingController(),district=TextEditingController(),address=TextEditingController();
