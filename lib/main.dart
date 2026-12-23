@@ -42,9 +42,8 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProviderStateMixin{
-  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;
+  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;List<Map<String,dynamic>> categoryRows=[];
   late final AnimationController _headerAnimation;
-  final categories=const ['All','Grains','Pulses','Vegetables','Fruits','Oilseeds','Spices'];
   @override void initState(){
     super.initState();
     _headerAnimation=AnimationController(vsync:this,duration:const Duration(milliseconds:2600))..repeat();
@@ -53,8 +52,8 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final rows=await Supabase.instance.client.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
-      if(mounted)setState(()=>products=rows.map((r)=>FarmProduct.fromMap(r)).toList());
+    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
+      if(mounted)setState(() { products=rows.map((r)=>FarmProduct.fromMap(r)).toList();categoryRows=List<Map<String,dynamic>>.from(cats); });
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -264,18 +263,18 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
-    body:GridView.builder(
+    body:categoryRows.isEmpty?const Center(child:Text('No active categories yet')):GridView.builder(
       padding:const EdgeInsets.all(16),
       gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.45),
-      itemCount:categories.where((c)=>c!='All').length,
+      itemCount:categoryRows.length,
       itemBuilder:(context,index){
-        final c=categories.where((c)=>c!='All').elementAt(index);
+        final row=categoryRows[index];final c=row['name'].toString();final logo=row['image_url']?.toString()??'';
         final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
         return Card(color:Theme.of(context).colorScheme.surface,elevation:0,child:InkWell(
           borderRadius:BorderRadius.circular(16),
           onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:c,products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),onAdd:_add))),
           child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
-            Text(_emojiFor(c),style:const TextStyle(fontSize:30)),
+            logo.isNotEmpty?Image.network(logo,width:44,height:44,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:30))):Text(_emojiFor(c),style:const TextStyle(fontSize:30)),
             const SizedBox(height:8),
             Text(c,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
             Text('$count products',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
