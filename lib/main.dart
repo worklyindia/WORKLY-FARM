@@ -66,8 +66,14 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   Future<void> _add(FarmProduct p)async{
     if(!supabaseConfigured||p.id==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to add live products to cart.')));return;}
     final db=Supabase.instance.client;if(db.auth.currentUser==null){await _auth();return;}
-    try{await db.from('cart_items').upsert({'user_id':db.auth.currentUser!.id,'product_id':p.id,'quantity':1},onConflict:'user_id,product_id');
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));
+    try{
+      final existing=await db.from('cart_items').select('id,quantity').eq('user_id',db.auth.currentUser!.id).eq('product_id',p.id!).maybeSingle();
+      if(existing==null){
+        await db.from('cart_items').insert({'user_id':db.auth.currentUser!.id,'product_id':p.id,'quantity':1});
+      }else{
+        await db.from('cart_items').update({'quantity':((existing['quantity'] as num?)??0).toInt()+1}).eq('id',existing['id']);
+      }
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cart quantity updated')));
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart update failed: $e')));}
   }
   @override Widget build(BuildContext context){
@@ -335,12 +341,11 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
 class ProductDetailsPage extends StatefulWidget {
   const ProductDetailsPage({super.key,required this.product,required this.onAdd});
   final FarmProduct product;
-  final VoidCallback onAdd;
+  final Future<void> Function() onAdd;
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false,isOwnSeller=false,canReview=false;
-  int sellerFollowers=0;
+  bool favorite=false,loading=true,saving=false,canReview=false;
   List<Map<String,dynamic>> reviews=[];
   int rating=5;
   final reviewText=TextEditingController();
@@ -361,16 +366,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           final purchased=await Supabase.instance.client.from('order_items').select('id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds).limit(1);
           canReview=purchased.isNotEmpty;
         }
-        if(widget.product.sellerId!=null){
-          final store=await Supabase.instance.client.from('seller_profiles').select('user_id').eq('id',widget.product.sellerId!).maybeSingle();
-          isOwnSeller=store?['user_id']==user.id;
-          final follow=await Supabase.instance.client.from('seller_follows').select('seller_id').eq('follower_id',user.id).eq('seller_id',widget.product.sellerId!).maybeSingle();
-          sellerFollowed=follow!=null;
-        }
-      }
-      if(widget.product.sellerId!=null){
-        final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':widget.product.sellerId});
-        sellerFollowers=(count as num).toInt();
       }
       if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
     }catch(e){if(mounted)setState(()=>loading=false);}
@@ -384,20 +379,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
-  }
-  Future<void> _toggleSellerFollow()async{
-    final user=Supabase.instance.client.auth.currentUser;
-    final sellerId=widget.product.sellerId;
-    if(user==null||sellerId==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to follow this seller.')));return;}
-    setState(()=>followBusy=true);
-    try{
-      if(sellerFollowed){await Supabase.instance.client.from('seller_follows').delete().eq('follower_id',user.id).eq('seller_id',sellerId);}
-      else{await Supabase.instance.client.from('seller_follows').insert({'follower_id':user.id,'seller_id':sellerId});}
-      final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':sellerId});
-      if(mounted)setState(()=>sellerFollowers=(count as num).toInt());
-      if(mounted)setState(()=>sellerFollowed=!sellerFollowed);
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update seller follow: $e')));}
-    finally{if(mounted)setState(()=>followBusy=false);}
   }
   Future<void> _submitReview()async{
     final user=Supabase.instance.client.auth.currentUser;
@@ -416,9 +397,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
   @override Widget build(BuildContext context){
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
+    final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
-    ]),body:ListView(children:[
+    ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
       AspectRatio(aspectRatio:1.12,child:Container(color:const Color(0xFFEFF5EC),alignment:Alignment.center,
         child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:100)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,
           errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:100))))),
@@ -439,11 +421,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
           const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
           Expanded(child:Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))),
-          if(p.sellerId!=null&&!isOwnSeller)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow'))
-          else if(isOwnSeller)const Text('Your store')
         ])),
-        if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:25,top:2),child:Text('$sellerFollowers followers',style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant))),
-        const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.shopping_bag_outlined),label:const Text('Add to cart'))),
         const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
         if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
@@ -461,7 +439,25 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
       ]))
-    ]));
+    ]),
+    bottomNavigationBar:SafeArea(top:false,child:Padding(
+      padding:const EdgeInsets.fromLTRB(16,8,16,8),
+      child:Row(children:[
+        Expanded(child:OutlinedButton.icon(
+          onPressed:()async{await widget.onAdd();},
+          icon:const Icon(Icons.shopping_cart_outlined),
+          label:const Text('Add to cart',maxLines:1),
+          style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+        )),
+        const SizedBox(width:10),
+        Expanded(child:FilledButton(
+          onPressed:()async{await widget.onAdd();if(mounted)Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage()));},
+          style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD600),foregroundColor:const Color(0xFF202020),minimumSize:const Size(0,54),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+          child:Text('Buy at ₹${unitPrice.toStringAsFixed(0)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
+        )),
+      ]),
+    )),
+  );
   }
 }
 
