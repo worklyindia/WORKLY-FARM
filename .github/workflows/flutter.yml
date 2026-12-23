@@ -1,4 +1,4 @@
-name: Flutter checks and Android APK
+name: Flutter checks and Android APK # validates current product detail UI and Workly Farm branding
 
 on:
   push:
