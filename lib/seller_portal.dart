@@ -192,7 +192,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   final search=TextEditingController();
   late TabController tabs;
   late Future<List<dynamic>> future;
-  @override void initState(){super.initState();tabs=TabController(length:4,vsync:this);refresh();}
+  @override void initState(){super.initState();tabs=TabController(length:7,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
   void refresh(){future=_loadDashboard();}
   Future<List<dynamic>> _loadDashboard()async{
@@ -223,7 +223,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabs:const[
-      Tab(text:'Applications'),Tab(text:'Sellers'),Tab(text:'Products'),Tab(text:'Categories'),
+      Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
       if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
@@ -239,9 +239,22 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
           if(sellers.where((s)=>s['verification_status']=='pending').isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('No pending seller applications'))),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
-          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search approved or removed sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
+          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search approved sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
           const SizedBox(height:12),
-          ...sellers.where((s)=>s['verification_status']!='pending'&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
+          ...sellers.where((s)=>s['verification_status']=='approved'&&s['is_suspended']!=true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
+          if(sellers.where((s)=>s['verification_status']=='approved'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No approved sellers')),
+        ]),
+        ListView(padding:const EdgeInsets.all(14),children:[
+          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search rejected sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
+          const SizedBox(height:12),
+          ...sellers.where((s)=>s['verification_status']=='rejected'&&s['is_suspended']!=true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
+          if(sellers.where((s)=>s['verification_status']=='rejected'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No rejected sellers')),
+        ]),
+        ListView(padding:const EdgeInsets.all(14),children:[
+          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search removed sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
+          const SizedBox(height:12),
+          ...sellers.where((s)=>s['is_suspended']==true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
+          if(sellers.where((s)=>s['is_suspended']==true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No removed sellers')),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           const Text('Products awaiting approval',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
@@ -256,6 +269,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
           ));}),
         ]),
         AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
+        const AdminAuthUsersPage(),
       ]);
     }),
   );
@@ -360,5 +374,53 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
           ])),
         ]));}),
       ]));
+  }
+}
+
+
+class AdminAuthUsersPage extends StatefulWidget {
+  const AdminAuthUsersPage({super.key});
+  @override State<AdminAuthUsersPage> createState()=>_AdminAuthUsersPageState();
+}
+class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
+  final db=Supabase.instance.client;
+  final search=TextEditingController();
+  bool loading=true;
+  String? error;
+  List<Map<String,dynamic>> users=[];
+  @override void initState(){super.initState();load();}
+  @override void dispose(){search.dispose();super.dispose();}
+  Future<void> load()async{
+    setState(()=>loading=true);error=null;
+    try{
+      final response=await db.functions.invoke('admin-auth-users',body:{'action':'list'});
+      if(response.status<200||response.status>=300)throw Exception(response.data?['error']??'Unable to load Auth Users');
+      final data=response.data;
+      users=List<Map<String,dynamic>>.from(data is Map&&data['users'] is List?data['users']:[]);
+    }catch(e){error=e.toString();}
+    if(mounted)setState(()=>loading=false);
+  }
+  @override Widget build(BuildContext context){
+    final q=search.text.trim().toLowerCase();
+    final filtered=users.where((u)=>(u['email']??'').toString().toLowerCase().contains(q)||(u['phone']??'').toString().toLowerCase().contains(q)||(u['full_name']??'').toString().toLowerCase().contains(q)).toList();
+    return Column(children:[
+      Padding(padding:const EdgeInsets.fromLTRB(14,14,14,8),child:Row(children:[
+        Expanded(child:TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search email, name or phone',border:OutlineInputBorder()),onChanged:(_)=>setState((){}))),
+        const SizedBox(width:8),IconButton(onPressed:load,icon:const Icon(Icons.refresh)),
+      ])),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:Alignment.centerLeft,child:Text('\${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Auth Users unavailable: \$error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:filtered.length,itemBuilder:(context,i){
+        final u=filtered[i];final email=(u['email']??'').toString();final name=(u['full_name']??'').toString();final providers=u['providers'] is List?(u['providers'] as List).join(', '):'Email';
+        final created=u['created_at']==null?'—':DateTime.tryParse(u['created_at'].toString())?.toLocal().toString().split('.').first??'—';
+        final display=name.isNotEmpty?name:email;
+        return Card(child:ListTile(
+          leading:CircleAvatar(child:Text(display.isNotEmpty?display[0].toUpperCase():'U')),
+          title:Text(display,style:const TextStyle(fontWeight:FontWeight.w800)),
+          subtitle:Text('\$email\n\${u['phone']??'No phone'} • \$providers\nJoined: \$created',maxLines:3,overflow:TextOverflow.ellipsis),
+          isThreeLine:true,
+          trailing:Icon(u['banned_until']==null?Icons.verified_user_outlined:Icons.block,color:u['banned_until']==null?Colors.green:Colors.red),
+        ));
+      })),
+    ]);
   }
 }
