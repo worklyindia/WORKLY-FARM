@@ -192,7 +192,10 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   late Future<List<dynamic>> future;
   @override void initState(){super.initState();tabs=TabController(length:4,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
-  void refresh(){future=Future.wait([
+  void refresh(){future=_loadDashboard();}
+  Future<List<dynamic>> _loadDashboard()async{
+    try{await db.rpc('admin_cleanup_expired_seller_products');}catch(_){}
+    return Future.wait([
     db.from('seller_profiles').select('id,user_id,store_name,owner_name,state,district,address,logo_url,verification_status,is_suspended,reapply_after,created_at,profiles!seller_profiles_user_id_fkey(full_name,phone),products(id,name,price,unit,status,image_paths,discount_percent,categories(name))').order('created_at',ascending:false),
     db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,discount_percent,categories(name),seller_profiles(store_name)').eq('status','pending_review').order('created_at',ascending:false),
     db.from('categories').select('*').order('sort_order'),
@@ -310,11 +313,11 @@ class AdminSellerDetailPage extends StatefulWidget {
 }
 class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
   final db=Supabase.instance.client;
-  String range='30 day';int orders=0;num sales=0;bool loading=true;
+  String range='30 day';int orders=0;num sales=0;bool loading=true;List<Map<String,dynamic>> productRows=[];
   static const ranges=<String,int>{'Today':0,'7 day':7,'30 day':30,'6 Month':180,'12 Month':365};
   DateTime since(){final now=DateTime.now();return range=='Today'?DateTime(now.year,now.month,now.day):now.subtract(Duration(days:ranges[range]??30));}
   Future<void> load()async{setState(()=>loading=true);try{final r=await db.rpc('admin_get_seller_sales_summary',params:{'p_seller_id':widget.seller['id'],'p_since':since().toUtc().toIso8601String()});final row=r is List&&r.isNotEmpty?r.first as Map:{};if(mounted)setState(() { orders=(row['delivered_orders'] as num?)?.toInt()??0; sales=(row['gross_sales'] as num?)??0; loading=false; });}catch(e){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sales summary failed: $e')));}}}
-  @override void initState(){super.initState();load();}
+  @override void initState(){super.initState();productRows=widget.seller['products'] is List?List<Map<String,dynamic>>.from(widget.seller['products']):[];load();}
   Future<void> editProduct(Map<String,dynamic> p)async{
     final name=TextEditingController(text:p['name']?.toString()??''),price=TextEditingController(text:p['price']?.toString()??''),stock=TextEditingController(text:p['available_quantity']?.toString()??'');
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Update product'),content:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -322,7 +325,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
       TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price')),
       TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Available stock')),
     ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
-    if(ok==true){try{await db.from('products').update({'name':name.text.trim(),'price':num.parse(price.text),'available_quantity':num.parse(stock.text)}).eq('id',p['id']);if(mounted)setState(()=>{});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product update failed: $e')));}}
+    if(ok==true){try{await db.from('products').update({'name':name.text.trim(),'price':num.parse(price.text),'available_quantity':num.parse(stock.text)}).eq('id',p['id']);if(mounted)setState((){final i=productRows.indexWhere((x)=>x['id']==p['id']);if(i>=0)productRows[i]={...productRows[i],'name':name.text.trim(),'price':num.parse(price.text),'available_quantity':num.parse(stock.text)};});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product update failed: $e')));}}
     name.dispose();price.dispose();stock.dispose();
   }
   Future<void> removeSeller()async{
@@ -330,7 +333,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
     if(ok!=true)return;try{final until=await db.rpc('admin_remove_seller',params:{'p_seller_id':widget.seller['id']});if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removed. Reapply after ${until.toString()}')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removal failed: $e')));}
   }
   @override Widget build(BuildContext context){
-    final products=widget.seller['products'] is List?List<Map<String,dynamic>>.from(widget.seller['products']):<Map<String,dynamic>>[];
+    final products=productRows;
     final logo=widget.seller['logo_url']?.toString()??'';
     return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:const Icon(Icons.person_remove_alt_1,color:Colors.red))]),
       body:ListView(padding:const EdgeInsets.all(16),children:[
@@ -348,8 +351,8 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
           ListTile(leading:imgs.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(imgs.first.toString(),width:60,height:60,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('$cat • ₹${p['price']} / ${p['unit']} • ${p['status']}')),
           Padding(padding:const EdgeInsets.fromLTRB(12,0,12,12),child:Row(children:[
             TextButton.icon(onPressed:()=>editProduct(p),icon:const Icon(Icons.edit_outlined),label:const Text('Edit')),
-            TextButton.icon(onPressed:()async{final v=TextEditingController(text:(p['discount_percent']??0).toString());final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Product discount'),content:TextField(controller:v,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'%')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));if(ok==true){try{final d=num.parse(v.text);if(d<0||d>90)throw Exception('Discount must be 0–90%.');await db.from('products').update({'discount_percent':d}).eq('id',p['id']);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Discount update failed: $e')));}}v.dispose();},icon:const Icon(Icons.local_offer_outlined),label:Text('${p['discount_percent']??0}%')),
-            const Spacer(),IconButton(onPressed:()async{try{await db.from('products').update({'status':'archived'}).eq('id',p['id']);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product hidden from marketplace')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product remove failed: $e')));}},icon:const Icon(Icons.delete_outline,color:Colors.red),tooltip:'Remove / hide product'),
+            TextButton.icon(onPressed:()async{final v=TextEditingController(text:(p['discount_percent']??0).toString());final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Product discount'),content:TextField(controller:v,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'%')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));if(ok==true){try{final d=num.parse(v.text);if(d<0||d>90)throw Exception('Discount must be 0–90%.');await db.from('products').update({'discount_percent':d}).eq('id',p['id']);if(mounted)setState(()=>productRows=productRows.map((x)=>x['id']==p['id']?{...x,'discount_percent':d}:x).toList());}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Discount update failed: $e')));}}v.dispose();},icon:const Icon(Icons.local_offer_outlined),label:Text('${p['discount_percent']??0}%')),
+            const Spacer(),IconButton(onPressed:()async{try{await db.from('products').update({'status':'archived'}).eq('id',p['id']);if(mounted){setState(()=>productRows=productRows.map((x)=>x['id']==p['id']?{...x,'status':'archived'}:x).toList());ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product hidden from marketplace')));}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product remove failed: $e')));}},icon:const Icon(Icons.delete_outline,color:Colors.red),tooltip:'Remove / hide product'),
           ])),
         ]));}),
       ]));
