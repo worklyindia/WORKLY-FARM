@@ -6,212 +6,162 @@ import 'revos_seller_tools.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
-  @override
-  State<SellerPortalPage> createState() => _SellerPortalPageState();
+  @override State<SellerPortalPage> createState()=>_SellerPortalPageState();
 }
 
 class _SellerPortalPageState extends State<SellerPortalPage> {
-  final db = Supabase.instance.client;
-  final store = TextEditingController(), owner = TextEditingController(), stateName = TextEditingController(), district = TextEditingController(), address = TextEditingController();
-  final name = TextEditingController(), description = TextEditingController(), price = TextEditingController(), quantity = TextEditingController();
-  Map<String, dynamic>? seller;
-  List<Map<String, dynamic>> categories = [], products = [], fulfilments = [];
-  String? categoryId;
-  String unit = 'kg';
-  XFile? selectedImage;
-  bool loading = true, saving = false;
+  final db=Supabase.instance.client;
+  Map<String,dynamic>? seller;
+  List<Map<String,dynamic>> products=[],orders=[];
+  bool loading=true;
   String? failure;
-
-  @override
-  void initState() { super.initState(); _load(); }
-  @override
-  void dispose() {
-    store.dispose(); owner.dispose(); stateName.dispose(); district.dispose(); address.dispose();
-    name.dispose(); description.dispose(); price.dispose(); quantity.dispose(); super.dispose();
-  }
-  void note(String message) {
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  }
-  Future<void> _load() async {
-    final user = db.auth.currentUser;
-    if (user == null) { setState(() => loading = false); return; }
-    try {
-      final s = await db.from('seller_profiles').select().eq('user_id', user.id).maybeSingle();
-      final c = await db.from('categories').select('id,name').eq('is_active', true).order('sort_order');
-      var p = <Map<String, dynamic>>[];
-      var f = <Map<String, dynamic>>[];
-      if (s != null && s['verification_status'] == 'approved') {
-        p = List<Map<String, dynamic>>.from(await db.from('products').select('id,name,price,unit,available_quantity,status').eq('seller_id', s['id']).order('created_at', ascending: false));
-        f = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id', s['id']).order('updated_at', ascending: false));
+  @override void initState(){super.initState();load();}
+  Future<void> load() async {
+    setState(()=>loading=true);
+    try{
+      final user=db.auth.currentUser;
+      if(user==null){setState(()=>loading=false);return;}
+      final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
+      var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
+      if(s!=null && s['verification_status']=='approved'){
+        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,unit,available_quantity,status,image_paths,created_at,category_id,state,district').eq('seller_id',s['id']).order('created_at',ascending:false));
+        o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
-      if (!mounted) return;
-      setState(() { seller = s; categories = List<Map<String, dynamic>>.from(c); products = p; fulfilments = f; loading = false; failure = null; });
-    } catch (e) { if (mounted) setState(() { failure = e.toString(); loading = false; }); }
+      if(mounted)setState(()=>{seller=s,products=p,orders=o,loading=false,failure=null});
+    }catch(e){if(mounted)setState(()=>{loading=false,failure=e.toString()});}
   }
-  Widget field(TextEditingController c, String label, {bool number = false, int lines = 1}) =>
-    Padding(padding: const EdgeInsets.only(bottom: 10), child: TextField(controller: c, maxLines: lines,
-      keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())));
   Future<void> apply() async {
-    if (store.text.trim().isEmpty || owner.text.trim().isEmpty) { note('Store name and owner name are required.'); return; }
-    setState(() => saving = true);
-    try {
-      await db.from('seller_profiles').insert({'user_id': db.auth.currentUser!.id, 'store_name': store.text.trim(), 'owner_name': owner.text.trim(), 'state': stateName.text.trim(), 'district': district.text.trim(), 'address': address.text.trim()});
-      note('Seller application submitted for review.'); await _load();
-    } catch (e) { note('Application failed: ' + e.toString()); }
-    finally { if (mounted) setState(() => saving = false); }
+    final store=TextEditingController(),owner=TextEditingController(),state=TextEditingController(),district=TextEditingController(),address=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Seller application'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        for(final entry in [('Store name',store),('Owner name',owner),('State',state),('District',district),('Full address',address)])
+          Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:entry.$2,decoration:InputDecoration(labelText:entry.$1,border:const OutlineInputBorder()))),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit'))],
+    ));
+    if(ok!=true)return;
+    if(store.text.trim().isEmpty||owner.text.trim().isEmpty){_note('Store name and owner name are required.');return;}
+    try{
+      await db.from('seller_profiles').insert({'user_id':db.auth.currentUser!.id,'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim()});
+      _note('Seller application submitted.');await load();
+    }catch(e){_note('Application failed: $e');}
   }
-  Future<void> chooseProductImage() async {
-    try {
-      final picked = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 82,
-        maxWidth: 1800,
-      );
-      if (picked != null && mounted) setState(() => selectedImage = picked);
-    } catch (e) {
-      note('Could not select image: $e');
-    }
+  void _note(String value)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
+  Future<void> open(Widget page)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>page)).then((_)=>load());
+  @override Widget build(BuildContext context){
+    if(db.auth.currentUser==null)return Scaffold(appBar:AppBar(title:const Text('Seller Centre')),body:const Center(child:Text('Sign in to continue.')));
+    if(loading)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:const Center(child:CircularProgressIndicator()));
+    if(failure!=null)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:Center(child:Text('Could not load seller data: $failure')));
+    if(seller==null)return Scaffold(appBar:AppBar(title:const Text('Become a seller')),body:Center(child:FilledButton.icon(onPressed:apply,icon:const Icon(Icons.storefront),label:const Text('Create seller application'))));
+    if(seller!['verification_status']!='approved')return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.hourglass_top,size:52),const SizedBox(height:12),Text('Application ${seller!['verification_status']}'),Text(seller!['store_name'].toString()),OutlinedButton(onPressed:load,child:const Text('Refresh status'))])));
+    final active=products.where((p)=>p['status']=='active').length;
+    final pending=products.where((p)=>p['status']=='pending_review').length;
+    return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+      body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+        Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.storefront)),title:Text(seller!['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${seller!['district']??''}, ${seller!['state']??''} • Verified seller'),trailing:IconButton(onPressed:()=>open(SellerStoreSettingsPage(seller:seller!)),icon:const Icon(Icons.settings_outlined)))),
+        const SizedBox(height:14),
+        GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[
+          _metric('Products',products.length,Icons.inventory_2_outlined),
+          _metric('Active',active,Icons.check_circle_outline),
+          _metric('Pending review',pending,Icons.hourglass_top),
+          _metric('Orders',orders.length,Icons.receipt_long_outlined),
+        ]),
+        const SizedBox(height:18),
+        _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
+        _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
+        _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
+        _tile(Icons.insights_outlined,'Sales & promotions','Discounts, followers and monthly sales',()=>open(const RevosSellerToolsPage())),
+        _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
+        const SizedBox(height:10),
+        const Text('Recent products',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+        if(products.isEmpty)const ListTile(title:Text('No products yet. Add your first product.')),
+        ...products.take(4).map((p)=>Card(child:ListTile(title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • ${p['status']}'),trailing:const Icon(Icons.chevron_right),onTap:()=>open(SellerProductDetailPage(product:p))))),
+      ])));
   }
-
-  Future<void> updateFulfilment(String orderId, String status) async {
-    try {
-      await db.rpc('update_seller_order_fulfilment', params: {'p_order_id': orderId, 'p_status': status});
-      note('Order updated: $status');
-      await _load();
-    } catch (e) { note('Order update failed: $e'); }
-  }
-
-  Future<void> addProduct() async {
-    final amount = num.tryParse(price.text.trim()), stock = num.tryParse(quantity.text.trim());
-    if (name.text.trim().isEmpty || amount == null || amount <= 0 || stock == null || stock < 0) { note('Enter product name, valid price and quantity.'); return; }
-    setState(() => saving = true);
-    try {
-      final imagePaths = <String>[];
-      if (selectedImage != null) {
-        final userId = db.auth.currentUser!.id;
-        final path = '$userId/${DateTime.now().microsecondsSinceEpoch}.jpg';
-        await db.storage.from('product-images').upload(
-          path,
-          File(selectedImage!.path),
-          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false),
-        );
-        imagePaths.add(db.storage.from('product-images').getPublicUrl(path));
-      }
-      await db.from('products').insert({
-        'seller_id': seller!['id'],
-        'category_id': categoryId,
-        'name': name.text.trim(),
-        'description': description.text.trim(),
-        'price': amount,
-        'unit': unit,
-        'available_quantity': stock,
-        'state': seller!['state'],
-        'district': seller!['district'],
-        'image_paths': imagePaths,
-        'status': 'pending_review',
-      });
-      name.clear(); description.clear(); price.clear(); quantity.clear();
-      if (mounted) setState(() => selectedImage = null);
-      note('Product submitted for admin approval.'); await _load();
-    } catch (e) { note('Product save failed: ' + e.toString()); }
-    finally { if (mounted) setState(() => saving = false); }
-  }
-  @override
-  Widget build(BuildContext context) {
-    if (db.auth.currentUser == null) return Scaffold(appBar: AppBar(title: const Text('Seller Centre')), body: const Center(child: Text('Sign in to apply as a seller.')));
-    if (loading) return Scaffold(appBar: AppBar(title: const Text('Seller Centre')), body: const Center(child: CircularProgressIndicator()));
-    if (failure != null) return Scaffold(appBar: AppBar(title: const Text('Seller Centre')), body: Center(child: Text('Could not load seller profile: ' + failure!)));
-    if (seller == null) return Scaffold(appBar: AppBar(title: const Text('Become a seller')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Start selling on Workly Farm', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-      const Text('Submit your business details. Your seller account stays pending until admin verification.'),
-      const SizedBox(height: 16), field(store, 'Store / business name'), field(owner, 'Owner full name'),
-      field(stateName, 'State'), field(district, 'District'), field(address, 'Business address', lines: 3),
-      FilledButton(onPressed: saving ? null : apply, child: Text(saving ? 'Submitting...' : 'Submit seller application')),
-    ]));
-    if (seller!['verification_status'] != 'approved') return Scaffold(appBar: AppBar(title: const Text('Seller application')), body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.hourglass_top, size: 54, color: Colors.orange), const SizedBox(height: 12),
-      Text(seller!['verification_status'] == 'rejected' ? 'Application rejected' : 'Verification pending', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8), Text('Store: ' + seller!['store_name'].toString() + '\nAdmin approval is required before you can list products.', textAlign: TextAlign.center),
-      OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
-    ]))));
-    return Scaffold(appBar: AppBar(title: const Text('Seller Centre'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.storefront)), title: Text(seller!['store_name'].toString()), subtitle: const Text('Verified seller'), trailing: const Icon(Icons.verified, color: Colors.green))),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RevosSellerToolsPage())),
-          icon: const Icon(Icons.insights_outlined),
-          label: const Text('Discounts & seller analytics'),
-        ),
-        const SizedBox(height: 16), const Text('Add a product', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 10), field(name, 'Product name'), field(description, 'Description', lines: 3),
-        DropdownButtonFormField<String>(value: categoryId, decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
-          items: categories.map((c) => DropdownMenuItem<String>(value: c['id'].toString(), child: Text(c['name'].toString()))).toList(), onChanged: (v) => setState(() => categoryId = v)),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: saving ? null : chooseProductImage,
-          icon: const Icon(Icons.photo_library_outlined),
-          label: Text(selectedImage == null ? 'Choose product photo' : 'Change product photo'),
-        ),
-        if (selectedImage != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.file(File(selectedImage!.path), height: 150, width: double.infinity, fit: BoxFit.cover),
-            ),
-          ),
-        field(price, 'Price (INR)', number: true),
-        Row(children: [Expanded(child: field(quantity, 'Stock quantity', number: true)), const SizedBox(width: 10),
-          Expanded(child: DropdownButtonFormField<String>(value: unit, decoration: const InputDecoration(labelText: 'Unit', border: OutlineInputBorder()),
-            items: ['kg','quintal','tonne','piece','bag','litre'].map((v) => DropdownMenuItem<String>(value: v, child: Text(v))).toList(), onChanged: (v) => setState(() => unit = v ?? 'kg')))]),
-        FilledButton.icon(onPressed: saving ? null : addProduct, icon: const Icon(Icons.add), label: Text(saving ? 'Saving...' : 'Submit for approval')),
-        const SizedBox(height: 22), const Text('Your products', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        if (products.isEmpty) const ListTile(title: Text('No products listed yet')),
-        ...products.map((p) => Card(child: ListTile(title: Text(p['name'].toString()), subtitle: Text('INR ' + p['price'].toString() + ' / ' + p['unit'].toString() + ' • Stock ' + p['available_quantity'].toString()), trailing: Chip(label: Text(p['status'].toString().replaceAll('_', ' ')))))),
-        const SizedBox(height: 22),
-        const Text('Customer orders', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        if (fulfilments.isEmpty) const ListTile(title: Text('No orders for your store yet')),
-        ...fulfilments.map((f) {
-          final order = f['orders'] is Map ? f['orders'] as Map : <String, dynamic>{};
-          final address = order['delivery_address'] is Map ? order['delivery_address'] as Map : <String, dynamic>{};
-          final items = order['order_items'] is List ? order['order_items'] as List : <dynamic>[];
-          final status = f['status'].toString();
-          final next = switch (status) {
-            'pending' => 'confirmed',
-            'confirmed' => 'packed',
-            'packed' => 'shipped',
-            'shipped' => 'delivered',
-            _ => null,
-          };
-          final itemSummary = items.map((item) {
-            final row = item is Map ? item : <String, dynamic>{};
-            final product = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-            return '${product['name'] ?? 'Product'} × ${row['quantity'] ?? 0}';
-          }).join(', ');
-          return Card(child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Order #${f['order_id'].toString().substring(0, 8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(itemSummary.isEmpty ? 'Order items' : itemSummary),
-              Text('Deliver to: ${address['name'] ?? ''}, ${address['district'] ?? ''}, ${address['state'] ?? ''} • ${address['pincode'] ?? ''}'),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: Text('Status: ${status.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                if (next != null) FilledButton.tonal(
-                  onPressed: saving ? null : () => updateFulfilment(f['order_id'].toString(), next),
-                  child: Text('Mark $next'),
-                ),
-              ]),
-            ]),
-          ));
-        }),
-      ]));
-  }
+  Widget _metric(String label,int value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:Theme.of(context).colorScheme.primary),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text('$value',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(label,style:Theme.of(context).textTheme.bodySmall)]))])));
+  Widget _tile(IconData icon,String title,String subtitle,VoidCallback onTap)=>Card(margin:const EdgeInsets.only(bottom:9),child:ListTile(leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(subtitle),trailing:const Icon(Icons.chevron_right),onTap:onTap));
 }
 
+class SellerProductsPage extends StatelessWidget {
+  const SellerProductsPage({super.key,required this.products});
+  final List<Map<String,dynamic>> products;
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My products'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerProductEditorPage())),icon:const Icon(Icons.add))]),body:products.isEmpty?const Center(child:Text('No products listed yet.')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:products.length,itemBuilder:(context,index){final p=products[index];final images=p['image_paths'] is List?p['image_paths'] as List:[];return Card(child:ListTile(leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.image_not_supported))):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • Stock ${p['available_quantity']}\n${p['status']}'),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductDetailPage(product:p)))));}));
+}
+
+class SellerProductDetailPage extends StatelessWidget {
+  const SellerProductDetailPage({super.key,required this.product});
+  final Map<String,dynamic> product;
+  @override Widget build(BuildContext context){final images=product['image_paths'] is List?product['image_paths'] as List:[];return Scaffold(appBar:AppBar(title:const Text('Product details'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:product))),icon:const Icon(Icons.edit_outlined))]),body:ListView(padding:const EdgeInsets.all(16),children:[
+    if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(images.first.toString(),height:220,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:180,child:Icon(Icons.image_not_supported)))),
+    const SizedBox(height:14),Text(product['name'].toString(),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900)),
+    Text('₹${product['price']} / ${product['unit']}',style:Theme.of(context).textTheme.titleLarge?.copyWith(color:Theme.of(context).colorScheme.primary)),
+    ListTile(title:const Text('Available stock'),subtitle:Text('${product['available_quantity']} ${product['unit']}')),
+    ListTile(title:const Text('Listing status'),subtitle:Text(product['status'].toString().replaceAll('_',' '))),
+    ListTile(title:const Text('Location'),subtitle:Text('${product['district']??'Not set'}, ${product['state']??'Not set'}')),
+    ListTile(title:const Text('Description'),subtitle:Text((product['description']??'No description').toString())),
+    FilledButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:product))),icon:const Icon(Icons.edit),label:const Text('Edit product')),
+    OutlinedButton.icon(onPressed:()async{final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove product?'),content:const Text('This listing will be deleted if it has no order history.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok!=true)return;try{await Supabase.instance.client.from('products').delete().eq('id',product['id']);if(context.mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product deleted')));Navigator.pop(context);}}catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}},icon:const Icon(Icons.delete_outline),label:const Text('Delete product')),
+  ]));}
+}
+
+class SellerProductEditorPage extends StatefulWidget {
+  const SellerProductEditorPage({super.key,this.product});
+  final Map<String,dynamic>? product;
+  @override State<SellerProductEditorPage> createState()=>_SellerProductEditorPageState();
+}
+class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
+  final db=Supabase.instance.client;
+  late final name=TextEditingController(text:widget.product?['name']?.toString()??''),description=TextEditingController(text:widget.product?['description']?.toString()??''),price=TextEditingController(text:widget.product?['price']?.toString()??''),stock=TextEditingController(text:widget.product?['available_quantity']?.toString()??'');
+  List<Map<String,dynamic>> categories=[];String? categoryId;String unit='kg';XFile? image;bool loading=true,saving=false;
+  @override void initState(){super.initState();categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';load();}
+  @override void dispose(){name.dispose();description.dispose();price.dispose();stock.dispose();super.dispose();}
+  Future<void> load()async{try{final c=await db.from('categories').select('id,name').eq('is_active',true).order('sort_order');if(mounted)setState(()=>{categories=List<Map<String,dynamic>>.from(c),loading=false});}catch(e){if(mounted)setState(()=>loading=false);}}
+  Future<void> pick()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1800);if(f!=null&&mounted)setState(()=>image=f);}
+  Future<void> save()async{final p=num.tryParse(price.text.trim()),q=num.tryParse(stock.text.trim());if(name.text.trim().isEmpty||p==null||p<=0||q==null||q<0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter valid name, price and stock.')));return;}setState(()=>saving=true);try{
+    final user=db.auth.currentUser!;final seller=await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();final images=List<String>.from(widget.product?['image_paths']??[]);
+    if(image!=null){final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(image!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));images.add(db.storage.from('product-images').getPublicUrl(path));}
+    final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images};
+    if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'status':'pending_review'});}else{await db.from('products').update({...values,'status':'pending_review'}).eq('id',widget.product!['id']);}
+    if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.product==null?'Product submitted for approval':'Product updated and sent for review')));Navigator.pop(context);}
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Save failed: $e')));}finally{if(mounted)setState(()=>saving=false);}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+    TextField(controller:name,decoration:const InputDecoration(labelText:'Product name',border:OutlineInputBorder())),
+    const SizedBox(height:12),TextField(controller:description,maxLines:4,decoration:const InputDecoration(labelText:'Description',border:OutlineInputBorder())),
+    const SizedBox(height:12),DropdownButtonFormField<String>(value:categoryId,decoration:const InputDecoration(labelText:'Category',border:OutlineInputBorder()),items:categories.map((c)=>DropdownMenuItem(value:c['id'].toString(),child:Text(c['name'].toString()))).toList(),onChanged:(v)=>setState(()=>categoryId=v)),
+    const SizedBox(height:12),OutlinedButton.icon(onPressed:pick,icon:const Icon(Icons.photo_library_outlined),label:Text(image==null?'Add product photo':'Change product photo')),
+    if(image!=null)Image.file(File(image!.path),height:160,fit:BoxFit.cover),
+    const SizedBox(height:12),TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (₹)',border:OutlineInputBorder())),
+    const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
+    const SizedBox(height:12),FilledButton.icon(onPressed:saving?null:save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving...':'Save product')),
+  ]));
+}
+
+class SellerStoreSettingsPage extends StatefulWidget {
+  const SellerStoreSettingsPage({super.key,required this.seller});
+  final Map<String,dynamic> seller;
+  @override State<SellerStoreSettingsPage> createState()=>_SellerStoreSettingsPageState();
+}
+class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
+  final db=Supabase.instance.client;late final store=TextEditingController(text:widget.seller['store_name']?.toString()??''),owner=TextEditingController(text:widget.seller['owner_name']?.toString()??''),state=TextEditingController(text:widget.seller['state']?.toString()??''),district=TextEditingController(text:widget.seller['district']?.toString()??''),address=TextEditingController(text:widget.seller['address']?.toString()??'');bool saving=false;
+  @override void dispose(){store.dispose();owner.dispose();state.dispose();district.dispose();address.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('Business profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    for(final e in [('Store name',store),('Owner name',owner),('State',state),('District / city',district),('Full address',address)])
+      Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,maxLines:e.$1=='Full address'?3:1,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
+    const SizedBox(height:16),FilledButton(onPressed:saving?null:()async{if(store.text.trim().isEmpty||owner.text.trim().isEmpty)return;setState(()=>saving=true);try{await db.from('seller_profiles').update({'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim()}).eq('id',widget.seller['id']);if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Store settings updated')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}},child:Text(saving?'Saving...':'Save store settings')),
+  ]));
+}
+
+class SellerOrdersPage extends StatefulWidget {
+  const SellerOrdersPage({super.key,required this.orders});
+  final List<Map<String,dynamic>> orders;
+  @override State<SellerOrdersPage> createState()=>_SellerOrdersPageState();
+}
+class _SellerOrdersPageState extends State<SellerOrdersPage>{
+  Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}}
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
+}
 class FarmAdminPage extends StatefulWidget {
   const FarmAdminPage({super.key});
   @override
