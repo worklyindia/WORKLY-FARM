@@ -43,10 +43,10 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if(ok!=true)return;
     if(store.text.trim().isEmpty||owner.text.trim().isEmpty){_note('Store name and owner name are required.');return;}
     try{
-      final existing=seller;
-      final values={'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim(),'verification_status':'pending','is_suspended':false,'suspended_at':null,'reapply_after':null};
-      if(existing==null){await db.from('seller_profiles').insert({...values,'user_id':db.auth.currentUser!.id});}
-      else{await db.from('seller_profiles').update(values).eq('id',existing['id']);}
+      await db.rpc('request_seller_reapplication',params:{
+        'p_store_name':store.text.trim(),'p_owner_name':owner.text.trim(),'p_state':state.text.trim(),
+        'p_district':district.text.trim(),'p_address':address.text.trim(),
+      });
       _note('Seller application submitted.');await load();
     }catch(e){_note('Application failed: $e');}
   }
