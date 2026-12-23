@@ -30,8 +30,8 @@ jobs:
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
               i = s.find('>') + 1
               s = s[:i] + '\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n' + s[i:]
-          s = s.replace('android:label="workly_farm"', 'android:label="WORKLY FARM"')
-          s = s.replace('android:label="Workly Farm"', 'android:label="WORKLY FARM"')
+          s = s.replace('android:label="workly_farm"', 'android:label="Workly Farm"')
+          s = s.replace('android:label="Workly Farm"', 'android:label="Workly Farm"')
           p.write_text(s)
           PY
       - name: Apply WORKLY FARM launcher logo
@@ -61,11 +61,11 @@ jobs:
           echo "Release build failed after 4 attempts."
           exit 1
       - name: Name release APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/WORKLY-FARM.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Farm.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: WORKLY-FARM-Android
-          path: build/app/outputs/flutter-apk/WORKLY-FARM.apk
+          name: Workly-Farm-Android
+          path: build/app/outputs/flutter-apk/Workly-Farm.apk
           if-no-files-found: error
           retention-days: 14
 
