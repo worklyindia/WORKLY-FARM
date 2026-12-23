@@ -60,13 +60,15 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if(seller!['verification_status']!='approved' || seller!['is_suspended']==true){
       final until=seller!['reapply_after']==null?null:DateTime.tryParse(seller!['reapply_after'].toString());
       final locked=seller!['is_suspended']==true && until!=null && until.isAfter(DateTime.now());
+      final pending=seller!['verification_status']=='pending' && seller!['is_suspended']!=true;
       return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Icon(locked?Icons.lock_clock:Icons.hourglass_top,size:52),
         const SizedBox(height:12),
         Text(locked?'Seller access removed':'Application ${seller!['verification_status']}',style:const TextStyle(fontWeight:FontWeight.w900)),
         Text(seller!['store_name'].toString()),
         if(locked)Text('You can apply again after ${until.toLocal().toString().split('.').first}'),
-        if(!locked)FilledButton(onPressed:apply,child:const Text('Apply again')),
+        if(!locked&&!pending)FilledButton(onPressed:apply,child:const Text('Apply again')),
+        if(pending)const Text('Your application is under review. Please wait for admin approval.'),
         OutlinedButton(onPressed:load,child:const Text('Refresh status')),
       ]))));
     }
