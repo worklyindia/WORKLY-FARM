@@ -203,7 +203,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     db.from('categories').select('*').order('sort_order'),
   ]);}
   Future<void> moderateSeller(Map<String,dynamic> seller,String status)async{
-    try{await db.from('seller_profiles').update({'verification_status':status,'is_suspended':false,'reapply_after':null,'suspended_at':null}).eq('id',seller['id']);if(mounted)setState(refresh);}
+    try{await db.from('seller_profiles').update({'verification_status':status}).eq('id',seller['id']);if(mounted)setState(refresh);}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller update failed: $e')));}
   }
   Widget sellerCard(Map<String,dynamic> seller,{required bool application}){
