@@ -267,7 +267,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
       final p = List<Map<String, dynamic>>.from(await db.from('delivery_partner_profiles').select().eq('verification_status', 'approved').order('full_name'));
       final q = List<Map<String, dynamic>>.from(await db.from('delivery_partner_profiles').select().eq('verification_status', 'pending').order('created_at'));
       final o = List<Map<String, dynamic>>.from(await db.from('orders').select('id,subtotal,created_at,delivery_address,seller_order_fulfillments(status)').order('created_at'));
-      final a = List<Map<String, dynamic>>.from(await db.from('delivery_assignments').select('id,order_id,status,delivery_partner_profiles(full_name)').order('assigned_at', ascending: false));
+      final a = List<Map<String, dynamic>>.from(await db.from('delivery_assignments').select('id,order_id,status,proof_note,delivery_partner_profiles(full_name,phone)').order('assigned_at', ascending: false));
       final ready = o.where((order) {
         final parts = order['seller_order_fulfillments'] is List ? order['seller_order_fulfillments'] as List : <dynamic>[];
         return parts.isNotEmpty && parts.every((part) => part is Map && ['shipped','delivered'].contains(part['status']));
@@ -343,7 +343,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
         ...assignments.map((a) => ListTile(
           leading: const Icon(Icons.local_shipping_outlined),
           title: Text('Order #${a['order_id'].toString().substring(0, 8)}'),
-          subtitle: Text('${(a['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${a['status']}'),
+          subtitle: Text('${(a['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${a['status'].toString().replaceAll('_',' ')}${a['proof_note']==null?'':' • ${a['proof_note']}'}'),
         )),
       ])),
     );
