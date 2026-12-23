@@ -84,7 +84,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        NavigationDestination(icon:Icon(Icons.more_horiz_rounded),label:'More')]));
+        NavigationDestination(icon:Icon(Icons.menu_rounded),label:'More')]));
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
@@ -1226,7 +1226,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
         const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(loading?'Loading profile…':(name.isEmpty?'Your profile':name),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
           const SizedBox(height:3),Text(widget.user.email??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
-        ])),const SizedBox(width:8),FilledButton.tonal(onPressed:_openProfile,child:const Text('View')),
+        ])),
       ]))),
       const SizedBox(height:12),
       _option(Icons.person_outline,'View / Edit profile',_openProfile),
@@ -1235,7 +1235,14 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.delivery_dining,'Join as Delivery Partner',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const DeliveryPartnerPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
-        _option(Icons.local_shipping_outlined,'Dispatch management',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmDispatchAdminPage()))),
+        Card(
+          margin:const EdgeInsets.only(bottom:9),
+          child:ExpansionTile(
+            leading:Icon(Icons.local_shipping_outlined,color:Theme.of(context).colorScheme.primary),
+            title:const Text('Dispatch management',style:TextStyle(fontWeight:FontWeight.w700)),
+            children:[SizedBox(height:620,child:FarmDispatchAdminPage(embedded:true))],
+          ),
+        ),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
@@ -1312,7 +1319,7 @@ class _EmptyPage extends StatelessWidget {
         const SizedBox(height: 14),
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]),
     ),
   );
