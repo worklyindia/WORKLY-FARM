@@ -23,7 +23,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       if(user==null){setState(()=>loading=false);return;}
       final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
       var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
-      if(s!=null && s['verification_status']=='approved'){
+      if(s!=null && s['verification_status']=='approved' && s['is_suspended']!=true){
         p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,unit,available_quantity,status,image_paths,created_at,category_id,state,district').eq('seller_id',s['id']).order('created_at',ascending:false));
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
@@ -43,7 +43,10 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if(ok!=true)return;
     if(store.text.trim().isEmpty||owner.text.trim().isEmpty){_note('Store name and owner name are required.');return;}
     try{
-      await db.from('seller_profiles').insert({'user_id':db.auth.currentUser!.id,'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim()});
+      final existing=seller;
+      final values={'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim(),'verification_status':'pending','is_suspended':false,'suspended_at':null,'reapply_after':null};
+      if(existing==null){await db.from('seller_profiles').insert({...values,'user_id':db.auth.currentUser!.id});}
+      else{await db.from('seller_profiles').update(values).eq('id',existing['id']);}
       _note('Seller application submitted.');await load();
     }catch(e){_note('Application failed: $e');}
   }
@@ -54,14 +57,24 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if(loading)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:const Center(child:CircularProgressIndicator()));
     if(failure!=null)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:Center(child:Text('Could not load seller data: $failure')));
     if(seller==null)return Scaffold(appBar:AppBar(title:const Text('Become a seller')),body:Center(child:FilledButton.icon(onPressed:apply,icon:const Icon(Icons.storefront),label:const Text('Create seller application'))));
-    if(seller!['verification_status']!='approved')return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.hourglass_top,size:52),const SizedBox(height:12),Text('Application ${seller!['verification_status']}'),Text(seller!['store_name'].toString()),OutlinedButton(onPressed:load,child:const Text('Refresh status'))])));
+    if(seller!['verification_status']!='approved' || seller!['is_suspended']==true){
+      final until=seller!['reapply_after']==null?null:DateTime.tryParse(seller!['reapply_after'].toString());
+      final locked=seller!['is_suspended']==true && until!=null && until.isAfter(DateTime.now());
+      return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Icon(locked?Icons.lock_clock:Icons.hourglass_top,size:52),
+        const SizedBox(height:12),
+        Text(locked?'Seller access removed':'Application ${seller!['verification_status']}',style:const TextStyle(fontWeight:FontWeight.w900)),
+        Text(seller!['store_name'].toString()),
+        if(locked)Text('You can apply again after ${until.toLocal().toString().split('.').first}'),
+        if(!locked)FilledButton(onPressed:apply,child:const Text('Apply again')),
+        OutlinedButton(onPressed:load,child:const Text('Refresh status')),
+      ]))));
+    }
     final active=products.where((p)=>p['status']=='active').length;
     final pending=products.where((p)=>p['status']=='pending_review').length;
     return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-        Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.storefront)),title:Text(seller!['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${seller!['district']??''}, ${seller!['state']??''} • Verified seller'),trailing:IconButton(onPressed:()=>open(SellerStoreSettingsPage(seller:seller!)),icon:const Icon(Icons.settings_outlined)))),
-        const SizedBox(height:14),
-        GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[
+                GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[
           _metric('Products',products.length,Icons.inventory_2_outlined),
           _metric('Active',active,Icons.check_circle_outline),
           _metric('Pending review',pending,Icons.hourglass_top),
@@ -71,12 +84,8 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
         _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
         _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
-        _tile(Icons.insights_outlined,'Sales & promotions','Discounts, followers and monthly sales',()=>open(const RevosSellerToolsPage())),
+        _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
-        const SizedBox(height:10),
-        const Text('Recent products',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
-        if(products.isEmpty)const ListTile(title:Text('No products yet. Add your first product.')),
-        ...products.take(4).map((p)=>Card(child:ListTile(title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • ${p['status']}'),trailing:const Icon(Icons.chevron_right),onTap:()=>open(SellerProductDetailPage(product:p))))),
       ])));
   }
   Widget _metric(String label,int value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:Theme.of(context).colorScheme.primary),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text('$value',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(label,style:Theme.of(context).textTheme.bodySmall)]))])));
@@ -143,13 +152,22 @@ class SellerStoreSettingsPage extends StatefulWidget {
   @override State<SellerStoreSettingsPage> createState()=>_SellerStoreSettingsPageState();
 }
 class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
-  final db=Supabase.instance.client;late final store=TextEditingController(text:widget.seller['store_name']?.toString()??''),owner=TextEditingController(text:widget.seller['owner_name']?.toString()??''),state=TextEditingController(text:widget.seller['state']?.toString()??''),district=TextEditingController(text:widget.seller['district']?.toString()??''),address=TextEditingController(text:widget.seller['address']?.toString()??'');bool saving=false;
+  final db=Supabase.instance.client;
+  late final store=TextEditingController(text:widget.seller['store_name']?.toString()??''),owner=TextEditingController(text:widget.seller['owner_name']?.toString()??''),state=TextEditingController(text:widget.seller['state']?.toString()??''),district=TextEditingController(text:widget.seller['district']?.toString()??''),address=TextEditingController(text:widget.seller['address']?.toString()??'');
+  XFile? logo; bool saving=false,uploading=false;
   @override void dispose(){store.dispose();owner.dispose();state.dispose();district.dispose();address.dispose();super.dispose();}
+  Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
+  Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Business profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    const Text('Store logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    Center(child:Column(children:[
+      CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider: null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),
+      const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload store logo':'Change store logo')),
+    ])),
+    const SizedBox(height:18),const Text('Business profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
     for(final e in [('Store name',store),('Owner name',owner),('State',state),('District / city',district),('Full address',address)])
       Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,maxLines:e.$1=='Full address'?3:1,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
-    const SizedBox(height:16),FilledButton(onPressed:saving?null:()async{if(store.text.trim().isEmpty||owner.text.trim().isEmpty)return;setState(()=>saving=true);try{await db.from('seller_profiles').update({'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim()}).eq('id',widget.seller['id']);if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Store settings updated')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}},child:Text(saving?'Saving...':'Save store settings')),
+    const SizedBox(height:16),FilledButton(onPressed:saving?null:()async{if(store.text.trim().isEmpty||owner.text.trim().isEmpty)return;setState(()=>saving=true);try{final logoUrl=await uploadLogo();await db.from('seller_profiles').update({'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim(),'logo_url':logoUrl}).eq('id',widget.seller['id']);if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Store settings updated')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}},child:Text(saving?'Saving...':'Save store settings')),
   ]));
 }
 
