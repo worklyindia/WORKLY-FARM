@@ -408,15 +408,15 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
         Expanded(child:TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search email, name or phone',border:OutlineInputBorder()),onChanged:(_)=>setState((){}))),
         const SizedBox(width:8),IconButton(onPressed:load,icon:const Icon(Icons.refresh)),
       ])),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:Alignment.centerLeft,child:Text('\${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
-      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Auth Users unavailable: \$error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:filtered.length,itemBuilder:(context,i){
+      Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:Alignment.centerLeft,child:Text('${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Auth Users unavailable: $error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:filtered.length,itemBuilder:(context,i){
         final u=filtered[i];final email=(u['email']??'').toString();final name=(u['full_name']??'').toString();final providers=u['providers'] is List?(u['providers'] as List).join(', '):'Email';
         final created=u['created_at']==null?'—':DateTime.tryParse(u['created_at'].toString())?.toLocal().toString().split('.').first??'—';
         final display=name.isNotEmpty?name:email;
         return Card(child:ListTile(
           leading:CircleAvatar(child:Text(display.isNotEmpty?display[0].toUpperCase():'U')),
           title:Text(display,style:const TextStyle(fontWeight:FontWeight.w800)),
-          subtitle:Text('\$email\n\${u['phone']??'No phone'} • \$providers\nJoined: \$created',maxLines:3,overflow:TextOverflow.ellipsis),
+          subtitle:Text('$email\n${u['phone']??'No phone'} • $providers\nJoined: $created',maxLines:3,overflow:TextOverflow.ellipsis),
           isThreeLine:true,
           trailing:Icon(u['banned_until']==null?Icons.verified_user_outlined:Icons.block,color:u['banned_until']==null?Colors.green:Colors.red),
         ));
