@@ -209,9 +209,10 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   Widget sellerCard(Map<String,dynamic> seller,{required bool application}){
     final ps=seller['products'] is List?seller['products'] as List:[];
     final categories=ps.map((p)=>(p is Map && p['categories'] is Map)?p['categories']['name']?.toString():null).whereType<String>().toSet().toList();
+    final profile=seller['profiles'] is Map?seller['profiles'] as Map:<String,dynamic>{};
     final logo=seller['logo_url']?.toString()??'';
     return Card(margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      ListTile(contentPadding:EdgeInsets.zero,leading:CircleAvatar(radius:26,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(seller['store_name']?.toString()??'Store',style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${seller['owner_name']??''} • ${seller['district']??''}, ${seller['state']??''}'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AdminSellerDetailPage(seller:seller))).then((_)=>setState(refresh))),
+      ListTile(contentPadding:EdgeInsets.zero,leading:CircleAvatar(radius:26,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(seller['store_name']?.toString()??'Store',style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${seller['owner_name']??''} • ${profile['phone']??''} • ${seller['district']??''}, ${seller['state']??''}'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AdminSellerDetailPage(seller:seller))).then((_)=>setState(refresh))),
       Wrap(spacing:6,runSpacing:6,children:categories.map((c)=>Chip(label:Text(c),visualDensity:VisualDensity.compact)).toList()),
       Text('${ps.length} products • ${seller['verification_status']} ${seller['is_suspended']==true?'• Removed':''}',style:Theme.of(context).textTheme.bodySmall),
       if(application)Row(children:[
@@ -337,6 +338,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
   @override Widget build(BuildContext context){
     final products=productRows;
     final logo=widget.seller['logo_url']?.toString()??'';
+    final profile=widget.seller['profiles'] is Map?widget.seller['profiles'] as Map:<String,dynamic>{};
     return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:const Icon(Icons.person_remove_alt_1,color:Colors.red))]),
       body:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:ListTile(leading:CircleAvatar(radius:32,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(widget.seller['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${widget.seller['owner_name']} • ${widget.seller['district']}, ${widget.seller['state']}'))),
