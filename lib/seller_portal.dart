@@ -154,7 +154,7 @@ class SellerStoreSettingsPage extends StatefulWidget {
 class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
   final db=Supabase.instance.client;
   late final store=TextEditingController(text:widget.seller['store_name']?.toString()??''),owner=TextEditingController(text:widget.seller['owner_name']?.toString()??''),state=TextEditingController(text:widget.seller['state']?.toString()??''),district=TextEditingController(text:widget.seller['district']?.toString()??''),address=TextEditingController(text:widget.seller['address']?.toString()??'');
-  XFile? logo; bool saving=false,uploading=false;
+  XFile? logo; bool saving=false;
   @override void dispose(){store.dispose();owner.dispose();state.dispose();district.dispose();address.dispose();super.dispose();}
   Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
   Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
@@ -313,7 +313,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
   String range='30 day';int orders=0;num sales=0;bool loading=true;
   static const ranges=<String,int>{'Today':0,'7 day':7,'30 day':30,'6 Month':180,'12 Month':365};
   DateTime since(){final now=DateTime.now();return range=='Today'?DateTime(now.year,now.month,now.day):now.subtract(Duration(days:ranges[range]??30));}
-  Future<void> load()async{setState(()=>loading=true);try{final r=await db.rpc('admin_get_seller_sales_summary',params:{'p_seller_id':widget.seller['id'],'p_since':since().toUtc().toIso8601String()});final row=r is List&&r.isNotEmpty?r.first as Map:{};if(mounted)setState(()=>{orders=(row['delivered_orders'] as num?)?.toInt()??0,sales=(row['gross_sales'] as num?)??0,loading=false});}catch(e){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sales summary failed: $e')));}}}
+  Future<void> load()async{setState(()=>loading=true);try{final r=await db.rpc('admin_get_seller_sales_summary',params:{'p_seller_id':widget.seller['id'],'p_since':since().toUtc().toIso8601String()});final row=r is List&&r.isNotEmpty?r.first as Map:{};if(mounted)setState(() { orders=(row['delivered_orders'] as num?)?.toInt()??0; sales=(row['gross_sales'] as num?)??0; loading=false; });}catch(e){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sales summary failed: $e')));}}}
   @override void initState(){super.initState();load();}
   Future<void> editProduct(Map<String,dynamic> p)async{
     final name=TextEditingController(text:p['name']?.toString()??''),price=TextEditingController(text:p['price']?.toString()??''),stock=TextEditingController(text:p['available_quantity']?.toString()??'');
