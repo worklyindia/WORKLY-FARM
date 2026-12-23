@@ -84,7 +84,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        NavigationDestination(icon:Icon(Icons.menu_rounded),label:'More')]));
+        NavigationDestination(icon:Icon(Icons.menu,size:27),label:'More')]));
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
@@ -347,6 +347,7 @@ class ProductDetailsPage extends StatefulWidget {
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
   bool favorite=false,loading=true,saving=false,canReview=false;
   List<Map<String,dynamic>> reviews=[];
+  List<Map<String,dynamic>> productOrders=[];
   int rating=5;
   final reviewText=TextEditingController();
   @override void initState(){super.initState();_load();}
@@ -360,11 +361,17 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(user!=null){
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
-        final customerOrders=await Supabase.instance.client.from('orders').select('id').eq('customer_id',user.id);
+        final customerOrders=await Supabase.instance.client.from('orders')
+          .select('id,status,created_at,delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone))')
+          .eq('customer_id',user.id).order('created_at',ascending:false);
         final orderIds=customerOrders.map((o)=>o['id']).toList();
         if(orderIds.isNotEmpty){
-          final purchased=await Supabase.instance.client.from('order_items').select('id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds).limit(1);
+          final purchased=await Supabase.instance.client.from('order_items')
+            .select('id,order_id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds);
           canReview=purchased.isNotEmpty;
+          final purchasedIds=purchased.map((item)=>item['order_id'].toString()).toSet();
+          productOrders=List<Map<String,dynamic>>.from(customerOrders
+            .where((order)=>purchasedIds.contains(order['id'].toString())));
         }
       }
       if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
@@ -422,6 +429,41 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
           Expanded(child:Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))),
         ])),
+        if(productOrders.isNotEmpty)...[
+          const Divider(height:30),
+          const Text('Order & delivery tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          const SizedBox(height:10),
+          ...productOrders.map((order){
+            final assignments=order['delivery_assignments'] is List?order['delivery_assignments'] as List:<dynamic>[];
+            final assignment=assignments.isNotEmpty&&assignments.first is Map?assignments.first as Map:null;
+            final partner=assignment?['delivery_partner_profiles'] is Map?assignment!['delivery_partner_profiles'] as Map:<String,dynamic>{};
+            final deliveryStatus=(assignment?['status']??order['status']??'order placed').toString().replaceAll('_',' ');
+            return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Order #${order['id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
+              const SizedBox(height:5),
+              Text('Current status: ${deliveryStatus.toUpperCase()}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),
+              if(assignment!=null)Text('Delivery partner: ${partner['full_name']??'Assigned'}'),
+              if(assignment!=null)Text('Delivery contact: ${partner['phone']??'Not shared'}'),
+              if(assignment!=null)StreamBuilder<List<Map<String,dynamic>>>(
+                stream:Supabase.instance.client.from('delivery_location_updates').stream(primaryKey:['id'])
+                  .eq('assignment_id',assignment['id'].toString()).order('recorded_at',ascending:false),
+                builder:(context,snapshot){
+                  final points=snapshot.data??[];
+                  if(points.isEmpty)return const Padding(padding:EdgeInsets.only(top:6),child:Text('Live location will appear when the delivery partner starts sharing GPS.'));
+                  final point=points.first;
+                  final lat=(point['latitude'] as num).toDouble(),lng=(point['longitude'] as num).toDouble();
+                  return Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
+                    Text('Live GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'),
+                    TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'),mode:LaunchMode.externalApplication),child:const Text('Open map')),
+                  ]);
+                },
+              ),
+              if(assignment==null)const Text('Delivery partner assignment is pending.'),
+              if(assignment?['proof_note']!=null&&assignment!['proof_note'].toString().isNotEmpty)
+                Text('Delivery update: ${assignment['proof_note']}'),
+            ])));
+          }),
+        ],
         const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
         if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
@@ -1156,7 +1198,9 @@ class _OrdersPage extends StatelessWidget {
                 final partner = assignment?['delivery_partner_profiles'] is Map ? assignment!['delivery_partner_profiles'] as Map : <String, dynamic>{};
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
-                  if (assignment != null) Text('Delivery: ${assignment['status']} • ${partner['full_name'] ?? 'Partner'}'),
+                  Text('Order tracking',style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.primary)),
+                  Text('Order status: ${row['status'].toString().replaceAll('_',' ')}'),
+                  if (assignment != null) Text('Delivery: ${assignment['status'].toString().replaceAll('_',' ')} • ${partner['full_name'] ?? 'Partner'}'),
                   if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
                     stream: Supabase.instance.client.from('delivery_location_updates')
                       .stream(primaryKey: ['id']).eq('assignment_id', assignment['id'].toString())
