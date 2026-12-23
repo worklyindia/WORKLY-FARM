@@ -182,41 +182,176 @@ class _SellerOrdersPageState extends State<SellerOrdersPage>{
 }
 class FarmAdminPage extends StatefulWidget {
   const FarmAdminPage({super.key});
-  @override
-  State<FarmAdminPage> createState() => _FarmAdminPageState();
+  @override State<FarmAdminPage> createState()=>_FarmAdminPageState();
 }
-class _FarmAdminPageState extends State<FarmAdminPage> {
-  final db = Supabase.instance.client;
-  late Future<List<Map<String, dynamic>>> sellers, products;
-  @override
-  void initState() { super.initState(); refresh(); }
-  void refresh() {
-    sellers = db.from('seller_profiles').select('id,store_name,owner_name,state,district').eq('verification_status', 'pending').order('created_at');
-    products = db.from('products').select('id,name,price,unit').eq('status', 'pending_review').order('created_at');
+
+class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProviderStateMixin {
+  final db=Supabase.instance.client;
+  final search=TextEditingController();
+  late TabController tabs;
+  late Future<List<dynamic>> future;
+  @override void initState(){super.initState();tabs=TabController(length:4,vsync:this);refresh();}
+  @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
+  void refresh(){future=Future.wait([
+    db.from('seller_profiles').select('id,user_id,store_name,owner_name,state,district,address,logo_url,verification_status,is_suspended,reapply_after,created_at,profiles!seller_profiles_user_id_fkey(full_name,phone),products(id,name,price,unit,status,image_paths,discount_percent,categories(name))').order('created_at',ascending:false),
+    db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,discount_percent,categories(name),seller_profiles(store_name)').eq('status','pending_review').order('created_at',ascending:false),
+    db.from('categories').select('*').order('sort_order'),
+  ]);}
+  Future<void> moderateSeller(Map<String,dynamic> seller,String status)async{
+    try{await db.from('seller_profiles').update({'verification_status':status,'is_suspended':false,'reapply_after':null,'suspended_at':null}).eq('id',seller['id']);if(mounted)setState(refresh);}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller update failed: $e')));}
   }
-  Future<void> moderate(String table, String id, String field, String value) async {
-    try { await db.from(table).update({field: value}).eq('id', id); if (mounted) setState(refresh); }
-    catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Moderation failed: ' + e.toString()))); }
+  Widget sellerCard(Map<String,dynamic> seller,{required bool application}){
+    final ps=seller['products'] is List?seller['products'] as List:[];
+    final categories=ps.map((p)=>(p is Map && p['categories'] is Map)?p['categories']['name']?.toString():null).whereType<String>().toSet().toList();
+    final logo=seller['logo_url']?.toString()??'';
+    return Card(margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      ListTile(contentPadding:EdgeInsets.zero,leading:CircleAvatar(radius:26,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(seller['store_name']?.toString()??'Store',style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${seller['owner_name']??''} • ${seller['district']??''}, ${seller['state']??''}'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AdminSellerDetailPage(seller:seller))).then((_)=>setState(refresh))),
+      Wrap(spacing:6,runSpacing:6,children:categories.map((c)=>Chip(label:Text(c),visualDensity:VisualDensity.compact)).toList()),
+      Text('${ps.length} products • ${seller['verification_status']} ${seller['is_suspended']==true?'• Removed':''}',style:Theme.of(context).textTheme.bodySmall),
+      if(application)Row(children:[
+        Expanded(child:FilledButton.icon(onPressed:()=>moderateSeller(seller,'approved'),icon:const Icon(Icons.check),label:const Text('Approve'))),
+        const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>moderateSeller(seller,'rejected'),icon:const Icon(Icons.close),label:const Text('Reject'))),
+      ]),
+    ])));
   }
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Admin moderation'), actions: [IconButton(onPressed: () => setState(refresh), icon: const Icon(Icons.refresh))]),
-    body: FutureBuilder<List<dynamic>>(future: Future.wait([sellers, products]), builder: (context, snap) {
-      if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-      if (snap.hasError) return Center(child: Text('Admin access unavailable: ' + snap.error.toString()));
-      final ss = snap.data![0] as List<Map<String, dynamic>>, ps = snap.data![1] as List<Map<String, dynamic>>;
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Seller applications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        if (ss.isEmpty) const ListTile(title: Text('No pending sellers')),
-        ...ss.map((s) => Card(child: ListTile(title: Text(s['store_name'].toString()), subtitle: Text(s['owner_name'].toString() + ' • ' + (s['district'] ?? '').toString() + ', ' + (s['state'] ?? '').toString()), trailing: Wrap(children: [
-          IconButton(onPressed: () => moderate('seller_profiles', s['id'].toString(), 'verification_status', 'approved'), icon: const Icon(Icons.check_circle, color: Colors.green)),
-          IconButton(onPressed: () => moderate('seller_profiles', s['id'].toString(), 'verification_status', 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
-        ])))),
-        const SizedBox(height: 20), const Text('Products awaiting review', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        if (ps.isEmpty) const ListTile(title: Text('No pending products')),
-        ...ps.map((p) => Card(child: ListTile(title: Text(p['name'].toString()), subtitle: Text('INR ' + p['price'].toString() + ' / ' + p['unit'].toString()), trailing: Wrap(children: [
-          IconButton(onPressed: () => moderate('products', p['id'].toString(), 'status', 'active'), icon: const Icon(Icons.check_circle, color: Colors.green)),
-          IconButton(onPressed: () => moderate('products', p['id'].toString(), 'status', 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
-        ])))),
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabs:const[
+      Tab(text:'Applications'),Tab(text:'Sellers'),Tab(text:'Products'),Tab(text:'Categories'),
+    ])),
+    body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
+      if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+      if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Admin access unavailable: ${snap.error}')));
+      final sellers=List<Map<String,dynamic>>.from(snap.data![0] as List);
+      final products=List<Map<String,dynamic>>.from(snap.data![1] as List);
+      final categories=List<Map<String,dynamic>>.from(snap.data![2] as List);
+      return TabBarView(controller:tabs,children:[
+        ListView(padding:const EdgeInsets.all(14),children:[
+          TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search seller applications',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
+          const SizedBox(height:12),
+          ...sellers.where((s)=>s['verification_status']=='pending'&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:true)),
+          if(sellers.where((s)=>s['verification_status']=='pending').isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('No pending seller applications'))),
+        ]),
+        ListView(padding:const EdgeInsets.all(14),children:[
+          TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search approved or removed sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
+          const SizedBox(height:12),
+          ...sellers.where((s)=>s['verification_status']!='pending'&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
+        ]),
+        ListView(padding:const EdgeInsets.all(14),children:[
+          const Text('Products awaiting approval',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          if(products.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No pending products')),
+          ...products.map((p){final images=p['image_paths'] is List?p['image_paths'] as List:[];final cat=(p['categories'] is Map)?p['categories']['name']?.toString():'Uncategorised';return Card(child:ListTile(
+            leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),
+            title:Text(p['name'].toString()),subtitle:Text('${p['seller_profiles'] is Map?p['seller_profiles']['store_name']??'Seller':'Seller'} • $cat • ₹${p['price']} / ${p['unit']}'),
+            trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[
+              IconButton(onPressed:()async{await db.from('products').update({'status':'active'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.check_circle,color:Colors.green)),
+              IconButton(onPressed:()async{await db.from('products').update({'status':'rejected'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.cancel,color:Colors.red)),
+            ]),
+          ));}),
+        ]),
+        AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
       ]);
-    }));
+    }),
+  );
+}
+
+class AdminCategoryManagerPage extends StatefulWidget {
+  const AdminCategoryManagerPage({super.key,required this.categories,required this.onChanged});
+  final List<Map<String,dynamic>> categories;final VoidCallback onChanged;
+  @override State<AdminCategoryManagerPage> createState()=>_AdminCategoryManagerPageState();
+}
+class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
+  final db=Supabase.instance.client;
+  Future<void> edit({Map<String,dynamic>? category})async{
+    final name=TextEditingController(text:category?['name']?.toString()??'');
+    final slug=TextEditingController(text:category?['slug']?.toString()??'');
+    final order=TextEditingController(text:category?['sort_order']?.toString()??'0');
+    XFile? image;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:Text(category==null?'Add category':'Edit category'),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextField(controller:name,decoration:const InputDecoration(labelText:'Category name')),
+        TextField(controller:slug,decoration:const InputDecoration(labelText:'Slug')),
+        TextField(controller:order,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Sort order')),
+        const SizedBox(height:10),
+        OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200);if(x!=null)setDialog(()=>image=x);},icon:const Icon(Icons.upload),label:Text(image==null?'Upload category logo':'Change category logo')),
+        if(image!=null)Image.file(File(image!.path),height:80),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
+    )));
+    if(ok!=true){name.dispose();slug.dispose();order.dispose();return;}
+    try{
+      var imageUrl=category?['image_url']?.toString();
+      if(image!=null){final uid=db.auth.currentUser!.id;final path='$uid/category-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(image!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));imageUrl=db.storage.from('product-images').getPublicUrl(path);}
+      final values={'name':name.text.trim(),'slug':slug.text.trim().isEmpty?name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'),'-').replaceAll(RegExp(r'^-|-$'),''):slug.text.trim(),'sort_order':int.tryParse(order.text)??0,'image_url':imageUrl,'is_active':true};
+      if(category==null)await db.from('categories').insert(values);else await db.from('categories').update(values).eq('id',category['id']);
+      widget.onChanged();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Category save failed: $e')));}
+    name.dispose();slug.dispose();order.dispose();
+  }
+  @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[
+    Row(children:[const Expanded(child:Text('Marketplace categories',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Add'))]),
+    const SizedBox(height:10),
+    ...widget.categories.map((c){final url=c['image_url']?.toString()??'';return Card(child:ListTile(
+      leading:url.isNotEmpty?CircleAvatar(backgroundImage:NetworkImage(url)):const CircleAvatar(child:Icon(Icons.category)),
+      title:Text(c['name'].toString()),subtitle:Text('Slug: ${c['slug']} • ${c['is_active']==true?'Active':'Hidden'}'),
+      trailing:Wrap(mainAxisSize:MainAxisSize.min,children:[
+        IconButton(onPressed:()=>edit(category:c),icon:const Icon(Icons.edit_outlined)),
+        IconButton(onPressed:()async{final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete category?'),content:Text('Remove ${c['name']} from the marketplace categories?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok==true){try{await db.from('categories').delete().eq('id',c['id']);widget.onChanged();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}}},icon:const Icon(Icons.delete_outline,color:Colors.red)),
+      ]),
+    ));}),
+  ]);
+}
+
+class AdminSellerDetailPage extends StatefulWidget {
+  const AdminSellerDetailPage({super.key,required this.seller});
+  final Map<String,dynamic> seller;
+  @override State<AdminSellerDetailPage> createState()=>_AdminSellerDetailPageState();
+}
+class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
+  final db=Supabase.instance.client;
+  String range='30 day';int orders=0;num sales=0;bool loading=true;
+  static const ranges=<String,int>{'Today':0,'7 day':7,'30 day':30,'6 Month':180,'12 Month':365};
+  DateTime since(){final now=DateTime.now();return range=='Today'?DateTime(now.year,now.month,now.day):now.subtract(Duration(days:ranges[range]??30));}
+  Future<void> load()async{setState(()=>loading=true);try{final r=await db.rpc('admin_get_seller_sales_summary',params:{'p_seller_id':widget.seller['id'],'p_since':since().toUtc().toIso8601String()});final row=r is List&&r.isNotEmpty?r.first as Map:{};if(mounted)setState(()=>{orders=(row['delivered_orders'] as num?)?.toInt()??0,sales=(row['gross_sales'] as num?)??0,loading=false});}catch(e){if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sales summary failed: $e')));}}}
+  @override void initState(){super.initState();load();}
+  Future<void> editProduct(Map<String,dynamic> p)async{
+    final name=TextEditingController(text:p['name']?.toString()??''),price=TextEditingController(text:p['price']?.toString()??''),stock=TextEditingController(text:p['available_quantity']?.toString()??'');
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Update product'),content:Column(mainAxisSize:MainAxisSize.min,children:[
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Product name')),
+      TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price')),
+      TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Available stock')),
+    ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
+    if(ok==true){try{await db.from('products').update({'name':name.text.trim(),'price':num.parse(price.text),'available_quantity':num.parse(stock.text)}).eq('id',p['id']);if(mounted)setState(()=>{});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product update failed: $e')));}}
+    name.dispose();price.dispose();stock.dispose();
+  }
+  Future<void> removeSeller()async{
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove seller for 30 days?'),content:const Text('Store products will be hidden immediately. Re-application is blocked for 30 days. Products linked to existing orders remain archived to protect order history.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove seller'))]));
+    if(ok!=true)return;try{final until=await db.rpc('admin_remove_seller',params:{'p_seller_id':widget.seller['id']});if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removed. Reapply after ${until.toString()}')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removal failed: $e')));}
+  }
+  @override Widget build(BuildContext context){
+    final products=widget.seller['products'] is List?List<Map<String,dynamic>>.from(widget.seller['products']):<Map<String,dynamic>>[];
+    final logo=widget.seller['logo_url']?.toString()??'';
+    return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:const Icon(Icons.person_remove_alt_1,color:Colors.red))]),
+      body:ListView(padding:const EdgeInsets.all(16),children:[
+        Card(child:ListTile(leading:CircleAvatar(radius:32,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(widget.seller['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${widget.seller['owner_name']} • ${widget.seller['district']}, ${widget.seller['state']}'))),
+        Text('Seller status: ${widget.seller['is_suspended']==true?'Removed':'${widget.seller['verification_status']}'}'),
+        const SizedBox(height:12),const Text('Sales & growth',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+        SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:ranges.keys.map((r)=>Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(r),selected:range==r,onSelected:(_){setState(()=>range=r);load();}))).toList())),
+        Card(child:Padding(padding:const EdgeInsets.all(16),child:loading?const Center(child:CircularProgressIndicator()):Row(children:[
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('₹${sales.toStringAsFixed(2)}',style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text('$range gross sales')])),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$orders',style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),const Text('Delivered orders')])),
+        ]))),
+        const SizedBox(height:12),const Text('Seller products',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+        if(products.isEmpty)const ListTile(title:Text('No products')),
+        ...products.map((p){final imgs=p['image_paths'] is List?p['image_paths'] as List:[];final cat=p['categories'] is Map?p['categories']['name']?.toString()??'Uncategorised':'Uncategorised';return Card(child:Column(children:[
+          ListTile(leading:imgs.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(imgs.first.toString(),width:60,height:60,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('$cat • ₹${p['price']} / ${p['unit']} • ${p['status']}')),
+          Padding(padding:const EdgeInsets.fromLTRB(12,0,12,12),child:Row(children:[
+            TextButton.icon(onPressed:()=>editProduct(p),icon:const Icon(Icons.edit_outlined),label:const Text('Edit')),
+            TextButton.icon(onPressed:()async{final v=TextEditingController(text:(p['discount_percent']??0).toString());final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Product discount'),content:TextField(controller:v,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(suffixText:'%')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));if(ok==true){try{final d=num.parse(v.text);if(d<0||d>90)throw Exception('Discount must be 0–90%.');await db.from('products').update({'discount_percent':d}).eq('id',p['id']);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Discount update failed: $e')));}}v.dispose();},icon:const Icon(Icons.local_offer_outlined),label:Text('${p['discount_percent']??0}%')),
+            const Spacer(),IconButton(onPressed:()async{try{await db.from('products').update({'status':'archived'}).eq('id',p['id']);if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product hidden from marketplace')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product remove failed: $e')));}},icon:const Icon(Icons.delete_outline,color:Colors.red),tooltip:'Remove / hide product'),
+          ])),
+        ]));}),
+      ]));
+  }
 }
