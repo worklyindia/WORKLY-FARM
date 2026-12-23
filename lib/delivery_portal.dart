@@ -245,7 +245,8 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
 }
 
 class FarmDispatchAdminPage extends StatefulWidget {
-  const FarmDispatchAdminPage({super.key});
+  const FarmDispatchAdminPage({super.key, this.embedded = false});
+  final bool embedded;
   @override
   State<FarmDispatchAdminPage> createState() => _FarmDispatchAdminPageState();
 }
