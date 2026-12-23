@@ -235,7 +235,11 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
               )),
           ])));
         }),
-      ])),
+      ]));
+    if(widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      body: content,
     );
   }
 }
@@ -290,9 +294,10 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
-    return Scaffold(appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+    if (loading) return widget.embedded
+        ? const SizedBox(height:180,child:Center(child:CircularProgressIndicator()))
+        : Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
+    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Delivery partner applications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if (pending.isEmpty) const ListTile(title: Text('No pending applications')),
         ...pending.map((p) => Card(child: ListTile(
