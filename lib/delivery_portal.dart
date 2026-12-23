@@ -241,7 +241,8 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
 }
 
 class FarmDispatchAdminPage extends StatefulWidget {
-  const FarmDispatchAdminPage({super.key});
+  const FarmDispatchAdminPage({super.key, this.embedded = false});
+  final bool embedded;
   @override
   State<FarmDispatchAdminPage> createState() => _FarmDispatchAdminPageState();
 }
@@ -262,7 +263,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
       final p = List<Map<String, dynamic>>.from(await db.from('delivery_partner_profiles').select().eq('verification_status', 'approved').order('full_name'));
       final q = List<Map<String, dynamic>>.from(await db.from('delivery_partner_profiles').select().eq('verification_status', 'pending').order('created_at'));
       final o = List<Map<String, dynamic>>.from(await db.from('orders').select('id,subtotal,created_at,delivery_address,seller_order_fulfillments(status)').order('created_at'));
-      final a = List<Map<String, dynamic>>.from(await db.from('delivery_assignments').select('id,order_id,status,delivery_partner_profiles(full_name)').order('assigned_at', ascending: false));
+      final a = List<Map<String, dynamic>>.from(await db.from('delivery_assignments').select('id,order_id,status,proof_note,delivery_partner_profiles(full_name,phone)').order('assigned_at', ascending: false));
       final ready = o.where((order) {
         final parts = order['seller_order_fulfillments'] is List ? order['seller_order_fulfillments'] as List : <dynamic>[];
         return parts.isNotEmpty && parts.every((part) => part is Map && ['shipped','delivered'].contains(part['status']));
@@ -290,9 +291,10 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (loading) return Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
-    return Scaffold(appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+    if (loading) return widget.embedded
+        ? const SizedBox(height:180,child:Center(child:CircularProgressIndicator()))
+        : Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
+    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('Delivery partner applications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if (pending.isEmpty) const ListTile(title: Text('No pending applications')),
         ...pending.map((p) => Card(child: ListTile(
@@ -337,9 +339,13 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
         ...assignments.map((a) => ListTile(
           leading: const Icon(Icons.local_shipping_outlined),
           title: Text('Order #${a['order_id'].toString().substring(0, 8)}'),
-          subtitle: Text('${(a['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${a['status']}'),
+          subtitle: Text('${(a['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${a['status'].toString().replaceAll('_',' ')}${a['proof_note']==null?'':' • ${a['proof_note']}'}'),
         )),
-      ])),
+      ]));
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Dispatch management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+      body: content,
     );
   }
 }

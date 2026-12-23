@@ -26,15 +26,12 @@ class WorklyFarmApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
     return MaterialApp(
-      title: 'Workly Farm',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light),
-        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0),
-      ),
-      home: const RevosHomePage(),
+        title: 'Workly Farm',
+        debugShowCheckedModeBanner: false,
+        themeMode: ThemeMode.system,
+        theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
+        darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark), scaffoldBackgroundColor: const Color(0xFF101512), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0), cardColor: const Color(0xFF1B241E)),
+        home: const RevosHomePage(),
     );
   }
 }
@@ -44,14 +41,19 @@ class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
-class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;
-  final categories=const ['All','Grains','Pulses','Vegetables','Fruits','Oilseeds','Spices'];
-  @override void initState(){super.initState();_load();}
+class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProviderStateMixin{
+  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;List<Map<String,dynamic>> categoryRows=[];
+  late final AnimationController _headerAnimation;
+  @override void initState(){
+    super.initState();
+    _headerAnimation=AnimationController(vsync:this,duration:const Duration(milliseconds:2600))..repeat();
+    _load();
+  }
+  @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final rows=await Supabase.instance.client.from('products').select('id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
-      if(mounted)setState(()=>products=rows.map((r)=>FarmProduct.fromMap(r)).toList());
+    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
+      if(mounted)setState(() { products=rows.map((r)=>FarmProduct.fromMap(r)).toList();categoryRows=List<Map<String,dynamic>>.from(cats); });
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -63,29 +65,73 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Future<void> _add(FarmProduct p)async{
     if(!supabaseConfigured||p.id==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to add live products to cart.')));return;}
     final db=Supabase.instance.client;if(db.auth.currentUser==null){await _auth();return;}
-    try{await db.from('cart_items').upsert({'user_id':db.auth.currentUser!.id,'product_id':p.id,'quantity':1},onConflict:'user_id,product_id');
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));
+    try{
+      final existing=await db.from('cart_items').select('id,quantity').eq('user_id',db.auth.currentUser!.id).eq('product_id',p.id!).maybeSingle();
+      if(existing==null){
+        await db.from('cart_items').insert({'user_id':db.auth.currentUser!.id,'product_id':p.id,'quantity':1});
+      }else{
+        await db.from('cart_items').update({'quantity':((existing['quantity'] as num?)??0).toInt()+1}).eq('id',existing['id']);
+      }
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cart quantity updated')));
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart update failed: $e')));}
   }
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),const _OrdersPage(),_AccountPage(onSignIn:_auth)])),
-      bottomNavigationBar:NavigationBar(backgroundColor:Colors.white,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+      bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        NavigationDestination(icon:Icon(Icons.person_outline),label:'Account')]));
+        NavigationDestination(icon:Icon(Icons.menu,size:27),label:'More')]));
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
-      Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFF176B3A),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.agriculture,color:Colors.white)),
-      const SizedBox(width:10),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text('Farm fresh. Fair prices.',style:TextStyle(color:Color(0xFF68736A),fontSize:11))])),
+      AnimatedBuilder(
+        animation:_headerAnimation,
+        builder:(context,child)=>Container(
+            width:40,height:40,alignment:Alignment.center,
+            decoration:BoxDecoration(
+              color:Theme.of(context).colorScheme.surface,
+              borderRadius:BorderRadius.circular(13),
+              boxShadow:[BoxShadow(color:const Color(0xFF176B3A).withOpacity(.10+.08*_headerAnimation.value),blurRadius:10,spreadRadius:1)],
+            ),
+            child:child,
+          ),
+        child:ClipRRect(
+          borderRadius:BorderRadius.circular(10),
+          child:Image.network(
+            'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_00000000dfec8211b8f88ea7ddb81e59.png',
+            fit:BoxFit.contain,width:38,height:38,
+            errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:29),
+          ),
+        ),
+      ),
+      const SizedBox(width:9),
+      Expanded(child:AnimatedBuilder(
+        animation:_headerAnimation,
+        builder:(context,child)=>Opacity(
+          opacity:.92+(.08*_headerAnimation.value),
+          child:child,
+        ),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+          ShaderMask(
+            shaderCallback:(bounds)=>LinearGradient(
+              colors:const [Color(0xFF145C32),Color(0xFF55A630),Color(0xFFE4A51A),Color(0xFF145C32)],
+              stops:[0,.35+.2*_headerAnimation.value,.65+.2*_headerAnimation.value,1],
+            ).createShader(bounds),
+            child:const Text('Workly Farm',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+              style:TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900,letterSpacing:.25)),
+          ),
+          Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,
+            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:10,fontWeight:FontWeight.w500)),
+        ]),
+      )),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
-      IconButton(onPressed:_auth,icon:const Icon(Icons.account_circle_outlined))]))),
+      ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:TextField(onChanged:(v)=>setState(()=>query=v),
-      decoration:InputDecoration(hintText:'Search products, crops and grains',prefixIcon:const Icon(Icons.search),filled:true,fillColor:Colors.white,
+      decoration:InputDecoration(hintText:'Search products, crops and grains',prefixIcon:const Icon(Icons.search),filled:true,fillColor:Theme.of(context).colorScheme.surface,
       border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFE7ECE5))))))),
     SliverToBoxAdapter(
       child: Padding(
@@ -143,10 +189,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
       const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
       TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categories.length-1,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
-      final cat=categories[i+1];final em={'Grains':'🌾','Pulses':'🫘','Vegetables':'🥬','Fruits':'🍎','Oilseeds':'🥜','Spices':'🌶️'};
-      return GestureDetector(onTap:()=>setState(()=>category=cat),child:SizedBox(width:68,child:Column(children:[
-        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):const Color(0xFFE8ECE5))),child:Text(em[cat]??'🌱',style:const TextStyle(fontSize:27))),
+    SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
+      final row=categoryRows[i];final cat=row['name'].toString();final logo=row['image_url']?.toString()??'';
+      return GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:cat,products:products.where((p)=>p.category.toLowerCase()==cat.toLowerCase()).toList(),onAdd:_add))),child:SizedBox(width:68,child:Column(children:[
+        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
@@ -163,15 +209,15 @@ class _RevosHomePageState extends State<RevosHomePage>{
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE9EDE7)),
+                border: Border.all(color: Theme.of(context).dividerColor),
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
                   child: Container(
                     width: double.infinity,
-                    color: const Color(0xFFF0F5ED),
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     alignment: Alignment.center,
                     child: p.imageUrl == null
                       ? Text(p.emoji, style: const TextStyle(fontSize: 52))
@@ -184,9 +230,24 @@ class _RevosHomePageState extends State<RevosHomePage>{
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    if (p.sellerName != null || p.sellerLogoUrl != null) ...[
+                      const SizedBox(height: 5),
+                      Row(children: [
+                        CircleAvatar(
+                          radius: 10,
+                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                          backgroundImage: (p.sellerLogoUrl?.isNotEmpty ?? false) ? NetworkImage(p.sellerLogoUrl!) : null,
+                          child: (p.sellerLogoUrl?.isNotEmpty ?? false) ? null : const Icon(Icons.storefront, size: 12),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(child: Text(p.sellerName ?? 'Seller', maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+                      ]),
+                    ],
                     const SizedBox(height: 4),
-                    Text('₹${p.price} / ${p.unit}',
+                    Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
+                    if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
                     const SizedBox(height: 7),
                     SizedBox(
                       width: double.infinity, height: 32,
@@ -214,21 +275,29 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
-    backgroundColor:const Color(0xFFF7F8F4),
+    backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
-    body:ListView(padding:const EdgeInsets.all(16),children:categories.where((c)=>c!='All').map((c)=>Card(
-      color:Colors.white,elevation:0,
-      child:ListTile(
-        leading:CircleAvatar(backgroundColor:const Color(0xFFE8F2E8),child:Text(_emojiFor(c))),
-        title:Text(c,style:const TextStyle(fontWeight:FontWeight.w800)),
-        trailing:const Icon(Icons.chevron_right),
-        onTap:()=>setState(()=>category=c)
-      )
-    )).toList())
+    body:categoryRows.isEmpty?const Center(child:Text('No active categories yet')):GridView.builder(
+      padding:const EdgeInsets.all(16),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.45),
+      itemCount:categoryRows.length,
+      itemBuilder:(context,index){
+        final row=categoryRows[index];final c=row['name'].toString();final logo=row['image_url']?.toString()??'';
+        final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
+        return Card(color:Theme.of(context).colorScheme.surface,elevation:0,child:InkWell(
+          borderRadius:BorderRadius.circular(16),
+          onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:c,products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),onAdd:_add))),
+          child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+            logo.isNotEmpty?Image.network(logo,width:44,height:44,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:30))):Text(_emojiFor(c),style:const TextStyle(fontSize:30)),
+            const SizedBox(height:8),
+            Text(c,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
+            Text('$count products',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+          ])),
+        ));
+      },
+    ),
   );
 }
-
-
 
 class SavedProductsPage extends StatefulWidget {
   const SavedProductsPage({super.key});
@@ -241,7 +310,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district))')
+      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district,logo_url))')
       .eq('user_id',user.id).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>().map(FarmProduct.fromMap).toList();
   }
@@ -257,7 +326,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     if(!supabaseConfigured||Supabase.instance.client.auth.currentUser==null){
       return Scaffold(appBar:AppBar(title:const Text('Wishlist')),body:const Center(child:Text('Sign in to view saved products.')));
     }
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Wishlist')),
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Wishlist')),
       body:FutureBuilder<List<FarmProduct>>(future:saved,builder:(context,snapshot){
         if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError)return Center(child:Text('Wishlist unavailable: '+snapshot.error.toString()));
@@ -266,7 +335,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
         return ListView.separated(padding:const EdgeInsets.all(16),itemCount:products.length,
           separatorBuilder:(_,__)=>const SizedBox(height:8),itemBuilder:(context,index){
             final p=products[index];
-            return Card(color:Colors.white,elevation:0,child:ListTile(
+            return Card(color:Theme.of(context).colorScheme.surface,elevation:0,child:ListTile(
               leading:CircleAvatar(backgroundColor:const Color(0xFFEFF5ED),child:Text(p.emoji)),
               title:Text(p.name,style:const TextStyle(fontWeight:FontWeight.w800)),
               subtitle:Text('₹'+p.price.toString()+' / '+p.unit),
@@ -285,12 +354,13 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
 class ProductDetailsPage extends StatefulWidget {
   const ProductDetailsPage({super.key,required this.product,required this.onAdd});
   final FarmProduct product;
-  final VoidCallback onAdd;
+  final Future<void> Function() onAdd;
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false;
+  bool favorite=false,loading=true,saving=false,canReview=false;
   List<Map<String,dynamic>> reviews=[];
+  List<Map<String,dynamic>> productOrders=[];
   int rating=5;
   final reviewText=TextEditingController();
   @override void initState(){super.initState();_load();}
@@ -304,6 +374,18 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(user!=null){
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
+        final customerOrders=await Supabase.instance.client.from('orders')
+          .select('id,status,created_at,delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone))')
+          .eq('customer_id',user.id).order('created_at',ascending:false);
+        final orderIds=customerOrders.map((o)=>o['id']).toList();
+        if(orderIds.isNotEmpty){
+          final purchased=await Supabase.instance.client.from('order_items')
+            .select('id,order_id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds);
+          canReview=purchased.isNotEmpty;
+          final purchasedIds=purchased.map((item)=>item['order_id'].toString()).toSet();
+          productOrders=List<Map<String,dynamic>>.from(customerOrders
+            .where((order)=>purchasedIds.contains(order['id'].toString())));
+        }
       }
       if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
     }catch(e){if(mounted)setState(()=>loading=false);}
@@ -335,9 +417,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
   @override Widget build(BuildContext context){
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
-    return Scaffold(backgroundColor:const Color(0xFFF7F8F4),appBar:AppBar(title:const Text('Product details'),actions:[
+    final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
+    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
-    ]),body:ListView(children:[
+    ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
       AspectRatio(aspectRatio:1.12,child:Container(color:const Color(0xFFEFF5EC),alignment:Alignment.center,
         child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:100)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,
           errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:100))))),
@@ -345,7 +428,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
         const SizedBox(height:8),Row(children:[
-          Text('₹'+p.price.toString()+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          Text('₹'+(p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price.toString())+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          if(p.discountPercent>0)Padding(padding:const EdgeInsets.only(left:8),child:Text(p.discountPercent.toStringAsFixed(0)+'% OFF • MRP ₹'+p.price.toString(),style:const TextStyle(fontSize:11,color:Colors.deepOrange,fontWeight:FontWeight.w800))),
           const Spacer(),const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
           Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
         ]),
@@ -354,26 +438,87 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           const Icon(Icons.inventory_2_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
           Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
         ]),
-        if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
-          const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
-          Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))
+        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
+          CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,
+            backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,
+            child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:18)),
+          const SizedBox(width:9),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(p.sellerName??'Verified seller',style:const TextStyle(fontWeight:FontWeight.w800)),
+            if(p.sellerDistrict!=null)Text(p.sellerDistrict!,style:Theme.of(context).textTheme.bodySmall),
+          ])),
         ])),
-        const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.shopping_bag_outlined),label:const Text('Add to cart'))),
-        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:const TextStyle(color:Colors.black54))]),
+        if(productOrders.isNotEmpty)...[
+          const Divider(height:30),
+          const Text('Order & delivery tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          const SizedBox(height:10),
+          ...productOrders.map((order){
+            final assignments=order['delivery_assignments'] is List?order['delivery_assignments'] as List:<dynamic>[];
+            final assignment=assignments.isNotEmpty&&assignments.first is Map?assignments.first as Map:null;
+            final partner=assignment?['delivery_partner_profiles'] is Map?assignment!['delivery_partner_profiles'] as Map:<String,dynamic>{};
+            final deliveryStatus=(assignment?['status']??order['status']??'order placed').toString().replaceAll('_',' ');
+            return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Order #${order['id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
+              const SizedBox(height:5),
+              Text('Current status: ${deliveryStatus.toUpperCase()}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),
+              if(assignment!=null)Text('Delivery partner: ${partner['full_name']??'Assigned'}'),
+              if(assignment!=null)Text('Delivery contact: ${partner['phone']??'Not shared'}'),
+              if(assignment!=null)StreamBuilder<List<Map<String,dynamic>>>(
+                stream:Supabase.instance.client.from('delivery_location_updates').stream(primaryKey:['id'])
+                  .eq('assignment_id',assignment['id'].toString()).order('recorded_at',ascending:false),
+                builder:(context,snapshot){
+                  final points=snapshot.data??[];
+                  if(points.isEmpty)return const Padding(padding:EdgeInsets.only(top:6),child:Text('Live location will appear when the delivery partner starts sharing GPS.'));
+                  final point=points.first;
+                  final lat=(point['latitude'] as num).toDouble(),lng=(point['longitude'] as num).toDouble();
+                  return Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
+                    Text('Live GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'),
+                    TextButton(onPressed:()=>launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'),mode:LaunchMode.externalApplication),child:const Text('Open map')),
+                  ]);
+                },
+              ),
+              if(assignment==null)const Text('Delivery partner assignment is pending.'),
+              if(assignment?['proof_note']!=null&&assignment!['proof_note'].toString().isNotEmpty)
+                Text('Delivery update: ${assignment['proof_note']}'),
+            ])));
+          }),
+        ],
+        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
         if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
         ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),
           title:const Text('Verified customer'),subtitle:Text(r['review_text']?.toString()??''),
           trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
         if(supabaseConfigured&&p.id!=null)...[
-          const Divider(height:30),const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-          const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
-            icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
-          TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
-          const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
+          const Divider(height:30),
+          if(canReview)...[
+            const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+            const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
+              icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
+            TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
+            const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
+          ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
       ]))
-    ]));
+    ]),
+    bottomNavigationBar:SafeArea(top:false,child:Padding(
+      padding:const EdgeInsets.fromLTRB(16,8,16,8),
+      child:Row(children:[
+        Expanded(child:OutlinedButton.icon(
+          onPressed:()async{await widget.onAdd();},
+          icon:const Icon(Icons.shopping_cart_outlined),
+          label:const Text('Add to cart',maxLines:1),
+          style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+        )),
+        const SizedBox(width:10),
+        Expanded(child:FilledButton(
+          onPressed:()async{await widget.onAdd();if(mounted)Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage()));},
+          style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD600),foregroundColor:const Color(0xFF202020),minimumSize:const Size(0,54),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+          child:Text('Buy at ₹${unitPrice.toStringAsFixed(0)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
+        )),
+      ]),
+    )),
+  );
   }
 }
 
@@ -386,14 +531,19 @@ class FarmProduct {
     required this.emoji,
     required this.tag,
     this.id,
+    this.sellerId,
+    this.discountPercent = 0,
     this.imageUrl,
     this.description,
     this.availableQuantity,
     this.sellerName,
     this.sellerDistrict,
+    this.sellerLogoUrl,
   });
 
   final String? id;
+  final String? sellerId;
+  final num discountPercent;
   final String? imageUrl;
   final String name;
   final String category;
@@ -405,6 +555,7 @@ class FarmProduct {
   final num? availableQuantity;
   final String? sellerName;
   final String? sellerDistrict;
+  final String? sellerLogoUrl;
 
   factory FarmProduct.fromMap(Map<String, dynamic> row) {
     final categoryName = (row['categories'] is Map)
@@ -412,6 +563,8 @@ class FarmProduct {
         : 'Farm products';
     return FarmProduct(
       id: row['id']?.toString(),
+      sellerId: row['seller_id']?.toString(),
+      discountPercent: (row['discount_percent'] as num?) ?? 0,
       imageUrl: (row['image_paths'] is List && (row['image_paths'] as List).isNotEmpty) ? row['image_paths'][0]?.toString() : null,
       name: row['name']?.toString() ?? 'Farm product',
       category: categoryName,
@@ -423,6 +576,7 @@ class FarmProduct {
       availableQuantity: row['available_quantity'] as num?,
       sellerName: row['seller_profiles'] is Map ? row['seller_profiles']['store_name']?.toString() : null,
       sellerDistrict: row['seller_profiles'] is Map ? row['seller_profiles']['district']?.toString() : null,
+      sellerLogoUrl: row['seller_profiles'] is Map ? row['seller_profiles']['logo_url']?.toString() : null,
     );
   }
 }
@@ -590,7 +744,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
               hintText: 'Search wheat, rice, vegetables...',
               prefixIcon: const Icon(Icons.search),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: Theme.of(context).colorScheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
             ),
           ),
@@ -815,7 +969,7 @@ class _CartPageState extends State<_CartPage> {
       'amount': payload['amount'],
       'currency': payload['currency'] ?? 'INR',
       'order_id': payload['razorpay_order_id'],
-      'name': 'WORKLY FARM',
+      'name': 'Workly Farm',
       'description': 'Farm marketplace order',
       'prefill': {'contact': phone, 'email': user.email ?? ''},
       'notes': {'workly_order_id': orderId},
@@ -878,7 +1032,7 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    color: Colors.white,
+    color: Theme.of(context).colorScheme.surface,
     elevation: 0,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9ECE7))),
     clipBehavior: Clip.antiAlias,
@@ -1066,7 +1220,9 @@ class _OrdersPage extends StatelessWidget {
                 final partner = assignment?['delivery_partner_profiles'] is Map ? assignment!['delivery_partner_profiles'] as Map : <String, dynamic>{};
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
-                  if (assignment != null) Text('Delivery: ${assignment['status']} • ${partner['full_name'] ?? 'Partner'}'),
+                  Text('Order tracking',style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.primary)),
+                  Text('Order status: ${row['status'].toString().replaceAll('_',' ')}'),
+                  if (assignment != null) Text('Delivery: ${assignment['status'].toString().replaceAll('_',' ')} • ${partner['full_name'] ?? 'Partner'}'),
                   if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
                     stream: Supabase.instance.client.from('delivery_location_updates')
                       .stream(primaryKey: ['id']).eq('assignment_id', assignment['id'].toString())
@@ -1100,98 +1256,122 @@ class _OrdersPage extends StatelessWidget {
   }
 }
 
+
 class _AccountPage extends StatelessWidget {
   const _AccountPage({required this.onSignIn});
   final VoidCallback onSignIn;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!supabaseConfigured) {
-      return _accountContent(context, null);
-    }
-    return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) =>
-          _accountContent(context, Supabase.instance.client.auth.currentUser),
-    );
+  @override Widget build(BuildContext context) {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
+      const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+      const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
+      const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
+    ]))));
+    return _MoreAccountHub(user:user);
   }
-
-  Widget _accountContent(BuildContext context, User? user) => Center(child: Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const CircleAvatar(radius: 34, child: Icon(Icons.person_outline, size: 36)),
-      const SizedBox(height: 14),
-      Text(user?.email ?? 'Welcome to Workly Farm', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 6),
-      Text(user == null ? 'Sign in to access your account and orders.' : 'Your account is connected.'),
-      const SizedBox(height: 18),
-      if (user == null)
-        FilledButton.icon(onPressed: onSignIn, icon: const Icon(Icons.login), label: const Text('Sign in / Register'))
-      else
-        OutlinedButton.icon(
-          onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout), label: const Text('Sign out'),
+}
+class _MoreAccountHub extends StatefulWidget {
+  const _MoreAccountHub({required this.user});
+  final User user;
+  @override State<_MoreAccountHub> createState()=>_MoreAccountHubState();
+}
+class _MoreAccountHubState extends State<_MoreAccountHub>{
+  Map<String,dynamic>? profile;bool loading=true;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load()async{try{profile=await Supabase.instance.client.from('profiles').select('full_name,phone,role').eq('id',widget.user.id).maybeSingle();}catch(_){}if(mounted)setState(()=>loading=false);}
+  Future<void> _openProfile()async{await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _ProfileDetailsPage()));await _load();}
+  Widget _option(IconData icon,String label,VoidCallback tap)=>Card(margin:const EdgeInsets.only(bottom:9),clipBehavior:Clip.antiAlias,child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:4),leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+  @override Widget build(BuildContext context){
+    final name=(profile?['full_name']??widget.user.userMetadata?['full_name']??'').toString();
+    final avatar=(widget.user.userMetadata?['avatar_url']??widget.user.userMetadata?['picture'])?.toString();
+    final isOwner=widget.user.email?.toLowerCase()=='gohilvishal7600@gmail.com'&&profile?['role']=='admin';
+    return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(16),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[
+        CircleAvatar(radius:29,backgroundImage:avatar!=null?NetworkImage(avatar):null,child:avatar==null?const Icon(Icons.person,size:30):null),
+        const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(loading?'Loading profile…':(name.isEmpty?'Your profile':name),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+          const SizedBox(height:3),Text(widget.user.email??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+        ])),
+      ]))),
+      const SizedBox(height:12),
+      _option(Icons.person_outline,'View / Edit profile',_openProfile),
+      _option(Icons.receipt_long_outlined,'My orders',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _OrdersPage()))),
+      _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
+      _option(Icons.delivery_dining,'Join as Delivery Partner',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const DeliveryPartnerPage()))),
+      if(isOwner)...[
+        _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
+        Card(
+          margin:const EdgeInsets.only(bottom:9),
+          child:ExpansionTile(
+            leading:Icon(Icons.local_shipping_outlined,color:Theme.of(context).colorScheme.primary),
+            title:const Text('Dispatch management',style:TextStyle(fontWeight:FontWeight.w700)),
+            children:[SizedBox(height:620,child:FarmDispatchAdminPage(embedded:true))],
+          ),
         ),
-      const SizedBox(height: 12),
-      OutlinedButton.icon(
-        onPressed: () {
-          if (!supabaseConfigured) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to apply as a delivery partner.')));
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeliveryPartnerPage()));
-        },
-        icon: const Icon(Icons.delivery_dining),
-        label: const Text('Join as Delivery Partner'),
-      ),
-      if (user != null && supabaseConfigured)
-        FutureBuilder<Map<String, dynamic>?>(
-          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
-          builder: (context, snapshot) {
-            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmDispatchAdminPage())),
-                icon: const Icon(Icons.local_shipping_outlined),
-                label: const Text('Dispatch management'),
-              ),
-            );
-          },
-        ),
-      OutlinedButton.icon(
-        onPressed: () {
-          if (!supabaseConfigured) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Connect Supabase to register as a seller.')));
-            return;
-          }
-          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerPortalPage()));
-        },
-        icon: const Icon(Icons.storefront_outlined),
-        label: const Text('Sell on Workly Farm'),
-      ),
-      if (user != null && supabaseConfigured)
-        FutureBuilder<Map<String, dynamic>?>(
-          future: Supabase.instance.client.from('profiles').select('role').eq('id', user.id).maybeSingle(),
-          builder: (context, snapshot) {
-            if (snapshot.data?['role'] != 'admin') return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FarmAdminPage())),
-                icon: const Icon(Icons.admin_panel_settings_outlined),
-                label: const Text('Admin moderation'),
-              ),
-            );
-          },
-        ),
-      const SizedBox(height: 8),
-      if (!supabaseConfigured)
-        const Padding(
-          padding: EdgeInsets.only(top: 18),
-          child: Text('Demo mode: add Supabase credentials to enable live accounts and catalogue.', textAlign: TextAlign.center),
-        ),
-    ]),
+      ],
+      const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
+    ]));
+  }
+}
+class _ProfileDetailsPage extends StatefulWidget {
+  const _ProfileDetailsPage();
+  @override State<_ProfileDetailsPage> createState()=>_ProfileDetailsPageState();
+}
+class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
+  final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false;String? error;
+  @override void initState(){super.initState();_load();}
+  @override void dispose(){name.dispose();phone.dispose();super.dispose();}
+  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+  Widget _profileValue(String label,String value)=>Padding(padding:const EdgeInsets.only(bottom:14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+    const SizedBox(height:4),Text(value.isEmpty?'Not added':value,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+  ]));
+  Future<void> _save()async{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;setState(()=>saving=true);try{await Supabase.instance.client.from('profiles').update({'full_name':name.text.trim(),'phone':phone.text.trim(),'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile updated successfully.')));Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}}
+  @override Widget build(BuildContext context){final user=Supabase.instance.client.auth.currentUser;return Scaffold(appBar:AppBar(title:const Text('Profile details')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[
+    Center(child:CircleAvatar(radius:42,child:Text((name.text.isEmpty?(user?.email??'U').substring(0,1):name.text.substring(0,1)).toUpperCase(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w800)))),
+    const SizedBox(height:18),Text('Email',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),const SizedBox(height:5),Text(user?.email??'—',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)),
+    const SizedBox(height:18),
+    if(!editing)...[
+      _profileValue('Full name',name.text),
+      _profileValue('Phone number',phone.text.isEmpty?'Not added':phone.text),
+      const SizedBox(height:20),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.edit_outlined),label:const Text('Edit profile'))),
+    ]else...[
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder())),
+      const SizedBox(height:12),
+      TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',border:OutlineInputBorder())),
+      if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
+      const SizedBox(height:20),
+      Row(children:[
+        Expanded(child:OutlinedButton(onPressed:saving?null:()=>setState(()=>editing=false),child:const Text('Cancel'))),
+        const SizedBox(width:10),
+        Expanded(child:FilledButton.icon(onPressed:saving||error!=null?null:_save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving…':'Save changes'))),
+      ]),
+    ],
+  ]));}
+}
+class CategoryProductsPage extends StatelessWidget {
+  const CategoryProductsPage({super.key,required this.category,required this.products,required this.onAdd});
+  final String category;final List<FarmProduct> products;final Future<void> Function(FarmProduct) onAdd;
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(category)),body:products.isEmpty?const Center(child:Text('No products in this category yet.')):GridView.builder(
+    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70),itemCount:products.length,
+    itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
+      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+        Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
+          if(p.sellerName!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:4,bottom:3),child:Row(children:[
+            CircleAvatar(radius:9,backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:11)),
+            const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+          ])),
+          const SizedBox(height:4),
+          Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          const SizedBox(height:6),SizedBox(width:double.infinity,height:32,child:OutlinedButton(onPressed:()=>onAdd(p),child:const Text('Add to cart',style:TextStyle(fontSize:10)))),
+        ])),
+      ]),
+    ));},
   ));
 }
 
@@ -1210,7 +1390,7 @@ class _EmptyPage extends StatelessWidget {
         const SizedBox(height: 14),
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ]),
     ),
   );

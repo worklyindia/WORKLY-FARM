@@ -1,4 +1,4 @@
-name: Flutter checks and Android APK
+name: Flutter checks and Android APK # validates current product detail UI and Workly Farm branding
 
 on:
   push:
@@ -21,31 +21,51 @@ jobs:
           channel: stable
       - name: Generate Android platform scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
-      - name: Add foreground location permissions
+      - name: Set Android app label and permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path('android/app/src/main/AndroidManifest.xml')
           s = p.read_text()
-          marker = '<manifest'
-          insert = '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n'
           if 'android.permission.ACCESS_FINE_LOCATION' not in s:
               i = s.find('>') + 1
-              s = s[:i] + '\n' + insert + s[i:]
-              p.write_text(s)
+              s = s[:i] + '\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n' + s[i:]
+          s = s.replace('android:label="workly_farm"', 'android:label="Workly Farm"')
+          s = s.replace('android:label="Workly Farm"', 'android:label="Workly Farm"')
+          p.write_text(s)
           PY
+      - name: Apply WORKLY FARM launcher logo
+        run: |
+          python3 -m venv .icon-venv
+          .icon-venv/bin/pip install pillow
+          .icon-venv/bin/python .github/scripts/generate_launcher_icons.py
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Build release APK
-        run: >-
-          flutter build apk --release
-          --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co
-          --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz
+      - name: Build release APK (retry transient Maven rate limits)
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4; do
+            echo "Android release build attempt ${attempt}/4"
+            if flutter build apk --release \
+              --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
+              --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 4 ]; then
+              delay=$((attempt * 30))
+              echo "Gradle dependency fetch failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Release build failed after 4 attempts."
+          exit 1
+      - name: Name release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Farm.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: workly-farm-android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: Workly-Farm-Android
+          path: build/app/outputs/flutter-apk/Workly-Farm.apk
           if-no-files-found: error
           retention-days: 14
 
