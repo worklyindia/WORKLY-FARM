@@ -26,7 +26,7 @@ class WorklyFarmApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
     return MaterialApp(
-        title: 'WORKLY FARM',
+        title: 'Workly Farm',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.system,
         theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
@@ -121,7 +121,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
               colors:const [Color(0xFF145C32),Color(0xFF55A630),Color(0xFFE4A51A),Color(0xFF145C32)],
               stops:[0,.35+.2*_headerAnimation.value,.65+.2*_headerAnimation.value,1],
             ).createShader(bounds),
-            child:const Text('WORKLY FARM',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+            child:const Text('Workly Farm',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
               style:TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900,letterSpacing:.25)),
           ),
           Text('Farm fresh. Fair prices.',maxLines:1,overflow:TextOverflow.ellipsis,
@@ -905,7 +905,7 @@ class _CartPageState extends State<_CartPage> {
       'amount': payload['amount'],
       'currency': payload['currency'] ?? 'INR',
       'order_id': payload['razorpay_order_id'],
-      'name': 'WORKLY FARM',
+      'name': 'Workly Farm',
       'description': 'Farm marketplace order',
       'prefill': {'contact': phone, 'email': user.email ?? ''},
       'notes': {'workly_order_id': orderId},
