@@ -1286,73 +1286,96 @@ class _ShiprocketTrackingPage extends StatelessWidget {
     final db = Supabase.instance.client;
     return Scaffold(
       appBar: AppBar(title: const Text('Track Order')),
-      body: FutureBuilder<Map<String, dynamic>?>(
-        future: db.from('shiprocket_shipments').select().eq('order_id', orderId).maybeSingle(),
+      body: FutureBuilder<List<Map<String, dynamic>>>(
+        future: db.from('shiprocket_shipments').select().eq('order_id', orderId).order('created_at'),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          if (snapshot.hasError) return const Center(child: Text('Tracking details are not available yet.'));
-          final shipment = snapshot.data;
-          if (shipment == null) return const Center(child: Text('Shiprocket shipment has not been created yet.'));
-          return FutureBuilder<List<Map<String, dynamic>>>(
-            future: db.from('shiprocket_tracking_events').select().eq('shipment_id', shipment['id']).order('event_time'),
-            builder: (context, eventsSnapshot) {
-              final events = eventsSnapshot.data ?? [];
-              final status = (shipment['current_status'] ?? 'Order received').toString();
-              final steps = [
-                ['Order received', 'The courier has received your shipment details.', Icons.inventory_2_outlined],
-                ['Picked up', 'The courier has collected your parcel from the seller.', Icons.home_outlined],
-                ['In transit', 'Your parcel is travelling between courier facilities.', Icons.local_shipping_outlined],
-                ['Reached destination', 'Your parcel has reached your local delivery hub.', Icons.location_on_outlined],
-                ['Out for delivery', 'A delivery partner is on the way to your address.', Icons.bolt],
-                ['Delivered', 'The courier has marked your parcel as delivered.', Icons.check_circle_outline],
-              ];
-              int active = -1;
-              final lower = status.toLowerCase();
-              if (lower == 'delivered' || lower == 'successfully delivered' || lower == 'delivery completed') active = 5;
-              else if (lower.contains('out for delivery')) active = 4;
-              else if (lower.contains('destination') || lower.contains('reached')) active = 3;
-              else if (lower.contains('transit') || lower == 'shipped' || lower.contains('dispatched')) active = 2;
-              else if (lower.contains('pickup') || lower.contains('picked')) active = 1;
-              else if (shipment['shipment_id'] != null) active = 0;
-              return ListView(padding: const EdgeInsets.all(20), children: [
-                Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(shipment['courier_name']?.toString() ?? 'Shiprocket courier', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                  Text('AWB: ${shipment['awb_code'] ?? 'Pending'}'),
-                  Text('Current status: $status'),
-                  if (shipment['tracking_url'] != null)
-                    TextButton.icon(onPressed: () => launchUrl(Uri.parse(shipment['tracking_url'].toString()), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new), label: const Text('Open Shiprocket tracking')),
-                ]))),
-                const SizedBox(height: 16),
-                const Text('Order status guide', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 12),
-                ...List.generate(steps.length, (i) {
-                  final step = steps[i];
-                  final done = i <= active;
-                  return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    SizedBox(width: 54, child: Column(children: [
-                      CircleAvatar(radius: 22, backgroundColor: done ? const Color(0xFFDDF4E8) : Theme.of(context).colorScheme.surfaceContainerHighest,
-                        child: Icon(step[2] as IconData, color: done ? const Color(0xFF16834A) : Theme.of(context).colorScheme.onSurfaceVariant)),
-                      if (i != steps.length - 1) Expanded(child: Container(width: 2, color: done ? const Color(0xFF65B98A) : Theme.of(context).dividerColor)),
-                    ])),
-                    const SizedBox(width: 12),
-                    Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 24, top: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(step[0] as String, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      Text(step[1] as String, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ]))),
-                  ]));
-                }),
-                if (events.isNotEmpty) ...[
-                  const Divider(),
-                  const Text('Courier updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                  ...events.map((event) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.radio_button_checked),
-                    title: Text(event['status']?.toString() ?? 'Update'),
-                    subtitle: Text([event['location'], event['remarks'], event['event_time']].where((v) => v != null && v.toString().isNotEmpty).join(' • ')),
-                  )),
-                ],
-              ]);
-            },
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return const Center(child: Text('Tracking details are not available yet.'));
+          }
+          final shipments = snapshot.data ?? [];
+          if (shipments.isEmpty) {
+            return const Center(child: Text('Shiprocket shipment has not been created yet.'));
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                shipments.length > 1 ? 'Seller-wise parcel tracking' : 'Parcel tracking',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              Text(shipments.length.toString() + ' parcel(s) in this order'),
+              const SizedBox(height: 12),
+              for (final shipment in shipments)
+                Card(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          shipment['courier_name']?.toString() ?? 'Shiprocket courier',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('AWB: ' + (shipment['awb_code']?.toString() ?? 'Pending')),
+                        Text('Current status: ' + (shipment['current_status']?.toString() ?? 'Order received')),
+                        if (shipment['tracking_url'] != null)
+                          TextButton.icon(
+                            onPressed: () => launchUrl(
+                              Uri.parse(shipment['tracking_url'].toString()),
+                              mode: LaunchMode.externalApplication,
+                            ),
+                            icon: const Icon(Icons.open_in_new),
+                            label: const Text('Open Shiprocket tracking'),
+                          ),
+                        const Divider(),
+                        const Text('Courier updates', style: TextStyle(fontWeight: FontWeight.w800)),
+                        FutureBuilder<List<Map<String, dynamic>>>(
+                          future: db.from('shiprocket_tracking_events')
+                              .select().eq('shipment_id', shipment['id']).order('event_time'),
+                          builder: (context, eventsSnapshot) {
+                            if (eventsSnapshot.connectionState == ConnectionState.waiting) {
+                              return const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: Center(child: CircularProgressIndicator()),
+                              );
+                            }
+                            final events = eventsSnapshot.data ?? [];
+                            if (events.isEmpty) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: Text('Courier updates will appear here after Shiprocket reports movement.'),
+                              );
+                            }
+                            return Column(
+                              children: [
+                                for (final event in events)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(Icons.radio_button_checked),
+                                    title: Text(event['status']?.toString() ?? 'Update'),
+                                    subtitle: Text(
+                                      [
+                                        event['location'],
+                                        event['remarks'],
+                                        event['event_time'],
+                                      ].where((value) => value != null && value.toString().isNotEmpty).join(' • '),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           );
         },
       ),
