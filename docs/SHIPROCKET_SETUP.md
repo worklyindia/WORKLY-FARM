@@ -42,3 +42,17 @@ Configure the webhook's API key/header as `x-api-key` with the same value as `SH
 ## Operational note
 
 Shiprocket schedules pickup, but the seller still has to pack the parcel and hand it to the courier. Do not mark a seller parcel ready until it is physically packed. Run one low-value test order and verify AWB, pickup scheduling, manifest, tracking updates, and final delivery before accepting live customer orders.
+
+
+## Seller Wallet settlement
+
+Each seller has a separate INR wallet and a read-only transaction history in the Seller Dashboard.
+
+- A seller parcel is eligible for settlement only after Shiprocket reports it as delivered.
+- The ledger records the seller's order-item sale amount as a **credit** and the actual Shiprocket parcel delivery charge as a separate **debit**.
+- A unique reference per shipment and transaction type prevents duplicate webhook deliveries from crediting/debiting twice.
+- If the Shiprocket event/create response does not include an actual delivery charge, the parcel remains `pending_charge`; no estimated amount is deducted. The settlement RPC must be called again with the actual charge after it is available.
+- History timestamps display in IST as `DD MMM YYYY | hh : mm AM/PM`.
+- COD settlement/remittance timing from Shiprocket is separate from the delivered event; this wallet records the seller's delivered sale and courier charge, not a bank payout.
+
+Do not manually invent a courier charge. Use the final actual parcel charge shown in Shiprocket billing/transaction records before completing any pending-charge settlement.
