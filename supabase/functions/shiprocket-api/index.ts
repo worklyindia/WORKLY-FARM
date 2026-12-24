@@ -1,149 +1,45 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const base = "https://apiv2.shiprocket.in/v1/external";
-
-async function getToken() {
-  const email = Deno.env.get("SHIPROCKET_API_EMAIL");
-  const password = Deno.env.get("SHIPROCKET_API_PASSWORD");
-  if (!email || !password) throw new Error("Shiprocket credentials are not configured. Add SHIPROCKET_API_EMAIL and SHIPROCKET_API_PASSWORD in Supabase Secrets.");
-  const response = await fetch(base + "/auth/login", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await response.json();
-  if (!response.ok || !data.token) throw new Error(data.message || "Shiprocket authentication failed");
-  return data.token as string;
-}
-
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  try {
-    const url = Deno.env.get("SUPABASE_URL")!;
-    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const auth = req.headers.get("Authorization");
-    if (!auth) return json({ error: "Sign in required" }, 401);
-    const caller = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
-    const { data: userData, error: userError } = await caller.auth.getUser();
-    if (userError || !userData.user) return json({ error: "Invalid session" }, 401);
-    const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: profile } = await db.from("profiles").select("role").eq("id", userData.user.id).maybeSingle();
-    if (profile?.role !== "admin") return json({ error: "Admin access required" }, 403);
-
-    const body = await req.json();
-    const action = String(body.action || "");
-    if (!["create_shipment", "refresh_tracking", "request_pickup"].includes(action)) return json({ error: "Unsupported action" }, 400);
-    if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
-      return json({ connected: false, code: "SHIPROCKET_NOT_CONFIGURED", error: "Shiprocket credentials are not configured yet. Add them later in Supabase Secrets." }, 409);
-    }
-    const bearer = await getToken();
-    const call = async (path: string, method = "GET", payload?: unknown) => {
-      const response = await fetch(base + path, {
-        method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + bearer },
-        ...(payload ? { body: JSON.stringify(payload) } : {}),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.message || JSON.stringify(data.errors || data) || "Shiprocket request failed");
-      return data;
-    };
-
-    const orderId = String(body.order_id || "");
-    if (!orderId) return json({ error: "order_id is required" }, 400);
-    const { data: shipment } = await db.from("shiprocket_shipments").select("*").eq("order_id", orderId).maybeSingle();
-
-    if (action === "create_shipment") {
-      if (shipment?.shipment_id) return json({ connected: true, already_created: true, shipment });
-      const { data: order, error: orderError } = await db.from("orders")
-        .select("id,customer_id,subtotal,delivery_address,payment_method,created_at")
-        .eq("id", orderId).maybeSingle();
-      if (orderError || !order) return json({ error: "Order not found" }, 404);
-      const address = order.delivery_address || {};
-      const required = ["name", "phone", "address", "state", "pincode"];
-      const missing = required.filter((key) => !String(address[key] || "").trim());
-      if (!String(address.city || address.district || "").trim()) missing.push("city/district");
-      if (missing.length) return json({ error: "Delivery address missing: " + missing.join(", ") }, 422);
-      const { data: customer } = await db.from("profiles").select("full_name,phone").eq("id", order.customer_id).maybeSingle();
-      const { data: items, error: itemsError } = await db.from("order_items")
-        .select("quantity,unit_price,products(name,id)").eq("order_id", orderId);
-      if (itemsError || !items?.length) return json({ error: "Order has no shippable products" }, 422);
-      const pickup = Deno.env.get("SHIPROCKET_PICKUP_LOCATION");
-      if (!pickup) return json({ error: "Add SHIPROCKET_PICKUP_LOCATION in Supabase Secrets." }, 409);
-      const reference = "WF" + orderId.replaceAll("-", "").slice(0, 18);
-      const customerName = String(address.name || customer?.full_name || "WORKLY FARM Customer").trim();
-      const nameParts = customerName.split(/\s+/);
-      const orderDate = new Date(order.created_at).toISOString().slice(0, 16).replace("T", " ");
-      const orderItems = items.map((item: any, index: number) => ({
-        name: item.products?.name || ("Farm product " + (index + 1)),
-        sku: String(item.products?.id || ("WF-" + (index + 1))),
-        units: Math.max(1, Math.ceil(Number(item.quantity || 1))),
-        selling_price: Number(item.unit_price), discount: "0",
-      }));
-      const payload = {
-        order_id: reference, order_date: orderDate, pickup_location: pickup,
-        billing_customer_name: customerName, billing_last_name: nameParts.slice(1).join(" ") || "-",
-        billing_address: String(address.address), billing_address_2: String(address.address2 || ""),
-        billing_city: String(address.city || address.district), billing_state: String(address.state),
-        billing_country: "India", billing_pincode: String(address.pincode),
-        billing_email: String(address.email || userData.user.email || ""),
-        billing_phone: String(address.phone || customer?.phone || ""),
-        shipping_is_billing: true, order_items: orderItems,
-        payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
-        sub_total: Number(order.subtotal),
-        length: Number(Deno.env.get("SHIPROCKET_PACKAGE_LENGTH_CM") || "10"),
-        breadth: Number(Deno.env.get("SHIPROCKET_PACKAGE_BREADTH_CM") || "10"),
-        height: Number(Deno.env.get("SHIPROCKET_PACKAGE_HEIGHT_CM") || "10"),
-        weight: Number(Deno.env.get("SHIPROCKET_PACKAGE_WEIGHT_KG") || "0.5"),
-      };
-      const created = await call("/orders/create/adhoc", "POST", payload);
-      const shipId = created.shipment_id;
-      if (!shipId) throw new Error("Shiprocket did not return a shipment_id");
-      const awbResult = await call("/courier/assign/awb", "POST", { shipment_id: shipId });
-      const awb = awbResult.response?.data?.awb_code || awbResult.awb_code || null;
-      const courier = awbResult.response?.data?.courier_name || awbResult.courier_name || null;
-      const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
-      const trackingUrl = tracking.tracking_data?.track_url || tracking.tracking_url || null;
-      const row = {
-        order_id: orderId, shiprocket_order_id: String(created.order_id || ""),
-        shipment_id: String(shipId), awb_code: awb ? String(awb) : null,
-        courier_name: courier, tracking_url: trackingUrl,
-        current_status: awb ? "AWB ASSIGNED" : "SHIPMENT CREATED",
-        raw_tracking: { create: created, awb: awbResult, tracking },
-        updated_at: new Date().toISOString(),
-      };
-      const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
-        .upsert(row, { onConflict: "order_id" }).select().single();
-      if (saveError) throw saveError;
-      return json({ connected: true, shipment: saved });
-    }
-
-    if (!shipment?.shipment_id) return json({ error: "Shiprocket shipment has not been created" }, 404);
-    if (action === "request_pickup") {
-      const result = await call("/courier/generate/pickup", "POST", { shipment_id: [Number(shipment.shipment_id)] });
-      return json({ connected: true, result });
-    }
-    if (!shipment.awb_code) return json({ error: "AWB is not assigned yet" }, 409);
-    const result = await call("/courier/track/awb/" + encodeURIComponent(shipment.awb_code));
-    const trackingData = result.tracking_data || {};
-    const status = trackingData.shipment_status || trackingData.current_status || shipment.current_status;
-    const { data: updated, error } = await db.from("shiprocket_shipments").update({
-      current_status: String(status),
-      current_status_id: trackingData.shipment_status_id || trackingData.current_status_id || null,
-      etd: trackingData.etd || null, tracking_url: trackingData.track_url || shipment.tracking_url,
-      raw_tracking: result, updated_at: new Date().toISOString(),
-    }).eq("id", shipment.id).select().single();
-    if (error) throw error;
-    return json({ connected: true, shipment: updated, tracking: result });
-  } catch (error) {
-    console.error("shiprocket-api:", error);
-    return json({ error: error instanceof Error ? error.message : "Shiprocket request failed" }, 500);
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+const base="https://apiv2.shiprocket.in/v1/external";
+async function token(){const email=Deno.env.get("SHIPROCKET_API_EMAIL"),password=Deno.env.get("SHIPROCKET_API_PASSWORD");if(!email||!password)throw new Error("Shiprocket credentials are not configured.");const r=await fetch(base+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});const d=await r.json();if(!r.ok||!d.token)throw new Error(d.message||"Shiprocket authentication failed");return d.token as string;}
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ try{
+  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,auth=req.headers.get("Authorization");if(!auth)return json({error:"Sign in required"},401);
+  const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false}});const {data:u,error:ue}=await caller.auth.getUser();if(ue||!u.user)return json({error:"Invalid session"},401);
+  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});const {data:p}=await db.from("profiles").select("role").eq("id",u.user.id).maybeSingle();if(p?.role!=="admin")return json({error:"Admin access required"},403);
+  const body=await req.json(),action=String(body.action||""),orderId=String(body.order_id||"");if(!["create_shipment","refresh_tracking","request_pickup"].includes(action)||!orderId)return json({error:"Unsupported action or missing order_id"},400);
+  if(!Deno.env.get("SHIPROCKET_API_EMAIL")||!Deno.env.get("SHIPROCKET_API_PASSWORD"))return json({connected:false,code:"SHIPROCKET_NOT_CONFIGURED",error:"Add Shiprocket API credentials in Supabase Secrets."},409);
+  const bearer=await token();const call=async(path:string,method="GET",payload?:unknown)=>{const r=await fetch(base+path,{method,headers:{"Content-Type":"application/json",Authorization:"Bearer "+bearer},...(payload?{body:JSON.stringify(payload)}:{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||JSON.stringify(d.errors||d)||"Shiprocket request failed");return d;};
+  const {data:order,error:oe}=await db.from("orders").select("id,customer_id,subtotal,delivery_address,payment_method,created_at").eq("id",orderId).maybeSingle();if(oe||!order)return json({error:"Order not found"},404);
+  const {data:items,error:ie}=await db.from("order_items").select("quantity,unit_price,products(id,name,seller_id)").eq("order_id",orderId);if(ie||!items?.length)return json({error:"Order has no products"},422);
+  const groups=new Map<string,any[]>();for(const item of items){const sellerId=item.products?.seller_id;if(!sellerId)throw new Error("A product has no seller assigned; cannot determine pickup address.");groups.set(sellerId,[...(groups.get(sellerId)||[]),item]);}
+  const {data:customer}=await db.from("profiles").select("full_name,phone").eq("id",order.customer_id).maybeSingle();const address=order.delivery_address||{};
+  const required=["name","phone","address","state","pincode"];const missing=required.filter(k=>!String(address[k]||"").trim());if(!String(address.city||address.district||"").trim())missing.push("city/district");if(missing.length)return json({error:"Customer delivery address missing: "+missing.join(", ")},422);
+  if(action==="create_shipment"){
+   const results=[];
+   for(const [sellerId,sellerItems] of groups){
+    const {data:seller}=await db.from("seller_profiles").select("id,store_name,pickup_contact_name,pickup_phone,pickup_email,pickup_address_line1,pickup_address_line2,pickup_landmark,pickup_city,pickup_district,pickup_state,pickup_pincode,shiprocket_pickup_location_name,pickup_address_verified").eq("id",sellerId).maybeSingle();
+    if(!seller)throw new Error("Seller pickup profile not found: "+sellerId);
+    const pickup=String(seller.shiprocket_pickup_location_name||"");if(!seller.pickup_address_verified||!pickup)throw new Error("Seller "+seller.store_name+" pickup address is not verified/registered in Shiprocket yet.");
+    const {data:existing}=await db.from("shiprocket_shipments").select("*").eq("order_id",orderId).eq("seller_id",sellerId).maybeSingle();if(existing?.shipment_id){results.push(existing);continue;}
+    const contact=String(seller.pickup_contact_name||"").trim(),phone=String(seller.pickup_phone||"").trim(),line1=String(seller.pickup_address_line1||"").trim(),city=String(seller.pickup_city||"").trim(),state=String(seller.pickup_state||"").trim(),pin=String(seller.pickup_pincode||"").trim();
+    if(!contact||!/^([6-9][0-9]{9})$/.test(phone)||!line1||!city||!state||!/^\d{6}$/.test(pin))throw new Error("Seller "+seller.store_name+" pickup contact/address is incomplete.");
+    const ref="WF"+orderId.replaceAll("-","").slice(0,12)+sellerId.replaceAll("-","").slice(0,6);const customerName=String(address.name||customer?.full_name||"WORKLY FARM Customer").trim(),parts=customerName.split(/\s+/);
+    const payload={order_id:ref,order_date:new Date(order.created_at).toISOString().slice(0,16).replace("T"," "),pickup_location:pickup,billing_customer_name:customerName,billing_last_name:parts.slice(1).join(" ")||"-",billing_address:String(address.address),billing_address_2:String(address.address2||""),billing_city:String(address.city||address.district),billing_state:String(address.state),billing_country:"India",billing_pincode:String(address.pincode),billing_email:String(address.email||u.user.email||""),billing_phone:String(address.phone||customer?.phone||""),shipping_is_billing:true,order_items:sellerItems.map((it:any,i:number)=>({name:it.products?.name||"Farm product",sku:String(it.products?.id||("WF-"+i)),units:Math.max(1,Math.ceil(Number(it.quantity||1))),selling_price:Number(it.unit_price),discount:"0"})),payment_method:order.payment_method==="cod"?"COD":"Prepaid",sub_total:sellerItems.reduce((sum:number,it:any)=>sum+Number(it.unit_price)*Number(it.quantity),0),length:Number(Deno.env.get("SHIPROCKET_PACKAGE_LENGTH_CM")||"10"),breadth:Number(Deno.env.get("SHIPROCKET_PACKAGE_BREADTH_CM")||"10"),height:Number(Deno.env.get("SHIPROCKET_PACKAGE_HEIGHT_CM")||"10"),weight:Number(Deno.env.get("SHIPROCKET_PACKAGE_WEIGHT_KG")||"0.5")};
+    const created=await call("/orders/create/adhoc","POST",payload),shipId=created.shipment_id;if(!shipId)throw new Error("Shiprocket did not return shipment_id for "+seller.store_name);
+    const awbData=await call("/courier/assign/awb","POST",{shipment_id:shipId});const awb=awbData.response?.data?.awb_code||awbData.awb_code||null,courier=awbData.response?.data?.courier_name||awbData.courier_name||null;const track=awb?await call("/courier/track/awb/"+encodeURIComponent(String(awb))):{};
+    const row={order_id:orderId,seller_id:sellerId,shiprocket_order_id:String(created.order_id||""),shipment_id:String(shipId),awb_code:awb?String(awb):null,courier_name:courier,tracking_url:track.tracking_data?.track_url||track.tracking_url||null,current_status:awb?"AWB ASSIGNED":"SHIPMENT CREATED",raw_tracking:{create:created,awb:awbData,tracking:track},updated_at:new Date().toISOString()};
+    const {data:saved,error:se}=await db.from("shiprocket_shipments").upsert(row,{onConflict:"order_id,seller_id"}).select().single();if(se)throw se;results.push(saved);
+   }
+   return json({connected:true,shipments:results});
   }
+  const sellerId=String(body.seller_id||"");let q=db.from("shiprocket_shipments").select("*").eq("order_id",orderId);if(sellerId)q=q.eq("seller_id",sellerId);const {data:shipments,error:shErr}=await q;if(shErr)throw shErr;if(!shipments?.length)return json({error:"No Shiprocket shipments found"},404);
+  const results=[];for(const shipment of shipments){if(action==="request_pickup"){const pickup=await call("/courier/generate/pickup","POST",{shipment_id:[Number(shipment.shipment_id)]});results.push({id:shipment.id,pickup});continue;}if(!shipment.awb_code){results.push({id:shipment.id,error:"AWB is not assigned yet"});continue;}
+   const track=await call("/courier/track/awb/"+encodeURIComponent(shipment.awb_code)),td=track.tracking_data||{},status=td.shipment_status||td.current_status||shipment.current_status;
+   const {data:updated,error}=await db.from("shiprocket_shipments").update({current_status:String(status),current_status_id:td.shipment_status_id||td.current_status_id||null,etd:td.etd||null,tracking_url:td.track_url||shipment.tracking_url,raw_tracking:track,updated_at:new Date().toISOString()}).eq("id",shipment.id).select().single();if(error)throw error;results.push(updated);
+  }return json({connected:true,shipments:results});
+ }catch(e){console.error("shiprocket-api",e);return json({error:e instanceof Error?e.message:"Shiprocket request failed"},500);}
 });
