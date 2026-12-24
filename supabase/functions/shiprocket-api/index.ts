@@ -74,13 +74,13 @@ Deno.serve(async (req: Request) => {
     if (orderError || !order) return json({ error: "Order not found" }, 404);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("quantity,unit_price,products(id,name,seller_id)")
+      .select("quantity,unit_price,seller_id,products(id,name)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
     const groups = new Map<string, any[]>();
     for (const item of items) {
-      const sellerId = item.products?.seller_id;
+      const sellerId = item.seller_id || item.products?.seller_id;
       if (!sellerId) throw new Error("A product has no seller assigned; pickup cannot be determined.");
       groups.set(sellerId, [...(groups.get(sellerId) || []), item]);
     }
