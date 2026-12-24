@@ -15,7 +15,8 @@ export default function Home(){
  const [data,setData]=useState<Record<string,Row[]>>({}),[categories,setCategories]=useState<Row[]>([]),[authUsers,setAuthUsers]=useState<Row[]>([]);
  const [message,setMessage]=useState(""),[busy,setBusy]=useState(false),[search,setSearch]=useState("");
  const [categoryOpen,setCategoryOpen]=useState(false),[categoryEdit,setCategoryEdit]=useState<Row|null>(null),[categoryName,setCategoryName]=useState(""),[categorySlug,setCategorySlug]=useState(""),[categoryOrder,setCategoryOrder]=useState("0"),[categoryFile,setCategoryFile]=useState<File|null>(null);
- const [sellerDetail,setSellerDetail]=useState<Row|null>(null),[sellerGrowth,setSellerGrowth]=useState<Row|null>(null),[growthRange,setGrowthRange]=useState("30 day");\n const [shipments,setShipments]=useState<Row[]>([]);
+ const [sellerDetail,setSellerDetail]=useState<Row|null>(null),[sellerGrowth,setSellerGrowth]=useState<Row|null>(null),[growthRange,setGrowthRange]=useState("30 day");
+ const [shipments,setShipments]=useState<Row[]>([]);
  useEffect(()=>{const media=window.matchMedia("(prefers-color-scheme: dark)");const sync=()=>{document.documentElement.dataset.theme=media.matches?"dark":"light";};sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
  useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
  async function load(){
