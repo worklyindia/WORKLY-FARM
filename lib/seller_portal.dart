@@ -86,6 +86,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
         _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
         _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
+        _tile(Icons.account_balance_wallet_outlined,'Seller Wallet','Available balance, sale credits and Shiprocket charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
@@ -429,4 +430,69 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
       })),
     ]);
   }
+}
+
+
+class SellerWalletPage extends StatefulWidget {
+  const SellerWalletPage({super.key,required this.sellerId});
+  final String sellerId;
+  @override State<SellerWalletPage> createState()=>_SellerWalletPageState();
+}
+class _SellerWalletPageState extends State<SellerWalletPage>{
+  final db=Supabase.instance.client;
+  bool loading=true;
+  String? error;
+  num balance=0;
+  List<Map<String,dynamic>> transactions=[];
+  @override void initState(){super.initState();load();}
+  String _money(dynamic value)=>'₹${(value as num? ?? 0).toStringAsFixed(2)}';
+  String _ist(dynamic raw){
+    final parsed=DateTime.tryParse(raw?.toString()??'');
+    if(parsed==null)return '—';
+    final t=parsed.toUtc().add(const Duration(hours:5,minutes:30));
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final hour24=t.hour, hour=hour24%12==0?12:hour24%12, minute=t.minute.toString().padLeft(2,'0');
+    final day=t.day.toString().padLeft(2,'0');
+    return '$day ${months[t.month-1]} ${t.year} | ${hour.toString().padLeft(2,'0')} : $minute ${hour24>=12?'PM':'AM'}';
+  }
+  Future<void> load()async{
+    setState(()=>loading=true);error=null;
+    try{
+      final wallet=await db.from('seller_wallets').select('id,balance,currency').eq('seller_id',widget.sellerId).maybeSingle();
+      if(wallet==null){
+        balance=0;transactions=[];
+      }else{
+        balance=(wallet['balance'] as num?)??0;
+        transactions=List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('id,order_id,transaction_type,amount,description,created_at,shipment_id').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
+      }
+    }catch(e){error=e.toString();}
+    if(mounted)setState(()=>loading=false);
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Seller Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+    body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet could not load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Available wallet balance',style:TextStyle(fontWeight:FontWeight.w700)),
+        const SizedBox(height:8),
+        Text(_money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900)),
+        const SizedBox(height:6),
+        const Text('Delivered product sales minus Shiprocket delivery charges',style:TextStyle(fontSize:12)),
+      ]))),
+      const SizedBox(height:18),
+      const Text('Transaction history',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+      const SizedBox(height:8),
+      if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('No wallet transactions yet. Delivered orders will appear here.'))),
+      ...transactions.map((tx){
+        final credit=tx['transaction_type']=='credit';
+        final order=(tx['order_id']??'').toString();
+        return Card(child:ListTile(
+          leading:CircleAvatar(backgroundColor:credit?Colors.green.withOpacity(.12):Colors.red.withOpacity(.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red)),
+          title:Text(tx['description']?.toString()??(credit?'Product sale credit':'Delivery charge'),style:const TextStyle(fontWeight:FontWeight.w800)),
+          subtitle:Text('Order #${order.length>8?order.substring(0,8):order}\n${_ist(tx['created_at'])}',style:const TextStyle(fontSize:11)),
+          isThreeLine:true,
+          trailing:Text('${credit?'+':'−'}${_money(tx['amount'])}',style:TextStyle(fontWeight:FontWeight.w900,color:credit?Colors.green:Colors.red)),
+        ));
+      }),
+    ])),
+  );
 }
