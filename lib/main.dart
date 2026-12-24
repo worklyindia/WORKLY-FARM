@@ -278,22 +278,49 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
     body:categoryRows.isEmpty?const Center(child:Text('No active categories yet')):GridView.builder(
-      padding:const EdgeInsets.all(16),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.45),
+      padding:const EdgeInsets.fromLTRB(16,12,16,24),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.08),
       itemCount:categoryRows.length,
       itemBuilder:(context,index){
         final row=categoryRows[index];final c=row['name'].toString();final logo=row['image_url']?.toString()??'';
         final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
-        return Card(color:Theme.of(context).colorScheme.surface,elevation:0,child:InkWell(
-          borderRadius:BorderRadius.circular(16),
-          onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:c,products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),onAdd:_add))),
-          child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
-            logo.isNotEmpty?Image.network(logo,width:44,height:44,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:30))):Text(_emojiFor(c),style:const TextStyle(fontSize:30)),
-            const SizedBox(height:8),
-            Text(c,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
-            Text('$count products',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
-          ])),
-        ));
+        final colors=Theme.of(context).colorScheme;
+        return Material(
+          color:colors.surface,
+          borderRadius:BorderRadius.circular(20),
+          child:InkWell(
+            borderRadius:BorderRadius.circular(20),
+            onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:c,products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),onAdd:_add))),
+            child:Container(
+              padding:const EdgeInsets.all(14),
+              decoration:BoxDecoration(
+                borderRadius:BorderRadius.circular(20),
+                border:Border.all(color:colors.outlineVariant.withOpacity(.65)),
+                gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[colors.surface,colors.surfaceContainerHighest.withOpacity(.55)]),
+              ),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[
+                  Container(
+                    width:62,height:62,alignment:Alignment.center,
+                    decoration:BoxDecoration(color:colors.primaryContainer.withOpacity(.55),borderRadius:BorderRadius.circular(17)),
+                    child:logo.isNotEmpty
+                      ?ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(logo,width:54,height:54,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:34))))
+                      :Text(_emojiFor(c),style:const TextStyle(fontSize:36)),
+                  ),
+                  const Spacer(),
+                  Icon(Icons.arrow_outward_rounded,size:18,color:colors.onSurfaceVariant),
+                ]),
+                const Spacer(),
+                Text(c,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
+                const SizedBox(height:5),
+                Row(children:[
+                  Expanded(child:Text('${count} ${count==1?'product':'products'}',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,fontWeight:FontWeight.w600))),
+                  Icon(Icons.chevron_right,size:18,color:colors.primary),
+                ]),
+              ]),
+            ),
+          ),
+        );
       },
     ),
   );
