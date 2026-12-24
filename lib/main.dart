@@ -1399,6 +1399,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       ]))),
       const SizedBox(height:12),
       _option(Icons.person_outline,'View / Edit profile',_openProfile),
+      _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
       _option(Icons.receipt_long_outlined,'My orders',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _OrdersPage()))),
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       _option(Icons.delivery_dining,'Join as Delivery Partner',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const DeliveryPartnerPage()))),
@@ -1497,4 +1498,33 @@ class _EmptyPage extends StatelessWidget {
       ]),
     ),
   );
+}
+
+
+class _CustomerAddressesPage extends StatefulWidget {
+  const _CustomerAddressesPage();
+  @override State<_CustomerAddressesPage> createState()=>_CustomerAddressesPageState();
+}
+class _CustomerAddressesPageState extends State<_CustomerAddressesPage>{
+  final db=Supabase.instance.client; bool loading=true; List<Map<String,dynamic>> rows=[];
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{try{final u=db.auth.currentUser!;final r=await db.from('customer_addresses').select('*').eq('user_id',u.id).order('is_default',ascending:false).order('created_at',ascending:false);if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(r));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Address load failed: $e')));}finally{if(mounted)setState(()=>loading=false);}}
+  Future<void> edit([Map<String,dynamic>? row])async{
+    final label=TextEditingController(text:row?['label']?.toString()??'Home'),name=TextEditingController(text:row?['recipient_name']?.toString()??''),phone=TextEditingController(text:row?['phone']?.toString()??''),a1=TextEditingController(text:row?['address_line1']?.toString()??''),a2=TextEditingController(text:row?['address_line2']?.toString()??''),land=TextEditingController(text:row?['landmark']?.toString()??''),city=TextEditingController(text:row?['city']?.toString()??''),dist=TextEditingController(text:row?['district']?.toString()??''),state=TextEditingController(text:row?['state']?.toString()??''),pin=TextEditingController(text:row?['pincode']?.toString()??'');
+    bool def=row?['is_default']==true||rows.isEmpty;
+    try{final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(title:Text(row==null?'Add address':'Edit address'),content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      for(final e in [('Label (Home / Work)',label),('Full name',name),('Mobile number',phone),('House / street / village',a1),('Area / address line 2',a2),('Landmark',land),('City',city),('District',dist),('State',state),('6-digit PIN code',pin)])Padding(padding:const EdgeInsets.only(bottom:10),child:TextField(controller:e.$2,keyboardType:e.$1.contains('Mobile')||e.$1.contains('PIN')?TextInputType.phone:TextInputType.text,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
+      CheckboxListTile(value:def,onChanged:(v)=>setD(()=>def=v??false),title:const Text('Make default address'),contentPadding:EdgeInsets.zero),
+    ]))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:(){if(name.text.trim().isEmpty||!RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim())||a1.text.trim().isEmpty||city.text.trim().isEmpty||state.text.trim().isEmpty||!RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim())){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please enter valid contact and complete address.')));return;}Navigator.pop(ctx,true);},child:const Text('Save'))]})));
+      if(ok!=true)return;final u=db.auth.currentUser!;if(def)await db.from('customer_addresses').update({'is_default':false}).eq('user_id',u.id);
+      final data={'label':label.text.trim().isEmpty?'Home':label.text.trim(),'recipient_name':name.text.trim(),'phone':phone.text.trim(),'address_line1':a1.text.trim(),'address_line2':a2.text.trim(),'landmark':land.text.trim(),'city':city.text.trim(),'district':dist.text.trim(),'state':state.text.trim(),'pincode':pin.text.trim(),'is_default':def,'updated_at':DateTime.now().toIso8601String()};
+      if(row==null){await db.from('customer_addresses').insert({...data,'user_id':u.id});}else{await db.from('customer_addresses').update(data).eq('id',row['id']).eq('user_id',u.id);}
+      await load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Address save failed: $e')));}
+    finally{for(final c in [label,name,phone,a1,a2,land,city,dist,state,pin]){c.dispose();}}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Manage Addresses'),actions:[IconButton(onPressed:()=>edit(),icon:const Icon(Icons.add_location_alt_outlined))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Add delivery address'))):ListView(padding:const EdgeInsets.all(16),children:[
+    for(final r in rows)Card(child:ListTile(isThreeLine:true,leading:Icon(r['is_default']==true?Icons.home:Icons.location_on_outlined),title:Row(children:[Expanded(child:Text(r['label']?.toString()??'Address',style:const TextStyle(fontWeight:FontWeight.w800))),if(r['is_default']==true)const Chip(label:Text('Default'))]),subtitle:Text('${r['recipient_name']} • ${r['phone']}\n${r['address_line1']}, ${r['city']}, ${r['state']} - ${r['pincode']}'),trailing:PopupMenuButton<String>(onSelected:(v)async{if(v=='edit'){await edit(r);}else if(v=='default'){await db.from('customer_addresses').update({'is_default':false}).eq('user_id',db.auth.currentUser!.id);await db.from('customer_addresses').update({'is_default':true}).eq('id',r['id']);await load();}else if(v=='delete'){await db.from('customer_addresses').delete().eq('id',r['id']);await load();}},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('Edit')),PopupMenuItem(value:'default',child:Text('Set default')),PopupMenuItem(value:'delete',child:Text('Delete'))]))),
+    const SizedBox(height:10),FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Add another address')),
+  ]));
 }
