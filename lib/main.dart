@@ -1317,7 +1317,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
               if (lower.contains('deliver')) active = 5;
               else if (lower.contains('out for')) active = 4;
               else if (lower.contains('destination') || lower.contains('reached')) active = 3;
-              else if (lower.contains('transit')) active = 2;
+              else if (lower.contains('transit') || lower == 'shipped' || lower.contains('dispatched')) active = 2;
               else if (lower.contains('pickup') || lower.contains('picked')) active = 1;
               else if (shipment['shipment_id'] != null) active = 0;
               return ListView(padding: const EdgeInsets.all(20), children: [
