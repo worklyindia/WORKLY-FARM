@@ -32,7 +32,9 @@ export default function Home(){
    if(sellers.error)throw sellers.error;if(products.error)throw products.error;
    const next:Record<string,Row[]>={seller_profiles:sellers.data??[],products:products.data??[]};
    dataTabs.forEach((t,i)=>{next[t]=rest[i].data??[]});setData(next);
-   const {data:shipRows,error:shipError}=await db.from("shiprocket_shipments").select("*,orders(id,status,subtotal,created_at,delivery_address)").order("created_at",{ascending:false}).limit(300);\n   if(shipError)throw shipError;setShipments(shipRows??[]);\n   const {data:cats,error:catError}=await db.from("categories").select("*").order("sort_order");
+   const {data:shipRows,error:shipError}=await db.from("shiprocket_shipments").select("*,orders(id,status,subtotal,created_at,delivery_address)").order("created_at",{ascending:false}).limit(300);
+   if(shipError)throw shipError;setShipments(shipRows??[]);
+   const {data:cats,error:catError}=await db.from("categories").select("*").order("sort_order");
    if(catError)throw catError;setCategories(cats??[]);
    const {data:ranked,error:rankError}=await db.rpc("get_admin_seller_performance");
    if(!rankError)next["top-sellers"]=ranked??[];
