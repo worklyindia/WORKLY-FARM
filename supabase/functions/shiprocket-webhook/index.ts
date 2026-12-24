@@ -36,12 +36,14 @@ Deno.serve(async (req: Request) => {
       updated_at: new Date().toISOString(),
     }).eq("id", shipment.id);
     const normalized = status.toLowerCase();
-    if (normalized.includes("deliver")) {
-      await db.from("orders").update({ status: "delivered" }).eq("id", shipment.order_id);
+    if (["delivered", "delivery completed", "successfully delivered"].includes(normalized)) {
+      const { error } = await db.from("orders").update({ status: "delivered" }).eq("id", shipment.order_id);
+      if (error) throw error;
     } else if (normalized.includes("transit") || normalized.includes("pickup") ||
       normalized.includes("picked") || normalized.includes("out for delivery") ||
-      normalized.includes("reached")) {
-      await db.from("orders").update({ status: "shipped" }).eq("id", shipment.order_id);
+      normalized.includes("reached") || normalized === "shipped" || normalized === "in transit") {
+      const { error } = await db.from("orders").update({ status: "shipped" }).eq("id", shipment.order_id);
+      if (error) throw error;
     }
     return json({ received: true, matched: true });
   } catch (error) {
