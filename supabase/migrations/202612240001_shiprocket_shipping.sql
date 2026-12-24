@@ -49,7 +49,7 @@ using (
   exists (
     select 1 from public.shiprocket_shipments s
     join public.orders o on o.id = s.order_id
-    where s.id = shipment_id and o.customer_id = (select auth.uid())
+    where s.id = public.shiprocket_tracking_events.shipment_id and o.customer_id = (select auth.uid())
   )
   or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
 );
