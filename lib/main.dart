@@ -885,67 +885,61 @@ class _CartPageState extends State<_CartPage> {
     }
   }
   Future<void> _checkout() async {
-    final key = GlobalKey<FormState>();
-    final name = TextEditingController(), phone = TextEditingController();
-    final address = TextEditingController(), district = TextEditingController();
-    final state = TextEditingController(), pin = TextEditingController();
-    var paymentMethod = 'cod';
-    try {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setDialogState) => AlertDialog(
-            title: const Text('Delivery details'),
-            content: SizedBox(
-              width: 420,
-              child: SingleChildScrollView(
-                child: Form(
-                  key: key,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextFormField(controller: name, decoration: const InputDecoration(labelText: 'Full name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter name' : null),
-                      TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number'), validator: (v) => v == null || !RegExp(r'^[6-9][0-9]{9}$').hasMatch(v.trim()) ? 'Enter valid 10-digit mobile' : null),
-                      TextFormField(controller: address, decoration: const InputDecoration(labelText: 'Address'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter address' : null),
-                      TextFormField(controller: district, decoration: const InputDecoration(labelText: 'District'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter district' : null),
-                      TextFormField(controller: state, decoration: const InputDecoration(labelText: 'State'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter state' : null),
-                      TextFormField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'PIN code'), validator: (v) => v == null || !RegExp(r'^[0-9]{6}$').hasMatch(v.trim()) ? 'Enter valid 6-digit PIN' : null),
-                      const SizedBox(height: 14),
-                      const Align(alignment: Alignment.centerLeft, child: Text('Payment method', style: TextStyle(fontWeight: FontWeight.w800))),
-                      RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'cod', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Cash on Delivery')),
-                      RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'razorpay', groupValue: paymentMethod, onChanged: (v) => setDialogState(() => paymentMethod = v!), title: const Text('Online payment • UPI / Cards / Netbanking')),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () { if (key.currentState!.validate()) Navigator.pop(ctx, true); }, child: Text(paymentMethod == 'cod' ? 'Place COD order' : 'Continue to payment')),
-            ],
-          ),
-        ),
-      );
-      if (ok != true) return;
-      final orderId = await Supabase.instance.client.rpc('place_order_from_cart_with_method', params: {
-        'p_delivery_address': {
-          'name': name.text.trim(), 'phone': phone.text.trim(),
-          'address': address.text.trim(), 'district': district.text.trim(),
-          'state': state.text.trim(), 'pincode': pin.text.trim(),
-        },
-        'p_payment_method': paymentMethod,
-      });
-      _refresh();
-      if (paymentMethod == 'cod') {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('COD order placed: $orderId')));
-      } else {
-        await _startRazorpayPayment(orderId.toString(), phone.text.trim());
-      }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout failed: $e')));
-    } finally {
-      name.dispose(); phone.dispose(); address.dispose(); district.dispose(); state.dispose(); pin.dispose();
-    }
+    final db=Supabase.instance.client; final user=db.auth.currentUser; if(user==null)return;
+    final rows=List<Map<String,dynamic>>.from(await db.from('customer_addresses').select('*').eq('user_id',user.id).order('is_default',ascending:false).order('created_at',ascending:false));
+    String? selectedId=rows.isEmpty?null:rows.first['id'].toString(); bool adding=rows.isEmpty; bool makeDefault=rows.isEmpty; var paymentMethod='cod';
+    final label=TextEditingController(text:'Home'),name=TextEditingController(),phone=TextEditingController(),line1=TextEditingController(),line2=TextEditingController(),landmark=TextEditingController(),city=TextEditingController(),district=TextEditingController(),state=TextEditingController(),pin=TextEditingController();
+    final profile=await db.from('profiles').select('full_name,phone').eq('id',user.id).maybeSingle(); name.text=(profile?['full_name']??'').toString(); phone.text=(profile?['phone']??'').toString();
+    try{
+      final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+        title:const Text('Delivery address'),
+        content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          if(rows.isNotEmpty&&!adding)...[
+            const Text('Choose a saved address',style:TextStyle(fontWeight:FontWeight.w800)),
+            DropdownButtonFormField<String>(value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Saved address'),items:rows.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text('${r['label']} • ${r['recipient_name']} • ${r['pincode']}',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialogState(()=>selectedId=v)),
+            OutlinedButton.icon(onPressed:()=>setDialogState(()=>adding=true),icon:const Icon(Icons.add),label:const Text('Add another address')),
+          ],
+          if(adding)...[
+            if(rows.isNotEmpty)TextButton.icon(onPressed:()=>setDialogState(()=>adding=false),icon:const Icon(Icons.arrow_back),label:const Text('Choose saved address')),
+            TextField(controller:label,decoration:const InputDecoration(labelText:'Address label (Home / Work)')),
+            TextField(controller:name,decoration:const InputDecoration(labelText:'Full name')),
+            TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Mobile number')),
+            TextField(controller:line1,decoration:const InputDecoration(labelText:'House / street / village')),
+            TextField(controller:line2,decoration:const InputDecoration(labelText:'Area / address line 2 (optional)')),
+            TextField(controller:landmark,decoration:const InputDecoration(labelText:'Landmark (optional)')),
+            TextField(controller:city,decoration:const InputDecoration(labelText:'City')),
+            TextField(controller:district,decoration:const InputDecoration(labelText:'District')),
+            TextField(controller:state,decoration:const InputDecoration(labelText:'State')),
+            TextField(controller:pin,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-digit PIN code')),
+            CheckboxListTile(contentPadding:EdgeInsets.zero,value:makeDefault,onChanged:(v)=>setDialogState(()=>makeDefault=v??false),title:const Text('Save as default address')),
+          ],
+          const SizedBox(height:12),const Text('Payment method',style:TextStyle(fontWeight:FontWeight.w800)),
+          RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cod',groupValue:paymentMethod,onChanged:(v)=>setDialogState(()=>paymentMethod=v!),title:const Text('Cash on Delivery')),
+          RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'razorpay',groupValue:paymentMethod,onChanged:(v)=>setDialogState(()=>paymentMethod=v!),title:const Text('Online payment • UPI / Cards / Netbanking')),
+        ]))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+          FilledButton(onPressed:(){
+            if(adding){
+              final valid=name.text.trim().isNotEmpty&&RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim())&&line1.text.trim().isNotEmpty&&city.text.trim().isNotEmpty&&state.text.trim().isNotEmpty&&RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim());
+              if(!valid){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please complete name, valid mobile, address, city, state and 6-digit PIN.')));return;}
+              Navigator.pop(ctx,{'new':true,'payment':paymentMethod});
+            }else if(selectedId!=null){Navigator.pop(ctx,{'id':selectedId,'payment':paymentMethod});}
+            else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select or add a delivery address.')));}
+          },child:Text(paymentMethod=='cod'?'Place COD order':'Continue to payment'))
+        ],
+      )));
+      if(result==null)return; Map<String,dynamic> addressData;
+      if(result['new']==true){
+        if(makeDefault)await db.from('customer_addresses').update({'is_default':false}).eq('user_id',user.id);
+        final inserted=await db.from('customer_addresses').insert({'user_id':user.id,'label':label.text.trim().isEmpty?'Home':label.text.trim(),'recipient_name':name.text.trim(),'phone':phone.text.trim(),'address_line1':line1.text.trim(),'address_line2':line2.text.trim(),'landmark':landmark.text.trim(),'city':city.text.trim(),'district':district.text.trim(),'state':state.text.trim(),'pincode':pin.text.trim(),'is_default':makeDefault}).select().single();
+        addressData=Map<String,dynamic>.from(inserted);
+      }else{addressData=rows.firstWhere((r)=>r['id'].toString()==result['id']);}
+      final snapshot={'name':addressData['recipient_name'],'phone':addressData['phone'],'address':[addressData['address_line1'],addressData['address_line2'],addressData['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', '),'city':addressData['city'],'district':addressData['district']??addressData['city'],'state':addressData['state'],'pincode':addressData['pincode']};
+      final orderId=await db.rpc('place_order_from_cart_with_method',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment']}); _refresh();
+      if(result['payment']=='cod'){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD order placed: $orderId')));}else{await _startRazorpayPayment(orderId.toString(),addressData['phone'].toString());}
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Checkout failed: $e')));}
+    finally{for(final c in [label,name,phone,line1,line2,landmark,city,district,state,pin]){c.dispose();}}
   }
   Future<void> _startRazorpayPayment(String orderId, String phone) async {
     final user = Supabase.instance.client.auth.currentUser;
