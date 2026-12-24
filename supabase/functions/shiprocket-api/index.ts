@@ -67,8 +67,9 @@ Deno.serve(async (req: Request) => {
         .eq("id", orderId).maybeSingle();
       if (orderError || !order) return json({ error: "Order not found" }, 404);
       const address = order.delivery_address || {};
-      const required = ["name", "phone", "address", "city", "state", "pincode"];
+      const required = ["name", "phone", "address", "state", "pincode"];
       const missing = required.filter((key) => !String(address[key] || "").trim());
+      if (!String(address.city || address.district || "").trim()) missing.push("city/district");
       if (missing.length) return json({ error: "Delivery address missing: " + missing.join(", ") }, 422);
       const { data: customer } = await db.from("profiles").select("full_name,phone").eq("id", order.customer_id).maybeSingle();
       const { data: items, error: itemsError } = await db.from("order_items")
@@ -90,7 +91,7 @@ Deno.serve(async (req: Request) => {
         order_id: reference, order_date: orderDate, pickup_location: pickup,
         billing_customer_name: customerName, billing_last_name: nameParts.slice(1).join(" ") || "-",
         billing_address: String(address.address), billing_address_2: String(address.address2 || ""),
-        billing_city: String(address.city), billing_state: String(address.state),
+        billing_city: String(address.city || address.district), billing_state: String(address.state),
         billing_country: "India", billing_pincode: String(address.pincode),
         billing_email: String(address.email || userData.user.email || ""),
         billing_phone: String(address.phone || customer?.phone || ""),
