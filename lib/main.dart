@@ -50,7 +50,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   @override void initState(){super.initState();_load();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final rows=await Supabase.instance.client.from('products').select('id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
+    try{final rows=await Supabase.instance.client.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district)').eq('status','active').order('created_at',ascending:false);
       if(mounted)setState(()=>products=rows.map((r)=>FarmProduct.fromMap(r)).toList());
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
@@ -185,8 +185,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
                     Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text('₹${p.price} / ${p.unit}',
+                    Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
+                    if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
                     const SizedBox(height: 7),
                     SizedBox(
                       width: double.infinity, height: 32,
@@ -289,7 +290,8 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false;
+  bool favorite=false,loading=true,saving=false,sellerFollowed=false,followBusy=false;
+  int sellerFollowers=0;
   List<Map<String,dynamic>> reviews=[];
   int rating=5;
   final reviewText=TextEditingController();
@@ -304,6 +306,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(user!=null){
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
+        if(widget.product.sellerId!=null){
+          final follow=await Supabase.instance.client.from('seller_follows').select('seller_id').eq('follower_id',user.id).eq('seller_id',widget.product.sellerId!).maybeSingle();
+          sellerFollowed=follow!=null;
+        }
+      }
+      if(widget.product.sellerId!=null){
+        final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':widget.product.sellerId});
+        sellerFollowers=(count as num).toInt();
       }
       if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
     }catch(e){if(mounted)setState(()=>loading=false);}
@@ -317,6 +327,20 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
+  }
+  Future<void> _toggleSellerFollow()async{
+    final user=Supabase.instance.client.auth.currentUser;
+    final sellerId=widget.product.sellerId;
+    if(user==null||sellerId==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to follow this seller.')));return;}
+    setState(()=>followBusy=true);
+    try{
+      if(sellerFollowed){await Supabase.instance.client.from('seller_follows').delete().eq('follower_id',user.id).eq('seller_id',sellerId);}
+      else{await Supabase.instance.client.from('seller_follows').insert({'follower_id':user.id,'seller_id':sellerId});}
+      final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':sellerId});
+      if(mounted)setState(()=>sellerFollowers=(count as num).toInt());
+      if(mounted)setState(()=>sellerFollowed=!sellerFollowed);
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update seller follow: $e')));}
+    finally{if(mounted)setState(()=>followBusy=false);}
   }
   Future<void> _submitReview()async{
     final user=Supabase.instance.client.auth.currentUser;
@@ -345,7 +369,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
         const SizedBox(height:8),Row(children:[
-          Text('₹'+p.price.toString()+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          Text('₹'+(p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price.toString())+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+          if(p.discountPercent>0)Padding(padding:const EdgeInsets.only(left:8),child:Text(p.discountPercent.toStringAsFixed(0)+'% OFF • MRP ₹'+p.price.toString(),style:const TextStyle(fontSize:11,color:Colors.deepOrange,fontWeight:FontWeight.w800))),
           const Spacer(),const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
           Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
         ]),
@@ -356,8 +381,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         ]),
         if(p.sellerName!=null||p.sellerDistrict!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
           const Icon(Icons.storefront_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
-          Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))
+          Expanded(child:Text((p.sellerName??'Verified seller')+(p.sellerDistrict==null?'':' • '+p.sellerDistrict!))),
+          if(p.sellerId!=null)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow'))
         ])),
+        if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:25,top:2),child:Text('$sellerFollowers followers',style:const TextStyle(fontSize:11,color:Colors.black54))),
         const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:widget.onAdd,icon:const Icon(Icons.shopping_bag_outlined),label:const Text('Add to cart'))),
         const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:const TextStyle(color:Colors.black54))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
@@ -386,6 +413,8 @@ class FarmProduct {
     required this.emoji,
     required this.tag,
     this.id,
+    this.sellerId,
+    this.discountPercent = 0,
     this.imageUrl,
     this.description,
     this.availableQuantity,
@@ -394,6 +423,8 @@ class FarmProduct {
   });
 
   final String? id;
+  final String? sellerId;
+  final num discountPercent;
   final String? imageUrl;
   final String name;
   final String category;
@@ -412,6 +443,8 @@ class FarmProduct {
         : 'Farm products';
     return FarmProduct(
       id: row['id']?.toString(),
+      sellerId: row['seller_id']?.toString(),
+      discountPercent: (row['discount_percent'] as num?) ?? 0,
       imageUrl: (row['image_paths'] is List && (row['image_paths'] as List).isNotEmpty) ? row['image_paths'][0]?.toString() : null,
       name: row['name']?.toString() ?? 'Farm product',
       category: categoryName,
