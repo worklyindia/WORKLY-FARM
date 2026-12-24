@@ -92,7 +92,7 @@ begin
   v_credit_inserted := found;
   if v_charge > 0 then
     insert into public.seller_wallet_transactions(seller_id,wallet_id,shipment_id,order_id,transaction_type,amount,description,reference_key)
-      values(v_shipment.seller_id,v_wallet.id,p_shipment.id,v_shipment.order_id,'debit',v_charge,'Shiprocket delivery charge',v_debit_key)
+      values(v_shipment.seller_id,v_wallet.id,p_shipment_id,v_shipment.order_id,'debit',v_charge,'Shiprocket delivery charge',v_debit_key)
       on conflict(reference_key) do nothing;
     v_debit_inserted := found;
   end if;
