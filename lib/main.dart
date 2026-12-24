@@ -1293,14 +1293,11 @@ class _ShiprocketTrackingPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Track Order')),
       body: FutureBuilder<List<dynamic>>(
-        future: Future.wait([
-          db.from('shiprocket_shipments').select().eq('order_id', orderId).maybeSingle(),
-          db.from('shiprocket_tracking_events').select().eq('awb_code', '').order('event_time'),
-        ]),
+        future: db.from('shiprocket_shipments').select().eq('order_id', orderId).maybeSingle(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
           if (snapshot.hasError) return const Center(child: Text('Tracking details are not available yet.'));
-          final shipment = snapshot.data?[0] as Map<String, dynamic>?;
+          final shipment = snapshot.data as Map<String, dynamic>?;
           if (shipment == null) return const Center(child: Text('Shiprocket shipment has not been created yet.'));
           return FutureBuilder<List<Map<String, dynamic>>>(
             future: db.from('shiprocket_tracking_events').select().eq('shipment_id', shipment['id']).order('event_time'),
