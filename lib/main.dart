@@ -1195,7 +1195,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status)').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
@@ -1222,6 +1222,32 @@ class _OrdersPage extends StatelessWidget {
                   Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
                   Text('Order tracking',style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.primary)),
                   Text('Order status: ${row['status'].toString().replaceAll('_',' ')}'),
+                  if ((row['shiprocket_shipments'] as List? ?? []).isNotEmpty)
+                    Builder(builder: (context) {
+                      final shipment = (row['shiprocket_shipments'] as List).first as Map;
+                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const SizedBox(height: 8),
+                        Text('Shiprocket • ${shipment['courier_name'] ?? 'Courier pending'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('AWB: ${shipment['awb_code'] ?? 'Being assigned'}'),
+                        Text('Status: ${shipment['current_status'] ?? 'Shipment created'}'),
+                        if (shipment['etd'] != null) Text('Expected delivery: ${shipment['etd']}'),
+                        TextButton.icon(
+                          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
+                            builder: (_) => _ShiprocketTrackingPage(orderId: row['id'].toString()),
+                          )),
+                          icon: const Icon(Icons.local_shipping_outlined),
+                          label: const Text('Track order'),
+                        ),
+                      ]);
+                    })
+                  else
+                    TextButton.icon(
+                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Shiprocket shipment will appear after the seller/admin creates it.')),
+                      ),
+                      icon: const Icon(Icons.local_shipping_outlined),
+                      label: const Text('Tracking not available yet'),
+                    ),
                   if (assignment != null) Text('Delivery: ${assignment['status'].toString().replaceAll('_',' ')} • ${partner['full_name'] ?? 'Partner'}'),
                   if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
                     stream: Supabase.instance.client.from('delivery_location_updates')
@@ -1256,6 +1282,92 @@ class _OrdersPage extends StatelessWidget {
   }
 }
 
+
+class _ShiprocketTrackingPage extends StatelessWidget {
+  const _ShiprocketTrackingPage({required this.orderId});
+  final String orderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final db = Supabase.instance.client;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Track Order')),
+      body: FutureBuilder<List<dynamic>>(
+        future: Future.wait([
+          db.from('shiprocket_shipments').select().eq('order_id', orderId).maybeSingle(),
+          db.from('shiprocket_tracking_events').select().eq('awb_code', '').order('event_time'),
+        ]),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return const Center(child: Text('Tracking details are not available yet.'));
+          final shipment = snapshot.data?[0] as Map<String, dynamic>?;
+          if (shipment == null) return const Center(child: Text('Shiprocket shipment has not been created yet.'));
+          return FutureBuilder<List<Map<String, dynamic>>>(
+            future: db.from('shiprocket_tracking_events').select().eq('shipment_id', shipment['id']).order('event_time'),
+            builder: (context, eventsSnapshot) {
+              final events = eventsSnapshot.data ?? [];
+              final status = (shipment['current_status'] ?? 'Order received').toString();
+              final steps = [
+                ['Order received', 'The courier has received your shipment details.', Icons.inventory_2_outlined],
+                ['Picked up', 'The courier has collected your parcel from the seller.', Icons.home_outlined],
+                ['In transit', 'Your parcel is travelling between courier facilities.', Icons.local_shipping_outlined],
+                ['Reached destination', 'Your parcel has reached your local delivery hub.', Icons.location_on_outlined],
+                ['Out for delivery', 'A delivery partner is on the way to your address.', Icons.bolt],
+                ['Delivered', 'The courier has marked your parcel as delivered.', Icons.check_circle_outline],
+              ];
+              int active = -1;
+              final lower = status.toLowerCase();
+              if (lower.contains('deliver')) active = 5;
+              else if (lower.contains('out for')) active = 4;
+              else if (lower.contains('destination') || lower.contains('reached')) active = 3;
+              else if (lower.contains('transit')) active = 2;
+              else if (lower.contains('pickup') || lower.contains('picked')) active = 1;
+              else if (shipment['shipment_id'] != null) active = 0;
+              return ListView(padding: const EdgeInsets.all(20), children: [
+                Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(shipment['courier_name']?.toString() ?? 'Shiprocket courier', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('AWB: ${shipment['awb_code'] ?? 'Pending'}'),
+                  Text('Current status: $status'),
+                  if (shipment['tracking_url'] != null)
+                    TextButton.icon(onPressed: () => launchUrl(Uri.parse(shipment['tracking_url'].toString()), mode: LaunchMode.externalApplication), icon: const Icon(Icons.open_in_new), label: const Text('Open Shiprocket tracking')),
+                ]))),
+                const SizedBox(height: 16),
+                const Text('Order status guide', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                ...List.generate(steps.length, (i) {
+                  final step = steps[i];
+                  final done = i <= active;
+                  return IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    SizedBox(width: 54, child: Column(children: [
+                      CircleAvatar(radius: 22, backgroundColor: done ? const Color(0xFFDDF4E8) : Theme.of(context).colorScheme.surfaceContainerHighest,
+                        child: Icon(step[2] as IconData, color: done ? const Color(0xFF16834A) : Theme.of(context).colorScheme.onSurfaceVariant)),
+                      if (i != steps.length - 1) Expanded(child: Container(width: 2, color: done ? const Color(0xFF65B98A) : Theme.of(context).dividerColor)),
+                    ])),
+                    const SizedBox(width: 12),
+                    Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 24, top: 4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(step[0] as String, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      Text(step[1] as String, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                    ]))),
+                  ]));
+                }),
+                if (events.isNotEmpty) ...[
+                  const Divider(),
+                  const Text('Courier updates', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  ...events.map((event) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.radio_button_checked),
+                    title: Text(event['status']?.toString() ?? 'Update'),
+                    subtitle: Text([event['location'], event['remarks'], event['event_time']].where((v) => v != null && v.toString().isNotEmpty).join(' • ')),
+                  )),
+                ],
+              ]);
+            },
+          );
+        },
+      ),
+    );
+  }
+}
 
 class _AccountPage extends StatelessWidget {
   const _AccountPage({required this.onSignIn});
