@@ -87,6 +87,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: customer } = await db.from("profiles").select("full_name,phone")
       .eq("id", order.customer_id).maybeSingle();
+    const { data: customerAuth } = await db.auth.admin.getUserById(order.customer_id);
     const address = order.delivery_address || {};
     const missing = ["name", "phone", "address", "state", "pincode"]
       .filter((key) => !String(address[key] || "").trim());
@@ -115,9 +116,11 @@ Deno.serve(async (req: Request) => {
         const pickupCity = String(seller.pickup_city || seller.pickup_district || "").trim();
         const pickupState = String(seller.pickup_state || "").trim();
         const pickupPin = String(seller.pickup_pincode || "").trim();
-        const pickupEmail = String(seller.pickup_email || authData.user.email || "").trim();
-        if (!contact || !/^[6-9][0-9]{9}$/.test(pickupPhone) || line1.length < 3 ||
-            pickupCity.length < 2 || !pickupState || !/^\d{6}$/.test(pickupPin) || !pickupEmail) {
+        const pickupEmail = String(seller.pickup_email || "").trim();
+        const pickupAddress = [line1, line2].filter(Boolean).join(", ");
+        if (!contact || !/^[6-9][0-9]{9}$/.test(pickupPhone) || pickupAddress.length < 10 ||
+            pickupCity.length < 2 || !pickupState || !/^\d{6}$/.test(pickupPin) ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pickupEmail)) {
           throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
         }
 
@@ -151,7 +154,7 @@ Deno.serve(async (req: Request) => {
           billing_state: String(address.state),
           billing_country: "India",
           billing_pincode: String(address.pincode),
-          billing_email: String(address.email || authData.user.email || ""),
+          billing_email: String(address.email || customerAuth.user?.email || ""),
           billing_phone: String(address.phone || customer?.phone || ""),
           shipping_is_billing: "1",
           order_items: sellerItems.map((item: any, index: number) => ({
@@ -175,7 +178,7 @@ Deno.serve(async (req: Request) => {
             email: pickupEmail,
             phone: pickupPhone,
             name: contact,
-            address: line1,
+            address: pickupAddress,
             address_2: line2,
             city: pickupCity,
             state: pickupState,
