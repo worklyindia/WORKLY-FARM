@@ -1314,8 +1314,8 @@ class _ShiprocketTrackingPage extends StatelessWidget {
               ];
               int active = -1;
               final lower = status.toLowerCase();
-              if (lower.contains('deliver')) active = 5;
-              else if (lower.contains('out for')) active = 4;
+              if (lower == 'delivered' || lower == 'successfully delivered' || lower == 'delivery completed') active = 5;
+              else if (lower.contains('out for delivery')) active = 4;
               else if (lower.contains('destination') || lower.contains('reached')) active = 3;
               else if (lower.contains('transit') || lower == 'shipped' || lower.contains('dispatched')) active = 2;
               else if (lower.contains('pickup') || lower.contains('picked')) active = 1;
