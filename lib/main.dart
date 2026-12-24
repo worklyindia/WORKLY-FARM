@@ -277,52 +277,110 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
-    body:categoryRows.isEmpty?const Center(child:Text('No active categories yet')):GridView.builder(
-      padding:const EdgeInsets.fromLTRB(16,12,16,24),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:1.08),
-      itemCount:categoryRows.length,
-      itemBuilder:(context,index){
-        final row=categoryRows[index];final c=row['name'].toString();final logo=row['image_url']?.toString()??'';
-        final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
-        final colors=Theme.of(context).colorScheme;
-        return Material(
-          color:colors.surface,
-          borderRadius:BorderRadius.circular(20),
-          child:InkWell(
-            borderRadius:BorderRadius.circular(20),
-            onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:c,products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),onAdd:_add))),
-            child:Container(
-              padding:const EdgeInsets.all(14),
-              decoration:BoxDecoration(
-                borderRadius:BorderRadius.circular(20),
-                border:Border.all(color:colors.outlineVariant.withOpacity(.65)),
-                gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[colors.surface,colors.surfaceContainerHighest.withOpacity(.55)]),
-              ),
-              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Row(children:[
-                  Container(
-                    width:62,height:62,alignment:Alignment.center,
-                    decoration:BoxDecoration(color:colors.primaryContainer.withOpacity(.55),borderRadius:BorderRadius.circular(17)),
-                    child:logo.isNotEmpty
-                      ?ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(logo,width:54,height:54,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:34))))
-                      :Text(_emojiFor(c),style:const TextStyle(fontSize:36)),
+    body:categoryRows.isEmpty
+      ?const Center(child:Text('No active categories yet'))
+      :GridView.builder(
+        padding:const EdgeInsets.fromLTRB(16,12,16,28),
+        gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount:2,crossAxisSpacing:14,mainAxisSpacing:14,childAspectRatio:.88,
+        ),
+        itemCount:categoryRows.length,
+        itemBuilder:(context,index){
+          final row=categoryRows[index];
+          final c=row['name'].toString();
+          final logo=row['image_url']?.toString()??'';
+          final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
+          final colors=Theme.of(context).colorScheme;
+          final hasImage=logo.trim().isNotEmpty;
+          return Material(
+            color:colors.surface,
+            borderRadius:BorderRadius.circular(22),
+            clipBehavior:Clip.antiAlias,
+            child:InkWell(
+              onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
+                builder:(_)=>CategoryProductsPage(
+                  category:c,
+                  products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),
+                  onAdd:_add,
+                ),
+              )),
+              child:Container(
+                decoration:BoxDecoration(
+                  borderRadius:BorderRadius.circular(22),
+                  border:Border.all(color:colors.outlineVariant.withOpacity(.72)),
+                  gradient:LinearGradient(
+                    begin:Alignment.topLeft,end:Alignment.bottomRight,
+                    colors:[colors.surface,colors.primaryContainer.withOpacity(.22)],
                   ),
-                  const Spacer(),
-                  Icon(Icons.arrow_outward_rounded,size:18,color:colors.onSurfaceVariant),
-                ]),
-                const Spacer(),
-                Text(c,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
-                const SizedBox(height:5),
-                Row(children:[
-                  Expanded(child:Text('${count} ${count==1?'product':'products'}',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,fontWeight:FontWeight.w600))),
-                  Icon(Icons.chevron_right,size:18,color:colors.primary),
-                ]),
-              ]),
+                ),
+                padding:const EdgeInsets.all(13),
+                child:Column(
+                  crossAxisAlignment:CrossAxisAlignment.start,
+                  children:[
+                    Expanded(
+                      child:Stack(
+                        children:[
+                          Positioned.fill(
+                            child:Container(
+                              decoration:BoxDecoration(
+                                color:colors.primaryContainer.withOpacity(.34),
+                                borderRadius:BorderRadius.circular(17),
+                              ),
+                              alignment:Alignment.center,
+                              child:hasImage
+                                ?Padding(
+                                  padding:const EdgeInsets.all(9),
+                                  child:Image.network(
+                                    logo,fit:BoxFit.contain,width:double.infinity,
+                                    errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:48)),
+                                  ),
+                                )
+                                :Text(_emojiFor(c),style:const TextStyle(fontSize:52)),
+                            ),
+                          ),
+                          Positioned(
+                            top:8,right:8,
+                            child:Container(
+                              padding:const EdgeInsets.all(6),
+                              decoration:BoxDecoration(
+                                color:colors.surface.withOpacity(.92),
+                                borderRadius:BorderRadius.circular(20),
+                              ),
+                              child:Icon(Icons.arrow_outward_rounded,size:15,color:colors.primary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height:12),
+                    Text(c,maxLines:1,overflow:TextOverflow.ellipsis,
+                      style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
+                    const SizedBox(height:7),
+                    Row(
+                      children:[
+                        Expanded(
+                          child:Container(
+                            padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),
+                            decoration:BoxDecoration(
+                              color:colors.primaryContainer.withOpacity(.42),
+                              borderRadius:BorderRadius.circular(20),
+                            ),
+                            child:Text('${count} ${count==1?'product':'products'}',
+                              maxLines:1,overflow:TextOverflow.ellipsis,
+                              style:TextStyle(color:colors.onSurface,fontSize:11,fontWeight:FontWeight.w700)),
+                          ),
+                        ),
+                        const SizedBox(width:5),
+                        Icon(Icons.chevron_right_rounded,size:20,color:colors.primary),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        );
-      },
-    ),
+          );
+        },
+      ),
   );
 }
 
