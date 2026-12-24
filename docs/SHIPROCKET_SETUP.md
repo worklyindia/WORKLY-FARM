@@ -51,7 +51,7 @@ Each seller has a separate INR wallet and a read-only transaction history in the
 - A seller parcel is eligible for settlement only after Shiprocket reports it as delivered.
 - The ledger records the seller's order-item sale amount as a **credit** and the actual Shiprocket parcel delivery charge as a separate **debit**.
 - A unique reference per shipment and transaction type prevents duplicate webhook deliveries from crediting/debiting twice.
-- If the Shiprocket event/create response does not include an actual delivery charge, the parcel remains `pending_charge`; no estimated amount is deducted. The settlement RPC must be called again with the actual charge after it is available.
+- The delivery webhook first checks its payload/create response, then attempts Shiprocket's `GET /shipments/{shipment_id}` detail endpoint for an actual freight-charge field. If no recognized actual charge is returned, the parcel remains `pending_charge`; no estimated amount is deducted.
 - History timestamps display in IST as `DD MMM YYYY | hh : mm AM/PM`.
 - COD settlement/remittance timing from Shiprocket is separate from the delivered event; this wallet records the seller's delivered sale and courier charge, not a bank payout.
 
