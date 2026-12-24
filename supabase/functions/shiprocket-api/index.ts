@@ -208,6 +208,9 @@ Deno.serve(async (req: Request) => {
           shiprocket_order_id: String(shipmentData.order_id || ""),
           shipment_id: String(shipmentId),
           awb_code: awb ? String(awb) : null,
+          delivery_charge: Number.isFinite(Number(shipmentData.freight_charge ?? shipmentData.shipping_charges ?? shipmentData.delivery_charge))
+            ? Number(shipmentData.freight_charge ?? shipmentData.shipping_charges ?? shipmentData.delivery_charge)
+            : null,
           courier_name: shipmentData.courier_name || null,
           tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
           label_url: shipmentData.label_url || null,
