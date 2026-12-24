@@ -450,7 +450,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     final parsed=DateTime.tryParse(raw?.toString()??'');
     if(parsed==null)return '—';
     final t=parsed.toUtc().add(const Duration(hours:5,minutes:30));
-    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months=['January','February','March','April','May','June','July','August','September','October','November','December'];
     final hour24=t.hour, hour=hour24%12==0?12:hour24%12, minute=t.minute.toString().padLeft(2,'0');
     final day=t.day.toString().padLeft(2,'0');
     return '$day ${months[t.month-1]} ${t.year} | ${hour.toString().padLeft(2,'0')} : $minute ${hour24>=12?'PM':'AM'}';
