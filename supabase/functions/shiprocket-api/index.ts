@@ -262,16 +262,36 @@ Deno.serve(async (req: Request) => {
       const tracking = await call("/courier/track/awb/" + encodeURIComponent(shipment.awb_code));
       const trackingData = tracking.tracking_data || {};
       const status = trackingData.shipment_status || trackingData.current_status || shipment.current_status;
+      let deliveryCharge: number | null = shipment.delivery_charge === null || shipment.delivery_charge === undefined
+        ? null : Number(shipment.delivery_charge);
+      try {
+        const detailResponse = await call("/shipments/" + encodeURIComponent(String(shipment.shipment_id)));
+        const detail = detailResponse.data || detailResponse;
+        const rawCharge = detail.freight_charge ?? detail.freight_charges ?? detail.shipping_charges
+          ?? detail.charges?.freight_charge ?? detail.charges?.shipping_charges ?? null;
+        const parsedCharge = rawCharge === null ? null : Number(rawCharge);
+        if (parsedCharge !== null && Number.isFinite(parsedCharge) && parsedCharge >= 0) deliveryCharge = parsedCharge;
+      } catch (detailError) {
+        console.warn("Shiprocket shipment charge lookup deferred", detailError);
+      }
       const { data: updated, error } = await db.from("shiprocket_shipments")
         .update({
           current_status: String(status),
           current_status_id: trackingData.shipment_status_id || trackingData.current_status_id || null,
           etd: trackingData.etd || null,
           tracking_url: trackingData.track_url || shipment.tracking_url,
-          raw_tracking: tracking,
+          ...(deliveryCharge === null ? {} : { delivery_charge: deliveryCharge }),
+          raw_tracking: { tracking, charge_lookup: deliveryCharge },
           updated_at: new Date().toISOString(),
         }).eq("id", shipment.id).select().single();
       if (error) throw error;
+      if (["delivered", "delivery completed", "successfully delivered"].includes(String(status).toLowerCase())) {
+        const { error: settlementError } = await db.rpc("settle_seller_wallet_for_shipment", {
+          p_shipment_id: shipment.id,
+          p_delivery_charge: deliveryCharge,
+        });
+        if (settlementError) throw settlementError;
+      }
       results.push(updated);
     }
     return json({ connected: true, shipments: results });
