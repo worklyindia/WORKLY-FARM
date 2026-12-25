@@ -172,7 +172,7 @@ Future<void> pickVideo()async{
     const Text('One Video • Maximum 1 Minute'),
     if(newVideo!=null)Text(newVideo!.name),
     if(widget.product?['video_url']!=null&&!removeVideo)const Text('Existing Video Added'),
-    Row(children:[OutlinedButton.icon(onPressed:pickVideo,icon:const Icon(Icons.video_library_outlined),label:const Text('Add Video')),if(newVideo!=null||widget.product?['video_url']!=null&&!removeVideo)TextButton(onPressed:()=>setState(()=>{newVideo=null,removeVideo=true}),child:const Text('Remove Video'))]),
+    Row(children:[OutlinedButton.icon(onPressed:pickVideo,icon:const Icon(Icons.video_library_outlined),label:const Text('Add Video')),if(newVideo!=null||widget.product?['video_url']!=null&&!removeVideo)TextButton(onPressed:()=>setState((){newVideo=null;removeVideo=true;}),child:const Text('Remove Video'))]),
     const SizedBox(height:12),TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (₹)',border:OutlineInputBorder())),
     const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
     const SizedBox(height:12),FilledButton.icon(onPressed:saving?null:save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving...':'Save product')),
