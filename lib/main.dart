@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'seller_portal.dart';
 
@@ -52,7 +53,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
+    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
       if(mounted)setState(() { products=rows.map((r)=>FarmProduct.fromMap(r)).toList();categoryRows=List<Map<String,dynamic>>.from(cats); });
     }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
     finally{if(mounted)setState(()=>loading=false);}
@@ -221,7 +222,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                     alignment: Alignment.center,
                     child: p.imageUrl == null
                       ? Text(p.emoji, style: const TextStyle(fontSize: 52))
-                      : Image.network(p.imageUrl!, fit: BoxFit.cover,
+                      : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
                   ),
                 ),
@@ -320,7 +321,9 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                           borderRadius:BorderRadius.circular(17),
                         ),
                         alignment:Alignment.center,
-                        child:Text(_emojiFor(c),style:const TextStyle(fontSize:58)),
+                        child:(categoryRows[index]['image_url']?.toString().isNotEmpty??false)
+                          ? ClipRRect(borderRadius:BorderRadius.circular(17),child:Image.network(categoryRows[index]['image_url'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:58))))
+                          : Text(_emojiFor(c),style:const TextStyle(fontSize:58)),
                       ),
                     ),
                     const SizedBox(height:14),
@@ -351,7 +354,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,name,description,price,unit,available_quantity,image_paths,categories(name),seller_profiles(store_name,district,logo_url))')
+      .select('products(id,name,description,price,unit,available_quantity,image_paths,video_url,categories(name),seller_profiles(store_name,district,logo_url))')
       .eq('user_id',user.id).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>().map(FarmProduct.fromMap).toList();
   }
@@ -390,6 +393,35 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
           });
       }));
   }
+}
+
+class ProductMediaGallery extends StatefulWidget {
+  const ProductMediaGallery({super.key,required this.images,required this.videoUrl,required this.placeholder});
+  final List<String> images; final String? videoUrl; final String placeholder;
+  @override State<ProductMediaGallery> createState()=>_ProductMediaGalleryState();
+}
+class _ProductMediaGalleryState extends State<ProductMediaGallery>{
+  final PageController controller=PageController(); int page=0;
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final total=widget.images.length+(widget.videoUrl?.isNotEmpty==true?1:0);
+    if(total==0)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:Text(widget.placeholder,style:const TextStyle(fontSize:100)));
+    return Stack(fit:StackFit.expand,children:[
+      PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
+        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72)))));
+        return _ProductVideoPlayer(url:widget.videoUrl!);
+      }),
+      if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
+      if(total>1)Positioned(top:12,right:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(20)),child:Text('${page+1}/$total',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))))
+    ]);
+  }
+}
+class _ProductVideoPlayer extends StatefulWidget{const _ProductVideoPlayer({required this.url});final String url;@override State<_ProductVideoPlayer> createState()=>_ProductVideoPlayerState();}
+class _ProductVideoPlayerState extends State<_ProductVideoPlayer>{
+ late final VideoPlayerController player=VideoPlayerController.networkUrl(Uri.parse(widget.url));
+ @override void initState(){super.initState();player.initialize().then((_){if(mounted)setState((){});});}
+ @override void dispose(){player.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>Container(color:Colors.black,child:player.value.isInitialized?Stack(alignment:Alignment.center,children:[AspectRatio(aspectRatio:player.value.aspectRatio,child:VideoPlayer(player)),IconButton(onPressed:(){setState(()=>player.value.isPlaying?player.pause():player.play());},icon:Icon(player.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]):const Center(child:CircularProgressIndicator()));
 }
 
 class ProductDetailsPage extends StatefulWidget {
@@ -462,9 +494,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:1.12,child:Container(color:const Color(0xFFEFF5EC),alignment:Alignment.center,
-        child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:100)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,
-          errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:100))))),
+      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl,placeholder:p.emoji)),
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
@@ -575,6 +605,8 @@ class FarmProduct {
     this.sellerId,
     this.discountPercent = 0,
     this.imageUrl,
+    this.imageUrls = const <String>[],
+    this.videoUrl,
     this.description,
     this.availableQuantity,
     this.sellerName,
@@ -586,6 +618,8 @@ class FarmProduct {
   final String? sellerId;
   final num discountPercent;
   final String? imageUrl;
+  final List<String> imageUrls;
+  final String? videoUrl;
   final String name;
   final String category;
   final num price;
@@ -607,6 +641,8 @@ class FarmProduct {
       sellerId: row['seller_id']?.toString(),
       discountPercent: (row['discount_percent'] as num?) ?? 0,
       imageUrl: (row['image_paths'] is List && (row['image_paths'] as List).isNotEmpty) ? row['image_paths'][0]?.toString() : null,
+      imageUrls: row['image_paths'] is List ? List<String>.from((row['image_paths'] as List).whereType<String>()) : const <String>[],
+      videoUrl: row['video_url']?.toString(),
       name: row['name']?.toString() ?? 'Farm product',
       category: categoryName,
       price: (row['price'] as num?) ?? 0,
