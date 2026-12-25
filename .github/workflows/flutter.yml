@@ -62,6 +62,30 @@ jobs:
           .icon-venv/bin/pip install pillow
           .icon-venv/bin/python .github/scripts/generate_launcher_icons.py
       - run: flutter pub get
+      - name: Patch image_cropper Android library compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          roots = list(Path.home().glob('.pub-cache/hosted/pub.dev/image_cropper-*/android'))
+          if not roots:
+              raise SystemExit('image_cropper Android module not found in pub cache')
+          changed = False
+          for root in roots:
+              for p in [root/'build.gradle', root/'build.gradle.kts']:
+                  if not p.exists():
+                      continue
+                  s = p.read_text()
+                  updated = re.sub(r'(compileSdkVersion\\s+|compileSdk\\s*=\\s*)33\\b', r'\\g<1>36', s)
+                  if updated == s and re.search(r'compileSdk(?:Version)?\\s*(?:=\\s*)?33\\b', s):
+                      raise SystemExit(f'Could not patch compileSdk in {p}')
+                  if updated != s:
+                      p.write_text(updated)
+                      changed = True
+                      print(f'Patched {p} to compile SDK 36')
+          if not changed:
+              print('image_cropper already uses compile SDK 34 or later')
+          PY
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build release APK (retry transient Maven rate limits)
