@@ -86,7 +86,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
         _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
         _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
-        _tile(Icons.account_balance_wallet_outlined,'Seller Wallet','Available balance, sale credits and Shiprocket charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
+        _tile(Icons.account_balance_wallet_outlined,'Seller Wallet','Available Balance, Sale Credits And Delivery Charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
@@ -162,21 +162,21 @@ class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
   @override void dispose(){for(final c in [store,owner,state,district,address,pickupName,pickupPhone,pickupEmail,pickupLine1,pickupLine2,pickupLandmark,pickupCity,pickupDistrict,pickupState,pickupPin]){c.dispose();}super.dispose();}
   Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
   Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & pickup settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Store logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-    Center(child:Column(children:[CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider:null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload store logo':'Change store logo'))])),
-    const SizedBox(height:18),const Text('Business profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-    for(final e in [('Store name',store),('Owner name',owner),('State',state),('District / city',district),('Business address',address)])Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,maxLines:e.$1=='Business address'?3:1,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
-    const SizedBox(height:22),const Text('Shiprocket pickup address',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-    const Text('Courier seller ke isi address se parcel pickup karega. Address aur contact details complete aur Shiprocket mein verified hone chahiye.',style:TextStyle(fontSize:12)),
-    for(final e in [('Pickup contact name',pickupName),('Pickup mobile number',pickupPhone),('Pickup email',pickupEmail),('House / street / village',pickupLine1),('Area / address line 2',pickupLine2),('Landmark',pickupLandmark),('City',pickupCity),('District',pickupDistrict),('State',pickupState),('6-digit PIN code',pickupPin)])Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,keyboardType:e.$1.contains('mobile')||e.$1.contains('PIN')?TextInputType.phone:TextInputType.text,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
-    const SizedBox(height:10),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Text('Shiprocket pickup location: ${widget.seller['shiprocket_pickup_location_name']??'Not connected yet'}\nVerification: ${widget.seller['pickup_address_verified']==true?'Verified':'Pending Shiprocket verification'}',style:const TextStyle(fontSize:12))),
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & Pickup Settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
+    const Text('Store Logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    Center(child:Column(children:[CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider:null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload Store Logo':'Change Store Logo'))])),
+    const SizedBox(height:18),const Text('Business Profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    for(final e in [('Store name',store),('Owner name',owner),('State',state),('District / City',district),('Business address',address)])Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,maxLines:e.$1=='Business address'?3:1,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
+    const SizedBox(height:22),const Text('Delivery Pickup Address',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+    const Text('The Delivery Partner Will Pick Up Parcels From This Address. Complete And Verify All Contact And Address Details.',style:TextStyle(fontSize:12)),
+    for(final e in [('Pickup Contact Name',pickupName),('Pickup Mobile Number',pickupPhone),('Pickup Email',pickupEmail),('House / Street / Village',pickupLine1),('Area / Address Line 2',pickupLine2),('Landmark',pickupLandmark),('City',pickupCity),('District',pickupDistrict),('State',pickupState),('6-Digit PIN Code',pickupPin)])Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,keyboardType:e.$1.contains('mobile')||e.$1.contains('PIN')?TextInputType.phone:TextInputType.text,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
+    const SizedBox(height:10),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Text('Delivery Pickup Location: ${widget.seller['shiprocket_pickup_location_name']??'Not Connected Yet'}\nVerification: ${widget.seller['pickup_address_verified']==true?'Verified':'Pending Delivery Verification'}',style:const TextStyle(fontSize:12))),
     const SizedBox(height:18),FilledButton(onPressed:saving?null:()async{
       if(store.text.trim().isEmpty||owner.text.trim().isEmpty)return;
       final anyPickup=[pickupName,pickupPhone,pickupLine1,pickupCity,pickupState,pickupPin].any((c)=>c.text.trim().isNotEmpty);
-      if(anyPickup&&([pickupName,pickupPhone,pickupLine1,pickupCity,pickupState,pickupPin].any((c)=>c.text.trim().isEmpty)||!RegExp(r'^[0-9]{6}$').hasMatch(pickupPin.text.trim())||!RegExp(r'^[6-9][0-9]{9}$').hasMatch(pickupPhone.text.trim()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete pickup contact, address, valid mobile and 6-digit PIN.')));return;}
-      setState(()=>saving=true);try{final logoUrl=await uploadLogo();await db.from('seller_profiles').update({'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim(),'logo_url':logoUrl,'pickup_contact_name':pickupName.text.trim(),'pickup_phone':pickupPhone.text.trim(),'pickup_email':pickupEmail.text.trim(),'pickup_address_line1':pickupLine1.text.trim(),'pickup_address_line2':pickupLine2.text.trim(),'pickup_landmark':pickupLandmark.text.trim(),'pickup_city':pickupCity.text.trim(),'pickup_district':pickupDistrict.text.trim(),'pickup_state':pickupState.text.trim(),'pickup_pincode':pickupPin.text.trim(),'pickup_address_verified':false}).eq('id',widget.seller['id']);if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Store and pickup details saved. Shiprocket pickup verification is still required.')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}
-    },child:Text(saving?'Saving...':'Save store & pickup details')),
+      if(anyPickup&&([pickupName,pickupPhone,pickupLine1,pickupCity,pickupState,pickupPin].any((c)=>c.text.trim().isEmpty)||!RegExp(r'^[0-9]{6}$').hasMatch(pickupPin.text.trim())||!RegExp(r'^[6-9][0-9]{9}$').hasMatch(pickupPhone.text.trim()))){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Complete Pickup Contact, Address, Valid Mobile Number And 6-Digit PIN.')));return;}
+      setState(()=>saving=true);try{final logoUrl=await uploadLogo();await db.from('seller_profiles').update({'store_name':store.text.trim(),'owner_name':owner.text.trim(),'state':state.text.trim(),'district':district.text.trim(),'address':address.text.trim(),'logo_url':logoUrl,'pickup_contact_name':pickupName.text.trim(),'pickup_phone':pickupPhone.text.trim(),'pickup_email':pickupEmail.text.trim(),'pickup_address_line1':pickupLine1.text.trim(),'pickup_address_line2':pickupLine2.text.trim(),'pickup_landmark':pickupLandmark.text.trim(),'pickup_city':pickupCity.text.trim(),'pickup_district':pickupDistrict.text.trim(),'pickup_state':pickupState.text.trim(),'pickup_pincode':pickupPin.text.trim(),'pickup_address_verified':false}).eq('id',widget.seller['id']);if(mounted){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Store And Pickup Details Saved. Delivery Pickup Verification Is Still Required.')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}finally{if(mounted)setState(()=>saving=false);}
+    },child:Text(saving?'Saving...':'Save Store & Pickup Details')),
   ]));
 }
 
@@ -186,7 +186,7 @@ class SellerOrdersPage extends StatefulWidget {
   @override State<SellerOrdersPage> createState()=>_SellerOrdersPageState();
 }
 class _SellerOrdersPageState extends State<SellerOrdersPage>{
-  Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update failed: $e')));}}
+  Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
 }
 class FarmAdminPage extends StatefulWidget {
@@ -472,22 +472,37 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     appBar:AppBar(title:const Text('Seller Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
     body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet could not load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
       Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Available wallet balance',style:TextStyle(fontWeight:FontWeight.w700)),
+        const Text('Available Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),
         const SizedBox(height:8),
-        Text(_money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900)),
-        const SizedBox(height:6),
-        const Text('Delivered product sales minus Shiprocket delivery charges',style:TextStyle(fontSize:12)),
+        Row(
+          crossAxisAlignment:CrossAxisAlignment.center,
+          children:[
+            Expanded(child:Text(_money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900))),
+            const SizedBox(width:8),
+            OutlinedButton(
+              onPressed:()=>showDialog<void>(
+                context:context,
+                builder:(context)=>AlertDialog(
+                  title:const Text('Withdraw Funds'),
+                  content:const Text('Bank Withdrawals Are Not Available Yet. Your Wallet Balance Will Remain Safe.'),
+                  actions:[TextButton(onPressed:()=>Navigator.pop(context),child:const Text('OK'))],
+                ),
+              ),
+              child:const Text('Withdraw'),
+            ),
+          ],
+        ),
       ]))),
       const SizedBox(height:18),
-      const Text('Transaction history',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+      const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
-      if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('No wallet transactions yet. Delivered orders will appear here.'))),
+      if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('No Wallet Transactions Yet. Delivered Orders Will Appear Here.'))),
       ...transactions.map((tx){
         final credit=tx['transaction_type']=='credit';
         final order=(tx['order_id']??'').toString();
         return Card(child:ListTile(
           leading:CircleAvatar(backgroundColor:credit?Colors.green.withOpacity(.12):Colors.red.withOpacity(.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red)),
-          title:Text(tx['description']?.toString()??(credit?'Product sale credit':'Delivery charge'),style:const TextStyle(fontWeight:FontWeight.w800)),
+          title:Text(tx['description']?.toString()??(credit?'Product Sale Credit':'Delivery Charge'),style:const TextStyle(fontWeight:FontWeight.w800)),
           subtitle:Text('Order #${order.length>8?order.substring(0,8):order}\n${_ist(tx['created_at'])}',style:const TextStyle(fontSize:11)),
           isThreeLine:true,
           trailing:Text('${credit?'+':'−'}${_money(tx['amount'])}',style:TextStyle(fontWeight:FontWeight.w900,color:credit?Colors.green:Colors.red)),
