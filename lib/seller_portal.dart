@@ -165,7 +165,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     final hasVideo=(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo)||newVideo!=null;
     if(hasVideo&&!replace){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('One product video is allowed. Use Replace Video to change it.')));return;}
     final file=await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:1));
-    if(file!=null&&mounted)setState(()=>{newVideo=file,removeVideo=true});
+    if(file!=null&&mounted)setState((){newVideo=file;removeVideo=true;});
   }
   String? _storagePath(String? url,String bucket){
     if(url==null||url.isEmpty)return null;
