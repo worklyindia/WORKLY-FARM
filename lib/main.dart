@@ -1020,7 +1020,7 @@ class _CartPageState extends State<_CartPage> {
     return Scaffold(appBar: AppBar(title: const Text('My Cart')),
       body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please try again later.');
+        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please Try Again Later.');
         final rows = snap.data ?? [];
         if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
         num total = 0;
@@ -1227,15 +1227,15 @@ class _OrdersPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
-      return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your orders', subtitle: 'Sign in to view your purchases.');
+      return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your Orders', subtitle: 'Sign In To View Your Purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)').order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders unavailable', subtitle: 'Please try again later.');
+        if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders Unavailable', subtitle: 'Please Try Again Later.');
         final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No orders yet', subtitle: 'Your purchases will appear here.');
+        if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No Orders Yet', subtitle: 'Your Purchases Will Appear Here.');
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: rows.length,
@@ -1262,7 +1262,7 @@ class _OrdersPage extends StatelessWidget {
                       final shipment = (row['shiprocket_shipments'] as List).first as Map;
                       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         const SizedBox(height: 8),
-                        Text('Shiprocket • ${shipment['courier_name'] ?? 'Courier pending'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('Delivery • ${shipment['courier_name'] ?? 'Courier Pending'}', style: const TextStyle(fontWeight: FontWeight.w800)),
                         Text('AWB: ${shipment['awb_code'] ?? 'Being assigned'}'),
                         Text('Status: ${shipment['current_status'] ?? 'Shipment created'}'),
                         if (shipment['etd'] != null) Text('Expected delivery: ${shipment['etd']}'),
@@ -1278,7 +1278,7 @@ class _OrdersPage extends StatelessWidget {
                   else
                     TextButton.icon(
                       onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Shiprocket shipment will appear after the seller/admin creates it.')),
+                        const SnackBar(content: Text('Delivery Tracking Will Appear After The Seller Or Admin Creates A Shipment.')),
                       ),
                       icon: const Icon(Icons.local_shipping_outlined),
                       label: const Text('Tracking not available yet'),
@@ -1338,7 +1338,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
           }
           final shipments = snapshot.data ?? [];
           if (shipments.isEmpty) {
-            return const Center(child: Text('Shiprocket shipment has not been created yet.'));
+            return const Center(child: Text('Delivery Shipment Has Not Been Created Yet.'));
           }
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -1359,7 +1359,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          shipment['courier_name']?.toString() ?? 'Shiprocket courier',
+                          shipment['courier_name']?.toString() ?? 'Delivery Partner',
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                         ),
                         const SizedBox(height: 4),
@@ -1372,7 +1372,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                               mode: LaunchMode.externalApplication,
                             ),
                             icon: const Icon(Icons.open_in_new),
-                            label: const Text('Open Shiprocket tracking'),
+                            label: const Text('Track Delivery'),
                           ),
                         const Divider(),
                         const Text('Courier updates', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -1390,7 +1390,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                             if (events.isEmpty) {
                               return const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 8),
-                                child: Text('Courier updates will appear here after Shiprocket reports movement.'),
+                                child: Text('Delivery Updates Will Appear Here As The Parcel Moves.'),
                               );
                             }
                             return Column(
