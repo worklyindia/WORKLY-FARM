@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'dart:convert';
 import 'seller_portal.dart';
-import 'delivery_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -759,7 +758,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         _home(filtered),
         _categoriesPage(),
         const _OrdersPage(),
-        _AccountPage(onSignIn: _showAuth),
+        _AccountPage(onSignIn: _showAuth, onOrdersTap: () => setState(() => tab = 2)),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
