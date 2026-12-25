@@ -22,3 +22,5 @@ drop policy if exists "Users delete own profile avatar" on storage.objects;
 create policy "Users delete own profile avatar"
 on storage.objects for delete to authenticated
 using (bucket_id = 'profile-avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+grant update (avatar_url) on public.profiles to authenticated;
