@@ -126,12 +126,11 @@ class SellerProductEditorPage extends StatefulWidget {
 class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   final db=Supabase.instance.client;
   late final name=TextEditingController(text:widget.product?['name']?.toString()??''),description=TextEditingController(text:widget.product?['description']?.toString()??''),price=TextEditingController(text:widget.product?['price']?.toString()??''),stock=TextEditingController(text:widget.product?['available_quantity']?.toString()??'');
-  List<Map<String,dynamic>> categories=[];String? categoryId;String unit='kg';final List<XFile> newImages=[];XFile? newVideo;bool removeVideo=false,loading=true,saving=false;
-  @override void initState(){super.initState();categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';load();}
+  List<Map<String,dynamic>> categories=[];String? categoryId;String unit='kg';final List<XFile> newImages=[];late final List<String> existingImages;XFile? newVideo;bool removeVideo=false,loading=true,saving=false;
+  @override void initState(){super.initState();existingImages=List<String>.from(widget.product?['image_paths']??[]);categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';load();}
   @override void dispose(){name.dispose();description.dispose();price.dispose();stock.dispose();super.dispose();}
   Future<void> load()async{try{final c=await db.from('categories').select('id,name').eq('is_active',true).order('sort_order');if(mounted)setState(() { categories=List<Map<String,dynamic>>.from(c); loading=false; });}catch(e){if(mounted)setState(()=>loading=false);}}
-  List<String> get existingImages=>List<String>.from(widget.product?['image_paths']??[]);
-Future<void> pickImages()async{
+  Future<void> pickImages()async{
  final remaining=5-existingImages.length-newImages.length;
  if(remaining<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Maximum 5 product photos allowed. Remove a photo to add another.')));return;}
  final files=await ImagePicker().pickMultiImage(imageQuality:95,maxWidth:2400);
