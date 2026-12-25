@@ -25,7 +25,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
       var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
       if(s!=null && s['verification_status']=='approved' && s['is_suspended']!=true){
-        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,unit,available_quantity,status,image_paths,created_at,category_id,state,district').eq('seller_id',s['id']).order('created_at',ascending:false));
+        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district').eq('seller_id',s['id']).order('created_at',ascending:false));
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
       if(mounted)setState(() { seller=s; products=p; orders=o; loading=false; failure=null; });
@@ -136,7 +136,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
  final files=await ImagePicker().pickMultiImage(imageQuality:95,maxWidth:2400);
  if(files.isEmpty)return;
  for(final file in files.take(remaining)){
-   final cropped=await ImageCropper().cropImage(sourcePath:file.path,aspectRatio:const CropAspectRatio(ratioX:1,ratioY:1),compressQuality:88,uiSettings:[AndroidUiSettings(toolbarTitle:'Crop Product Photo',lockAspectRatio:true,initAspectRatio:CropAspectRatioPreset.square)]);
+   final cropped=await ImageCropper().cropImage(sourcePath:file.path,aspectRatio:const CropAspectRatio(ratioX:1,ratioY:1),compressQuality:88,maxWidth:1600,maxHeight:1600,uiSettings:[AndroidUiSettings(toolbarTitle:'Crop Product Photo',lockAspectRatio:true,initAspectRatio:CropAspectRatioPreset.square)]);
    if(cropped!=null)newImages.add(XFile(cropped.path));
  }
  if(mounted)setState((){});
@@ -236,7 +236,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     try{await db.rpc('admin_cleanup_expired_seller_products');}catch(_){}
     return Future.wait([
     db.from('seller_profiles').select('id,user_id,store_name,owner_name,state,district,address,logo_url,verification_status,is_suspended,reapply_after,created_at,profiles!seller_profiles_user_id_fkey(full_name,phone),products(id,name,price,unit,status,image_paths,discount_percent,categories(name))').order('created_at',ascending:false),
-    db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,discount_percent,categories(name),seller_profiles(store_name)').eq('status','pending_review').order('created_at',ascending:false),
+    db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name)').eq('status','pending_review').order('created_at',ascending:false),
     db.from('categories').select('*').order('sort_order'),
   ]);}
   Future<void> moderateSeller(Map<String,dynamic> seller,String status)async{
