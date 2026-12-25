@@ -38,7 +38,7 @@ jobs:
                   p.write_text(updated)
                   found = True
                   print(f'Updated {p} to compileSdk 36')
-              elif re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?35', s):
+              elif re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?36', s):
                   found = True
           if not found:
               raise SystemExit('Could not find generated Android compileSdk setting')
