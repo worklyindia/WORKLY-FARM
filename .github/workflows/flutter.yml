@@ -21,7 +21,7 @@ jobs:
           channel: stable
       - name: Generate Android platform scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
-      - name: Set Android compile SDK for AndroidX dependencies
+      - name: Set Android compile SDK 36 for current AndroidX dependencies
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -32,12 +32,12 @@ jobs:
               if not p.exists():
                   continue
               s = p.read_text()
-              updated = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 35', s)
-              updated = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 35', updated)
+              updated = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', s)
+              updated = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', updated)
               if updated != s:
                   p.write_text(updated)
                   found = True
-                  print(f'Updated {p} to compileSdk 35')
+                  print(f'Updated {p} to compileSdk 36')
               elif re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?35', s):
                   found = True
           if not found:
