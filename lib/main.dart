@@ -286,12 +286,8 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
         ),
         itemCount:categoryRows.length,
         itemBuilder:(context,index){
-          final row=categoryRows[index];
-          final c=row['name'].toString();
-          final logo=row['image_url']?.toString()??'';
-          final count=products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).length;
+          final c=categoryRows[index]['name'].toString();
           final colors=Theme.of(context).colorScheme;
-          final hasImage=logo.trim().isNotEmpty;
           return Material(
             color:colors.surface,
             borderRadius:BorderRadius.circular(22),
@@ -315,65 +311,25 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                 ),
                 padding:const EdgeInsets.all(13),
                 child:Column(
-                  crossAxisAlignment:CrossAxisAlignment.start,
                   children:[
                     Expanded(
-                      child:Stack(
-                        children:[
-                          Positioned.fill(
-                            child:Container(
-                              decoration:BoxDecoration(
-                                color:colors.primaryContainer.withOpacity(.34),
-                                borderRadius:BorderRadius.circular(17),
-                              ),
-                              alignment:Alignment.center,
-                              child:hasImage
-                                ?Padding(
-                                  padding:const EdgeInsets.all(9),
-                                  child:Image.network(
-                                    logo,fit:BoxFit.contain,width:double.infinity,
-                                    errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:48)),
-                                  ),
-                                )
-                                :Text(_emojiFor(c),style:const TextStyle(fontSize:52)),
-                            ),
-                          ),
-                          Positioned(
-                            top:8,right:8,
-                            child:Container(
-                              padding:const EdgeInsets.all(6),
-                              decoration:BoxDecoration(
-                                color:colors.surface.withOpacity(.92),
-                                borderRadius:BorderRadius.circular(20),
-                              ),
-                              child:Icon(Icons.arrow_outward_rounded,size:15,color:colors.primary),
-                            ),
-                          ),
-                        ],
+                      child:Container(
+                        width:double.infinity,
+                        decoration:BoxDecoration(
+                          color:colors.primaryContainer.withOpacity(.34),
+                          borderRadius:BorderRadius.circular(17),
+                        ),
+                        alignment:Alignment.center,
+                        child:Text(_emojiFor(c),style:const TextStyle(fontSize:58)),
                       ),
                     ),
-                    const SizedBox(height:12),
-                    Text(c,maxLines:1,overflow:TextOverflow.ellipsis,
-                      style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
-                    const SizedBox(height:7),
-                    Row(
-                      children:[
-                        Expanded(
-                          child:Container(
-                            padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),
-                            decoration:BoxDecoration(
-                              color:colors.primaryContainer.withOpacity(.42),
-                              borderRadius:BorderRadius.circular(20),
-                            ),
-                            child:Text('${count} ${count==1?'product':'products'}',
-                              maxLines:1,overflow:TextOverflow.ellipsis,
-                              style:TextStyle(color:colors.onSurface,fontSize:11,fontWeight:FontWeight.w700)),
-                          ),
-                        ),
-                        const SizedBox(width:5),
-                        Icon(Icons.chevron_right_rounded,size:20,color:colors.primary),
-                      ],
+                    const SizedBox(height:14),
+                    Center(
+                      child:Text(c,textAlign:TextAlign.center,maxLines:2,
+                        overflow:TextOverflow.ellipsis,
+                        style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
                     ),
+                    const SizedBox(height:7),
                   ],
                 ),
               ),
