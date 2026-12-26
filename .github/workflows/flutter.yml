@@ -53,37 +53,16 @@ jobs:
               i = s.find('>') + 1
               s = s[:i] + '\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n' + s[i:]
           s = s.replace('android:label="workly_farm"', 'android:label="Workly Farm"')
-          s = s.replace('android:label="Workly Farm"', 'android:label="Workly Farm"')
           if 'com.yalantis.ucrop.UCropActivity' not in s:
               activity = '''
                   <activity
                       android:name="com.yalantis.ucrop.UCropActivity"
                       android:screenOrientation="portrait"
-                      android:theme="@style/Ucrop.CropTheme" />
+                      android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
               '''
               s = s.replace('</application>', activity + '\n    </application>')
           p.write_text(s)
-          values = Path('android/app/src/main/res/values')
-          values.mkdir(parents=True, exist_ok=True)
-          styles = values / 'styles.xml'
-          style = '<style name="Ucrop.CropTheme" parent="Theme.AppCompat.Light.NoActionBar" />'
-          if styles.exists():
-              content = styles.read_text()
-              if 'name="Ucrop.CropTheme"' not in content:
-                  content = content.replace('</resources>', f'    {style}\n</resources>')
-                  styles.write_text(content)
-          else:
-              styles.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    ' + style + '\n</resources>\n')
-          values_v35 = Path('android/app/src/main/res/values-v35')
-          values_v35.mkdir(parents=True, exist_ok=True)
-          (values_v35 / 'styles.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="Ucrop.CropTheme" parent="Theme.AppCompat.Light.NoActionBar">
-                  <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
-              </style>
-          </resources>
-          ''')
-          print('Configured UCropActivity and Android 15+ crop theme')
+          print('Configured UCropActivity for edge-to-edge compatible image_cropper 10')
           PY
       - name: Apply WORKLY FARM launcher logo
         run: |
