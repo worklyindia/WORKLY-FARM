@@ -90,13 +90,8 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       AnimatedBuilder(
         animation:_headerAnimation,
-        builder:(context,child)=>Container(
-            width:40,height:40,alignment:Alignment.center,
-            decoration:BoxDecoration(
-              color:Theme.of(context).colorScheme.surface,
-              borderRadius:BorderRadius.circular(13),
-              boxShadow:[BoxShadow(color:const Color(0xFF176B3A).withOpacity(.10+.08*_headerAnimation.value),blurRadius:10,spreadRadius:1)],
-            ),
+        builder:(context,child)=>SizedBox(
+            width:42,height:42,
             child:child,
           ),
         child:ClipRRect(
@@ -118,7 +113,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
           ShaderMask(
             shaderCallback:(bounds)=>LinearGradient(
-              colors:const [Color(0xFF145C32),Color(0xFF55A630),Color(0xFFE4A51A),Color(0xFF145C32)],
+              colors:const [Color(0xFF1557D5),Color(0xFFFFD12E),Color(0xFFF28C28),Color(0xFF1557D5)],
               stops:[0,.35+.2*_headerAnimation.value,.65+.2*_headerAnimation.value,1],
             ).createShader(bounds),
             child:const Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
