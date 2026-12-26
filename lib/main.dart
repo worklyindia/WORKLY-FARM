@@ -102,7 +102,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
         child:ClipRRect(
           borderRadius:BorderRadius.circular(10),
           child:Image.network(
-            'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_00000000dfec8211b8f88ea7ddb81e59.png',
+            'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_0000000008249211870b5aefb0df0e69.png',
             fit:BoxFit.contain,width:38,height:38,
             errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:29),
           ),
