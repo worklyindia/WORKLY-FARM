@@ -61,7 +61,7 @@ jobs:
                       android:screenOrientation="portrait"
                       android:theme="@style/Ucrop.CropTheme" />
               '''
-              s = s.replace('</application>', activity + '\\n    </application>')
+              s = s.replace('</application>', activity + '\n    </application>')
           p.write_text(s)
           values = Path('android/app/src/main/res/values')
           values.mkdir(parents=True, exist_ok=True)
@@ -70,10 +70,10 @@ jobs:
           if styles.exists():
               content = styles.read_text()
               if 'name="Ucrop.CropTheme"' not in content:
-                  content = content.replace('</resources>', f'    {style}\\n</resources>')
+                  content = content.replace('</resources>', f'    {style}\n</resources>')
                   styles.write_text(content)
           else:
-              styles.write_text('<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n    ' + style + '\\n</resources>\\n')
+              styles.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    ' + style + '\n</resources>\n')
           values_v35 = Path('android/app/src/main/res/values-v35')
           values_v35.mkdir(parents=True, exist_ok=True)
           (values_v35 / 'styles.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>
