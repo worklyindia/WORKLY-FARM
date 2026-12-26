@@ -269,10 +269,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         Positioned(left:5,top:5,child:CircleAvatar(radius:13,backgroundColor:Colors.black87,child:Text('${index+1}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)))),
         Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:const Icon(Icons.delete,color:Colors.red),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
       ]),
-      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-        IconButton(tooltip:'Replace photo',visualDensity:VisualDensity.compact,onPressed:()=>replacePhoto(index),icon:const Icon(Icons.edit_outlined,size:18)),
-        const Icon(Icons.drag_indicator,size:18),
-      ]),
+
     ]));
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
