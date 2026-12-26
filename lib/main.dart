@@ -1439,6 +1439,8 @@ class _OrderDetailsPage extends StatelessWidget {
   }
 }
 
+// Kept as a dedicated tracking screen for order-detail navigation.
+// ignore: unused_element
 class _ShiprocketTrackingPage extends StatelessWidget {
   const _ShiprocketTrackingPage({required this.orderId});
   final String orderId;
