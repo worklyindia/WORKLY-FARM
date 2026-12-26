@@ -170,6 +170,8 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         toolbarTitle:'Crop Product Photo',
         toolbarColor:const Color(0xFF0E1013),
         toolbarWidgetColor:const Color(0xFFF2F2EF),
+        statusBarLight:false,
+        navBarLight:false,
         backgroundColor:const Color(0xFF0E1013),
         activeControlsWidgetColor:const Color(0xFF98D8A7),
         lockAspectRatio:true,
