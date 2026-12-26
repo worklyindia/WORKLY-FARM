@@ -1260,91 +1260,80 @@ Future<void> _createReturnRequest(BuildContext context, String orderId) async {
 class _OrdersPage extends StatelessWidget {
   const _OrdersPage();
 
+  String _title(dynamic value) => (value ?? 'Pending').toString().replaceAll('_', ' ')
+      .split(' ').map((v) => v.isEmpty ? v : '${v[0].toUpperCase()}${v.substring(1)}').join(' ');
+
+  String _date(dynamic value) {
+    final d = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (d == null) return 'Date Not Available';
+    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
+    return '${d.day} ${m[d.month-1]} ${d.year} • ${h}:${d.minute.toString().padLeft(2,'0')} ${d.hour >= 12 ? 'PM' : 'AM'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your Orders', subtitle: 'Sign In To View Your Purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select('id,status,subtotal,created_at,payment_status,payment_method,seller_order_fulfillments(status,seller_profiles(store_name)),delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),return_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)').order('created_at', ascending: false),
+      future: Supabase.instance.client.from('orders').select(
+        'id,status,subtotal,created_at,payment_status,payment_method,delivery_address,'
+        'order_items(id,quantity,unit_price,products(name,unit,image_paths)),'
+        'seller_order_fulfillments(status,seller_profiles(store_name)),'
+        'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
+        'return_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
+      ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders Unavailable', subtitle: 'Please Try Again Later.');
         final rows = snapshot.data ?? [];
         if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No Orders Yet', subtitle: 'Your Purchases Will Appear Here.');
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: rows.length,
+        return ListView.separated(
+          padding: const EdgeInsets.all(14), itemCount: rows.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
             final row = rows[index];
-            return Card(child: ListTile(
-              title: Text('Order #${row['id'].toString().substring(0, 8)}'),
-              subtitle: Builder(builder: (context) {
-                final parts = row['seller_order_fulfillments'] is List ? row['seller_order_fulfillments'] as List : <dynamic>[];
-                final sellerStatus = parts.map((entry) {
-                  final item = entry is Map ? entry : <String, dynamic>{};
-                  final store = item['seller_profiles'] is Map ? item['seller_profiles'] as Map : <String, dynamic>{};
-                  return '${store['store_name'] ?? 'Seller'}: ${item['status'] ?? 'pending'}';
-                }).join(' • ');
-                final delivery = row['delivery_assignments'] is List ? row['delivery_assignments'] as List : <dynamic>[];
-                final assignment = delivery.isNotEmpty && delivery.first is Map ? delivery.first as Map : null;
-                final partner = assignment?['delivery_partner_profiles'] is Map ? assignment!['delivery_partner_profiles'] as Map : <String, dynamic>{};
-                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(sellerStatus.isEmpty ? row['status'].toString() : sellerStatus),
-                  Text('Order tracking',style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.primary)),
-                  Text('Order status: ${row['status'].toString().replaceAll('_',' ')}'),
-                  if ((row['shiprocket_shipments'] as List? ?? []).isNotEmpty)
-                    Builder(builder: (context) {
-                      final shipment = (row['shiprocket_shipments'] as List).first as Map;
-                      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const SizedBox(height: 8),
-                        Text('Delivery • ${shipment['courier_name'] ?? 'Courier Pending'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                        Text('AWB: ${shipment['awb_code'] ?? 'Being assigned'}'),
-                        Text('Status: ${shipment['current_status'] ?? 'Shipment created'}'),
-                        if (shipment['etd'] != null) Text('Expected delivery: ${shipment['etd']}'),
-                        TextButton.icon(
-                          onPressed: () => Navigator.push(context, MaterialPageRoute<void>(
-                            builder: (_) => _ShiprocketTrackingPage(orderId: row['id'].toString()),
-                          )),
-                          icon: const Icon(Icons.local_shipping_outlined),
-                          label: const Text('Track order'),
-                        ),
-                      ]);
-                    })
-                  else
-                    TextButton.icon(
-                      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Delivery Tracking Will Appear After The Seller Or Admin Creates A Shipment.')),
-                      ),
-                      icon: const Icon(Icons.local_shipping_outlined),
-                      label: const Text('Tracking not available yet'),
-                    ),
-                  if (assignment != null) Text('Delivery: ${assignment['status'].toString().replaceAll('_',' ')} • ${partner['full_name'] ?? 'Partner'}'),
-                  if (assignment != null) StreamBuilder<List<Map<String, dynamic>>>(
-                    stream: Supabase.instance.client.from('delivery_location_updates')
-                      .stream(primaryKey: ['id']).eq('assignment_id', assignment['id'].toString())
-                      .order('recorded_at', ascending: false),
-                    builder: (context, locationSnapshot) {
-                      final locations = locationSnapshot.data ?? [];
-                      if (locations.isEmpty) return const Text('Live location waiting for delivery partner…');
-                      final point = locations.first;
-                      final lat = (point['latitude'] as num).toDouble();
-                      final lng = (point['longitude'] as num).toDouble();
-                      return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-                        Text('Live GPS: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}'),
-                        TextButton(onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng'), mode: LaunchMode.externalApplication), child: const Text('Open map')),
-                      ]);
-                    },
-                  ),
-                ]);
-              }),
-              trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('₹${row['subtotal']}'),
-                if (row['status'] == 'delivered' && (row['return_requests'] as List? ?? []).isEmpty)
-                  TextButton(onPressed: () => _createReturnRequest(context, row['id'].toString()), child: const Text('Return')),
-                if ((row['return_requests'] as List? ?? []).isNotEmpty)
-                  Text('Return: ${(row['return_requests'] as List).first['status']}', style: const TextStyle(fontSize: 11)),
-              ]),
+            final items = row['order_items'] is List ? row['order_items'] as List : <dynamic>[];
+            final first = items.isNotEmpty && items.first is Map ? items.first as Map : <String,dynamic>{};
+            final product = first['products'] is Map ? first['products'] as Map : <String,dynamic>{};
+            final paths = product['image_paths'];
+            final image = paths is List && paths.isNotEmpty ? paths.first?.toString() : null;
+            final shipments = row['shiprocket_shipments'] as List? ?? [];
+            final delivery = row['delivery_assignments'] as List? ?? [];
+            final tracking = shipments.isNotEmpty
+              ? _title((shipments.first as Map)['current_status'] ?? 'Shipment Created')
+              : delivery.isNotEmpty ? 'Delivery ${_title((delivery.first as Map)['status'])}' : 'Delivery Tracking Not Available Yet';
+            return Card(clipBehavior: Clip.antiAlias, child: InkWell(
+              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _OrderDetailsPage(order: row))),
+              child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                  Text('Order #${row['id'].toString().substring(0,8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Chip(label: Text(_title(row['status']), style: const TextStyle(fontSize: 11)), visualDensity: VisualDensity.compact),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(11), child: SizedBox(width: 88,height: 88, child: image == null || image.isEmpty
+                    ? Container(color: Theme.of(context).colorScheme.surfaceContainerHighest, child: const Icon(Icons.agriculture_outlined,size:34))
+                    : Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.image_not_supported_outlined))))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(product['name']?.toString() ?? (items.length > 1 ? '${items.length} Products' : 'Product'), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800,fontSize:15)),
+                    if (first.isNotEmpty) Text('Qty: ${first['quantity']} ${product['unit'] ?? ''}',style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+                    if (items.length > 1) Text('+ ${items.length-1} More Item(s)',style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+                    const SizedBox(height:5),
+                    Text(_date(row['created_at']),style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+                  ])),
+                  Text('₹${(row['subtotal'] as num?)?.toStringAsFixed(2) ?? row['subtotal']}',style:const TextStyle(fontWeight:FontWeight.w900)),
+                ]),
+                const SizedBox(height: 11), const Divider(height: 1), const SizedBox(height: 8),
+                Row(children: [
+                  Icon(Icons.local_shipping_outlined,size:18,color:Theme.of(context).colorScheme.primary),
+                  const SizedBox(width:7), Expanded(child:Text(tracking,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant))),
+                  Text('View Details',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w800,fontSize:12)),
+                  Icon(Icons.chevron_right,color:Theme.of(context).colorScheme.primary,size:18),
+                ]),
+              ])),
             ));
           },
         );
@@ -1353,6 +1342,102 @@ class _OrdersPage extends StatelessWidget {
   }
 }
 
+class _OrderDetailsPage extends StatelessWidget {
+  const _OrderDetailsPage({required this.order});
+  final Map<String,dynamic> order;
+
+  String _title(dynamic v) => (v ?? 'Pending').toString().replaceAll('_',' ').split(' ')
+      .map((x)=>x.isEmpty?x:'${x[0].toUpperCase()}${x.substring(1)}').join(' ');
+  String _date(dynamic v) {
+    final d=DateTime.tryParse(v?.toString()??'')?.toLocal();
+    if(d==null)return 'Not Available';
+    const m=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    final h=d.hour%12==0?12:d.hour%12;
+    return '${d.day} ${m[d.month-1]} ${d.year} • ${h}:${d.minute.toString().padLeft(2,'0')} ${d.hour>=12?'PM':'AM'}';
+  }
+  Widget _section(BuildContext c,String title,Widget child)=>Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(title,style:TextStyle(fontSize:16,fontWeight:FontWeight.w900,color:Theme.of(c).colorScheme.primary)),
+    const SizedBox(height:12),child,
+  ])));
+  Widget _line(BuildContext c,String label,String value)=>Padding(padding:const EdgeInsets.only(bottom:9),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    SizedBox(width:112,child:Text(label,style:TextStyle(fontSize:12,color:Theme.of(c).colorScheme.onSurfaceVariant))),
+    Expanded(child:Text(value.isEmpty?'Not Available':value,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600))),
+  ]));
+
+  @override Widget build(BuildContext context) {
+    final items=order['order_items'] is List?order['order_items'] as List:<dynamic>[];
+    final address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{};
+    final sellers=order['seller_order_fulfillments'] as List? ?? [];
+    final shipments=order['shiprocket_shipments'] as List? ?? [];
+    final assignments=order['delivery_assignments'] as List? ?? [];
+    final returns=order['return_requests'] as List? ?? [];
+    final total=(order['subtotal'] as num?)?.toDouble()??0;
+    final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
+    final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
+    return Scaffold(appBar:AppBar(title:const Text('Order Details')),body:ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
+      _section(context,'Order Summary',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Order #${order['id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+        const SizedBox(height:8),
+        _line(context,'Order Date',_date(order['created_at'])),
+        _line(context,'Order Status',_title(order['status'])),
+        _line(context,'Payment Method',_title(order['payment_method'])),
+        _line(context,'Payment Status',_title(order['payment_status'])),
+      ])),
+      _section(context,'Products (${items.length})',Column(children:[
+        for(final raw in items) if(raw is Map) Builder(builder:(context){
+          final p=raw['products'] is Map?raw['products'] as Map:<String,dynamic>{};
+          final paths=p['image_paths'];final image=paths is List&&paths.isNotEmpty?paths.first?.toString():null;
+          final qty=(raw['quantity'] as num?)?.toDouble()??0;final price=(raw['unit_price'] as num?)?.toDouble()??0;
+          return Padding(padding:const EdgeInsets.only(bottom:13),child:Row(children:[
+            ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:76,height:76,child:image==null||image.isEmpty
+              ?Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.agriculture_outlined))
+              :Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.image_not_supported_outlined))))),
+            const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(p['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
+              Text('Qty: ${qty.toStringAsFixed(qty%1==0?0:2)} ${p['unit']??''}',style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text('₹${price.toStringAsFixed(2)} / Unit',style:TextStyle(fontSize:12,color:Theme.of(context).colorScheme.onSurfaceVariant)),
+            ])),Text('₹${(qty*price).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900)),
+          ]));
+        }),
+      ])),
+      _section(context,'Delivery Address',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        _line(context,'Name',address['recipient_name']?.toString()??''),
+        _line(context,'Phone',address['phone']?.toString()??''),
+        _line(context,'Address',addressLine),_line(context,'City',cityLine),
+        if(address['is_test_order']==true) const Text('TEST ORDER • DO NOT SHIP',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.w900)),
+      ])),
+      _section(context,'Delivery Tracking',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        _line(context,'Order Status',_title(order['status'])),
+        if(shipments.isEmpty) const Text('Tracking Will Appear After The Seller Or Admin Creates A Delivery Shipment.'),
+        for(final raw in shipments) if(raw is Map)...[
+          _line(context,'Courier',raw['courier_name']?.toString()??'Courier Pending'),
+          _line(context,'AWB Number',raw['awb_code']?.toString()??'Not Assigned'),
+          _line(context,'Delivery Status',_title(raw['current_status'])),
+          if(raw['etd']!=null)_line(context,'Expected Delivery',_date(raw['etd'])),
+          if(raw['tracking_url']!=null&&raw['tracking_url'].toString().isNotEmpty)
+            Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>launchUrl(Uri.parse(raw['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Open Delivery Tracking'))),
+        ],
+        for(final raw in assignments) if(raw is Map)...[
+          _line(context,'Delivery Partner',((raw['delivery_partner_profiles'] as Map?)?['full_name']??'Not Assigned').toString()),
+          _line(context,'Partner Status',_title(raw['status'])),
+          if(raw['proof_note']!=null)_line(context,'Delivery Note',raw['proof_note'].toString()),
+        ],
+      ])),
+      _section(context,'Seller Updates',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        if(sellers.isEmpty)const Text('Seller Has Not Updated This Order Yet.'),
+        for(final raw in sellers) if(raw is Map)_line(context,((raw['seller_profiles'] as Map?)?['store_name']??'Seller').toString(),_title(raw['status'])),
+      ])),
+      _section(context,'Price Details',Column(children:[
+        _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),const Divider(),
+        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
+      ])),
+      if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
+        for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
+      ])),
+      if(order['status']=='delivered'&&returns.isEmpty)FilledButton.icon(onPressed:()=>_createReturnRequest(context,order['id'].toString()),icon:const Icon(Icons.assignment_return_outlined),label:const Text('Request Return')),
+    ]));
+  }
+}
 
 class _ShiprocketTrackingPage extends StatelessWidget {
   const _ShiprocketTrackingPage({required this.orderId});
