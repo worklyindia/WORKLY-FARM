@@ -19,4 +19,4 @@ for folder, size in [
     destination = Path("android/app/src/main/res") / folder / "ic_launcher.png"
     destination.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(destination)
-print("WORKLY FARM launcher icons generated.")
+print("WORKLY MART launcher icons generated.")
