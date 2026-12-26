@@ -159,10 +159,24 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   @override void dispose(){name.dispose();description.dispose();price.dispose();stock.dispose();super.dispose();}
   Future<void> load()async{try{final c=await db.from('categories').select('id,name').eq('is_active',true).order('sort_order');if(mounted)setState(() { categories=List<Map<String,dynamic>>.from(c); loading=false; });}catch(e){if(mounted)setState(()=>loading=false);}}
   Future<XFile?> cropPhoto(XFile file)async{
-    try{
-      final cropped=await ImageCropper().cropImage(sourcePath:file.path,aspectRatio:const CropAspectRatio(ratioX:1,ratioY:1),compressQuality:82,maxWidth:1200,maxHeight:1200,uiSettings:[AndroidUiSettings(toolbarTitle:'Crop Product Photo',lockAspectRatio:true,initAspectRatio:CropAspectRatioPreset.square)]);
-      return cropped==null?file:XFile(cropped.path);
-    }on PlatformException{return file;}catch(_){return file;}
+    final cropped=await ImageCropper().cropImage(
+      sourcePath:file.path,
+      aspectRatio:const CropAspectRatio(ratioX:1,ratioY:1),
+      compressFormat:ImageCompressFormat.jpg,
+      compressQuality:82,
+      maxWidth:1200,
+      maxHeight:1200,
+      uiSettings:[AndroidUiSettings(
+        toolbarTitle:'Crop Product Photo',
+        toolbarColor:const Color(0xFF0E1013),
+        toolbarWidgetColor:const Color(0xFFF2F2EF),
+        backgroundColor:const Color(0xFF0E1013),
+        activeControlsWidgetColor:const Color(0xFF98D8A7),
+        lockAspectRatio:true,
+        initAspectRatio:CropAspectRatioPreset.square,
+      )],
+    );
+    return cropped==null?null:XFile(cropped.path);
   }
   Future<void> pickImages()async{
     if(pickingMedia)return;
@@ -170,7 +184,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(remaining<=0){_note('Maximum 5 product photos allowed. Remove a photo to add another.');return;}
     setState(()=>pickingMedia=true);
     try{
-      final files=await ImagePicker().pickMultiImage(imageQuality:82,maxWidth:1600,maxHeight:1600);
+      final files=await ImagePicker().pickMultiImage(imageQuality:82,maxWidth:1600,maxHeight:1600,requestFullMetadata:false);
       if(files.isEmpty)return;
       for(final file in files.take(remaining)){final cropped=await cropPhoto(file);if(cropped!=null)photos.add(_SellerPhoto(file:cropped));}
       if(mounted)setState((){});
@@ -182,7 +196,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(pickingMedia)return;
     setState(()=>pickingMedia=true);
     try{
-      final file=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600,maxHeight:1600);
+      final file=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600,maxHeight:1600,requestFullMetadata:false);
       if(file==null)return;
       final cropped=await cropPhoto(file);
       if(cropped!=null&&mounted)setState(()=>photos[index]=_SellerPhoto(file:cropped));
@@ -278,7 +292,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(newVideo!=null)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.video_file_outlined),title:Text(newVideo!.name,maxLines:1,overflow:TextOverflow.ellipsis),subtitle:const Text('New video selected')),
     if(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo&&newVideo==null)const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.video_library_outlined),title:Text('Existing Product Video'),subtitle:Text('Video is saved with this product')),
     SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:pickingMedia?null:()=>pickVideo(replace:(newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))),icon:const Icon(Icons.video_library_outlined),label:Text((newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))?'Replace Video':'Add Video'))),
-    if(newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>setState((){newVideo=null;removeVideo=true;}),icon:const Icon(Icons.delete_outline),label:const Text('Delete'))),
+    if(newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))Center(child:TextButton.icon(onPressed:()=>setState((){newVideo=null;removeVideo=true;}),icon:const Icon(Icons.delete_outline),label:const Text('Delete'))),
     const SizedBox(height:12),TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Price (₹)',border:OutlineInputBorder())),
     const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
     const SizedBox(height:12),FilledButton.icon(onPressed:saving?null:save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving...':'Save product')),
