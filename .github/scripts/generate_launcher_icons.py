@@ -8,7 +8,7 @@ source = Image.open(BytesIO(urlopen(LOGO_URL, timeout=30).read())).convert("RGBA
 
 # Remove only a near-white background connected to the image edges. This keeps
 # white details inside the shopping-bag artwork intact.
-rgb = source.convert("RGB)
+rgb = source.convert("RGB")
 for point in [(0, 0), (rgb.width - 1, 0), (0, rgb.height - 1), (rgb.width - 1, rgb.height - 1)]:
     px = rgb.getpixel(point)
     if min(px) >= 232 and max(px) - min(px) <= 22:
