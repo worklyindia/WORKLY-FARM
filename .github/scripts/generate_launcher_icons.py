@@ -38,7 +38,8 @@ for folder, size in [
     mark = source.copy()
     mark.thumbnail((int(size * 0.96), int(size * 0.96)), Image.Resampling.LANCZOS)
     canvas.alpha_composite(mark, ((size - mark.width) // 2, (size - mark.height) // 2))
-    destination = Path("android/app/src/main/res") / folder / "ic_launcher.png"
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(destination)
+    destination = Path("android/app/src/main/res") / folder
+    destination.mkdir(parents=True, exist_ok=True)
+    canvas.save(destination / "ic_launcher.png")
+    canvas.save(destination / "ic_launcher_foreground.png")
 print("WORKLY MART launcher icons generated with trimmed transparent margins.")
