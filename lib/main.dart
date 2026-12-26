@@ -42,15 +42,12 @@ class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
-class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProviderStateMixin{
+class _RevosHomePageState extends State<RevosHomePage>{
   int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;List<Map<String,dynamic>> categoryRows=[];
-  late final AnimationController _headerAnimation;
   @override void initState(){
     super.initState();
-    _headerAnimation=AnimationController(vsync:this,duration:const Duration(milliseconds:2600))..repeat();
     _load();
   }
-  @override void dispose(){_headerAnimation.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured)return;setState(()=>loading=true);
     try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
@@ -88,41 +85,21 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
-      AnimatedBuilder(
-        animation:_headerAnimation,
-        builder:(context,child)=>SizedBox(
-            width:42,height:42,
-            child:child,
-          ),
-        child:ClipRRect(
-          borderRadius:BorderRadius.circular(10),
-          child:Image.network(
-            'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png',
-            fit:BoxFit.contain,width:38,height:38,
-            errorBuilder:(_,__,___)=>const Icon(Icons.agriculture,color:Color(0xFF176B3A),size:29),
-          ),
+      SizedBox(
+        width:58,height:58,
+        child:Image.network(
+          'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png',
+          fit:BoxFit.contain,
+          errorBuilder:(_,__,___)=>const Icon(Icons.shopping_bag_outlined,color:Color(0xFF176B3A),size:38),
         ),
       ),
-      const SizedBox(width:9),
-      Expanded(child:AnimatedBuilder(
-        animation:_headerAnimation,
-        builder:(context,child)=>Opacity(
-          opacity:.92+(.08*_headerAnimation.value),
-          child:child,
-        ),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-          ShaderMask(
-            shaderCallback:(bounds)=>LinearGradient(
-              colors:const [Color(0xFF1557D5),Color(0xFFFFD12E),Color(0xFFF28C28),Color(0xFF1557D5)],
-              stops:[0,.35+.2*_headerAnimation.value,.65+.2*_headerAnimation.value,1],
-            ).createShader(bounds),
-            child:const Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
-              style:TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w900,letterSpacing:.25)),
-          ),
-          Text('Everything You Need, All In One Place.',maxLines:1,overflow:TextOverflow.ellipsis,
-            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:10,fontWeight:FontWeight.w500)),
-        ]),
-      )),
+      const SizedBox(width:10),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+          style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:19,fontWeight:FontWeight.w800,letterSpacing:.1)),
+        Text('Shop Everything',maxLines:1,overflow:TextOverflow.ellipsis,
+          style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
+      ])),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       ]))),
