@@ -91,6 +91,21 @@ jobs:
           python3 -m venv .icon-venv
           .icon-venv/bin/pip install pillow
           .icon-venv/bin/python .github/scripts/generate_launcher_icons.py
+      - name: Remove adaptive launcher icon tile background
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/res/values/colors.xml')
+          if p.exists():
+              s = p.read_text()
+              import re
+              s, count = re.subn(r'(<color name="ic_launcher_background">)[^<]*(</color>)', r'\\g<1>#00000000\\g<2>', s)
+              if count:
+                  p.write_text(s)
+                  print('Set adaptive launcher background to transparent')
+              else:
+                  print('No generated adaptive icon background color to change')
+          PY
       - run: flutter pub get
       - name: Patch image_cropper Android library compile SDK
         run: |
