@@ -1,0 +1,292 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const base = "https://apiv2.shiprocket.in/v1/external";
+
+async function getToken() {
+  const email = Deno.env.get("SHIPROCKET_API_EMAIL");
+  const password = Deno.env.get("SHIPROCKET_API_PASSWORD");
+  if (!email || !password) throw new Error("Shiprocket API email/password secrets are missing.");
+  const response = await fetch(base + "/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = await response.json();
+  if (!response.ok || !data.token) throw new Error(data.message || "Shiprocket authentication failed.");
+  return data.token as string;
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const anon = Deno.env.get("SUPABASE_ANON_KEY")!;
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const authorization = req.headers.get("Authorization");
+    if (!authorization) return json({ error: "Sign in required" }, 401);
+
+    const caller = createClient(url, anon, {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false },
+    });
+    const { data: authData, error: authError } = await caller.auth.getUser();
+    if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
+
+    const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: profile } = await db.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
+    if (profile?.role !== "admin") return json({ error: "Admin access required" }, 403);
+
+    const body = await req.json();
+    const action = String(body.action || "");
+    const orderId = String(body.order_id || "");
+    if (!["create_shipment", "refresh_tracking", "request_pickup"].includes(action) || !orderId) {
+      return json({ error: "Unsupported action or missing order_id" }, 400);
+    }
+    if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
+      return json({ connected: false, code: "SHIPROCKET_NOT_CONFIGURED", error: "Add Shiprocket API credentials in Supabase Edge Function Secrets." }, 409);
+    }
+
+    const token = await getToken();
+    const call = async (path: string, method = "GET", payload?: unknown) => {
+      const response = await fetch(base + path, {
+        method,
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || JSON.stringify(data.errors || data) || "Shiprocket request failed.");
+      return data;
+    };
+
+    const { data: order, error: orderError } = await db.from("orders")
+      .select("id,customer_id,subtotal,delivery_address,payment_method,created_at")
+      .eq("id", orderId).maybeSingle();
+    if (orderError || !order) return json({ error: "Order not found" }, 404);
+
+    const { data: items, error: itemsError } = await db.from("order_items")
+      .select("quantity,unit_price,seller_id,products(id,name)")
+      .eq("order_id", orderId);
+    if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
+
+    const groups = new Map<string, any[]>();
+    for (const item of items) {
+      const sellerId = item.seller_id || item.products?.seller_id;
+      if (!sellerId) throw new Error("A product has no seller assigned; pickup cannot be determined.");
+      groups.set(sellerId, [...(groups.get(sellerId) || []), item]);
+    }
+
+    const { data: customer } = await db.from("profiles").select("full_name,phone")
+      .eq("id", order.customer_id).maybeSingle();
+    const { data: customerAuth } = await db.auth.admin.getUserById(order.customer_id);
+    const address = order.delivery_address || {};
+    const missing = ["name", "phone", "address", "state", "pincode"]
+      .filter((key) => !String(address[key] || "").trim());
+    if (!String(address.city || address.district || "").trim()) missing.push("city/district");
+    if (missing.length) return json({ error: "Customer delivery address missing: " + missing.join(", ") }, 422);
+
+    if (action === "create_shipment") {
+      const results = [];
+      for (const [sellerId, sellerItems] of groups) {
+        const { data: seller } = await db.from("seller_profiles")
+          .select("id,store_name,pickup_contact_name,pickup_phone,pickup_email,pickup_address_line1,pickup_address_line2,pickup_landmark,pickup_city,pickup_district,pickup_state,pickup_pincode,shiprocket_pickup_location_name,pickup_address_verified")
+          .eq("id", sellerId).maybeSingle();
+        if (!seller) throw new Error("Seller pickup profile not found: " + sellerId);
+
+        const { data: existing } = await db.from("shiprocket_shipments").select("*")
+          .eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
+        if (existing?.shipment_id) {
+          results.push(existing);
+          continue;
+        }
+
+        const contact = String(seller.pickup_contact_name || "").trim();
+        const pickupPhone = String(seller.pickup_phone || "").trim();
+        const line1 = String(seller.pickup_address_line1 || "").trim();
+        const line2 = String(seller.pickup_address_line2 || seller.pickup_landmark || "").trim();
+        const pickupCity = String(seller.pickup_city || seller.pickup_district || "").trim();
+        const pickupState = String(seller.pickup_state || "").trim();
+        const pickupPin = String(seller.pickup_pincode || "").trim();
+        const pickupEmail = String(seller.pickup_email || "").trim();
+        const pickupAddress = [line1, line2].filter(Boolean).join(", ");
+        if (!contact || !/^[6-9][0-9]{9}$/.test(pickupPhone) || pickupAddress.length < 10 ||
+            pickupCity.length < 2 || !pickupState || !/^\d{6}$/.test(pickupPin) ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pickupEmail)) {
+          throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
+        }
+
+        const packageLength = Number(Deno.env.get("SHIPROCKET_PACKAGE_LENGTH_CM") || "");
+        const packageBreadth = Number(Deno.env.get("SHIPROCKET_PACKAGE_BREADTH_CM") || "");
+        const packageHeight = Number(Deno.env.get("SHIPROCKET_PACKAGE_HEIGHT_CM") || "");
+        const packageWeight = Number(Deno.env.get("SHIPROCKET_PACKAGE_WEIGHT_KG") || "");
+        if (![packageLength, packageBreadth, packageHeight, packageWeight].every((value) => Number.isFinite(value) && value > 0.5)) {
+          throw new Error("Set valid SHIPROCKET_PACKAGE_LENGTH_CM, BREADTH_CM, HEIGHT_CM and WEIGHT_KG secrets before creating shipments.");
+        }
+
+        const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
+        const needsPickupRegistration = seller.pickup_address_verified !== true;
+        const customerName = String(address.name || customer?.full_name || "WORKLY FARM Customer").trim();
+        const nameParts = customerName.split(/\s+/);
+        const shiprocketOrderRef = "WF" + orderId.replaceAll("-", "").slice(0, 12) + sellerId.replaceAll("-", "").slice(0, 6);
+
+        const payload: Record<string, unknown> = {
+          mode: "Surface",
+          request_pickup: true,
+          print_label: true,
+          generate_manifest: true,
+          order_id: shiprocketOrderRef,
+          order_date: new Date(order.created_at).toISOString().slice(0, 16).replace("T", " "),
+          pickup_location: pickupName,
+          billing_customer_name: nameParts[0] || customerName,
+          billing_last_name: nameParts.slice(1).join(" ") || "-",
+          billing_address: String(address.address),
+          billing_address_2: String(address.address2 || address.landmark || ""),
+          billing_city: String(address.city || address.district),
+          billing_state: String(address.state),
+          billing_country: "India",
+          billing_pincode: String(address.pincode),
+          billing_email: String(address.email || customerAuth.user?.email || ""),
+          billing_phone: String(address.phone || customer?.phone || ""),
+          shipping_is_billing: "1",
+          order_items: sellerItems.map((item: any, index: number) => ({
+            name: item.products?.name || "Farm product",
+            sku: String(item.products?.id || ("WF-" + index)),
+            units: Math.max(1, Math.ceil(Number(item.quantity || 1))),
+            selling_price: Number(item.unit_price),
+            discount: "0",
+          })),
+          payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
+          sub_total: Math.round(sellerItems.reduce((sum: number, item: any) =>
+            sum + Number(item.unit_price) * Number(item.quantity), 0)),
+          length: packageLength,
+          breadth: packageBreadth,
+          height: packageHeight,
+          weight: packageWeight,
+        };
+
+        if (needsPickupRegistration) {
+          payload.vendor_details = {
+            email: pickupEmail,
+            phone: pickupPhone,
+            name: contact,
+            address: pickupAddress,
+            address_2: line2,
+            city: pickupCity,
+            state: pickupState,
+            country: "India",
+            pin_code: Number(pickupPin),
+            pickup_location: pickupName,
+          };
+        }
+
+        const created = await call("/shipments/create/forward-shipment", "POST", payload);
+        const shipmentData = created.payload || created.data?.payload || created;
+        const shipmentId = shipmentData.shipment_id;
+        if (!shipmentId) throw new Error(shipmentData.message || "Shiprocket did not return a shipment ID.");
+        const awb = shipmentData.awb_code || null;
+        const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
+        const pickupAdded = shipmentData.pickup_location_added === 1 || shipmentData.pickup_location_added === true;
+        if (needsPickupRegistration && (pickupAdded || shipmentData.order_created === 1 || created.status === 1)) {
+          await db.from("seller_profiles").update({
+            shiprocket_pickup_location_name: pickupName,
+            pickup_address_verified: true,
+          }).eq("id", sellerId);
+        }
+
+        const row = {
+          order_id: orderId,
+          seller_id: sellerId,
+          shiprocket_order_id: String(shipmentData.order_id || ""),
+          shipment_id: String(shipmentId),
+          awb_code: awb ? String(awb) : null,
+          // Do not persist a quote or undocumented Shiprocket field as final billed freight.
+          delivery_charge: null,
+          courier_name: shipmentData.courier_name || null,
+          tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
+          label_url: shipmentData.label_url || null,
+          manifest_url: shipmentData.manifest_url || null,
+          current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
+          raw_tracking: { create: created, tracking },
+          updated_at: new Date().toISOString(),
+        };
+        const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
+          .upsert(row, { onConflict: "order_id,seller_id" }).select().single();
+        if (saveError) throw saveError;
+        results.push(saved);
+      }
+      return json({ connected: true, shipments: results });
+    }
+
+    const sellerId = String(body.seller_id || "");
+    let query = db.from("shiprocket_shipments").select("*").eq("order_id", orderId);
+    if (sellerId) query = query.eq("seller_id", sellerId);
+    const { data: shipments, error: shipmentError } = await query;
+    if (shipmentError) throw shipmentError;
+    if (!shipments?.length) return json({ error: "No Shiprocket shipments found" }, 404);
+
+    const results = [];
+    for (const shipment of shipments) {
+      if (action === "request_pickup") {
+        if (!shipment.awb_code) {
+          results.push({ id: shipment.id, error: "AWB is not assigned yet" });
+          continue;
+        }
+        const pickup = await call("/courier/generate/pickup", "POST", { shipment_id: [Number(shipment.shipment_id)] });
+        const manifest = await call("/manifests/generate", "POST", { shipment_id: [Number(shipment.shipment_id)] });
+        const { data: updated, error } = await db.from("shiprocket_shipments")
+          .update({
+            current_status: "PICKUP SCHEDULED",
+            manifest_url: manifest.manifest_url || shipment.manifest_url,
+            raw_tracking: { previous: shipment.raw_tracking, pickup, manifest },
+            updated_at: new Date().toISOString(),
+          }).eq("id", shipment.id).select().single();
+        if (error) throw error;
+        results.push(updated);
+        continue;
+      }
+
+      if (!shipment.awb_code) {
+        results.push({ id: shipment.id, error: "AWB is not assigned yet" });
+        continue;
+      }
+      const tracking = await call("/courier/track/awb/" + encodeURIComponent(shipment.awb_code));
+      const trackingData = tracking.tracking_data || {};
+      const status = trackingData.shipment_status || trackingData.current_status || shipment.current_status;
+      // Shipment detail is not a verified final freight invoice.
+      // Keep charge pending until reconciled against the Shiprocket bill.
+      const deliveryCharge: number | null = null;
+      const { data: updated, error } = await db.from("shiprocket_shipments")
+        .update({
+          current_status: String(status),
+          current_status_id: trackingData.shipment_status_id || trackingData.current_status_id || null,
+          etd: trackingData.etd || null,
+          tracking_url: trackingData.track_url || shipment.tracking_url,
+          ...(deliveryCharge === null ? {} : { delivery_charge: deliveryCharge }),
+          raw_tracking: { tracking, charge_reconciliation: "pending_verified_invoice" },
+          updated_at: new Date().toISOString(),
+        }).eq("id", shipment.id).select().single();
+      if (error) throw error;
+      if (["delivered", "delivery completed", "successfully delivered"].includes(String(status).toLowerCase())) {
+        const { error: settlementError } = await db.rpc("settle_seller_wallet_for_shipment", {
+          p_shipment_id: shipment.id,
+          p_delivery_charge: null,
+        });
+        if (settlementError) throw settlementError;
+      }
+      results.push(updated);
+    }
+    return json({ connected: true, shipments: results });
+  } catch (error) {
+    console.error("shiprocket-api", error);
+    return json({ error: error instanceof Error ? error.message : "Shiprocket request failed" }, 500);
+  }
+});

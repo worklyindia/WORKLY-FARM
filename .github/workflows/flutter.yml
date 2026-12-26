@@ -21,6 +21,50 @@ jobs:
           channel: stable
       - name: Generate Android platform scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
+      - name: Add OkHttp required by UCrop image cropper
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle.kts')
+          if not p.exists():
+              p = Path('android/app/build.gradle')
+          if not p.exists():
+              raise SystemExit('Generated Android app Gradle file was not found')
+          s = p.read_text()
+          dependency = 'implementation("com.squareup.okhttp3:okhttp:4.12.0")'
+          if dependency not in s:
+              match = re.search(r'(?m)^\s*dependencies\s*\{', s)
+              if match:
+                  insert_at = match.end()
+                  s = s[:insert_at] + '\n    ' + dependency + s[insert_at:]
+              else:
+                  s = s.rstrip() + '\n\ndependencies {\n    ' + dependency + '\n}\n'
+              p.write_text(s)
+          print(f'Configured OkHttp 4.12.0 for UCrop in {p}')
+          PY
+      - name: Set Android compile SDK 36 for current AndroidX dependencies
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          candidates = [Path('android/app/build.gradle.kts'), Path('android/app/build.gradle')]
+          found = False
+          for p in candidates:
+              if not p.exists():
+                  continue
+              s = p.read_text()
+              updated = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', s)
+              updated = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', updated)
+              if updated != s:
+                  p.write_text(updated)
+                  found = True
+                  print(f'Updated {p} to compileSdk 36')
+              elif re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?36', s):
+                  found = True
+          if not found:
+              raise SystemExit('Could not find generated Android compileSdk setting')
+          PY
       - name: Set Android app label and permissions
         run: |
           python3 - <<'PY'
@@ -31,8 +75,16 @@ jobs:
               i = s.find('>') + 1
               s = s[:i] + '\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n' + s[i:]
           s = s.replace('android:label="workly_farm"', 'android:label="Workly Farm"')
-          s = s.replace('android:label="Workly Farm"', 'android:label="Workly Farm"')
+          if 'com.yalantis.ucrop.UCropActivity' not in s:
+              activity = '''
+                  <activity
+                      android:name="com.yalantis.ucrop.UCropActivity"
+                      android:screenOrientation="portrait"
+                      android:theme="@style/Theme.AppCompat.Light.NoActionBar" />
+              '''
+              s = s.replace('</application>', activity + '\n    </application>')
           p.write_text(s)
+          print('Configured UCropActivity for edge-to-edge compatible image_cropper 10')
           PY
       - name: Apply WORKLY FARM launcher logo
         run: |
@@ -40,6 +92,30 @@ jobs:
           .icon-venv/bin/pip install pillow
           .icon-venv/bin/python .github/scripts/generate_launcher_icons.py
       - run: flutter pub get
+      - name: Patch image_cropper Android library compile SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          roots = list(Path.home().glob('.pub-cache/hosted/pub.dev/image_cropper-*/android'))
+          if not roots:
+              raise SystemExit('image_cropper Android module not found in pub cache')
+          changed = False
+          for root in roots:
+              for p in [root/'build.gradle', root/'build.gradle.kts']:
+                  if not p.exists():
+                      continue
+                  s = p.read_text()
+                  updated = re.sub(r'(compileSdkVersion\s+|compileSdk\s*=\s*)33\b', r'\g<1>36', s)
+                  if updated == s and re.search(r'compileSdk(?:Version)?\s*(?:=\s*)?33\b', s):
+                      raise SystemExit(f'Could not patch compileSdk in {p}')
+                  if updated != s:
+                      p.write_text(updated)
+                      changed = True
+                      print(f'Patched {p} to compile SDK 36')
+          if not changed:
+              print('image_cropper already uses compile SDK 34 or later')
+          PY
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build release APK (retry transient Maven rate limits)
