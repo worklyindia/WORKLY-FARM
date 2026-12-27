@@ -1113,7 +1113,7 @@ class _CartPageState extends State<_CartPage> {
   Future<List<Map<String, dynamic>>> _loadCart() async {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) return [];
     final rows = await Supabase.instance.client.from('cart_items')
-        .select('id,quantity,products(name,price,unit)').order('created_at', ascending: false);
+        .select('id,quantity,products(name,price,unit,image_paths,categories(name))').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
   void _refresh() { if (mounted) setState(() => cartFuture = _loadCart()); }
@@ -1240,16 +1240,34 @@ class _CartPageState extends State<_CartPage> {
               final row = rows[i];
               final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
               final q = (row['quantity'] as num?) ?? 1;
-              return Card(child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.grass)),
-                title: Text(p['name']?.toString() ?? 'Farm product'),
-                subtitle: Text('₹${p['price'] ?? 0} / ${p['unit'] ?? 'unit'}'),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q - 1), icon: const Icon(Icons.remove_circle_outline)),
-                  Center(child: Text(q.toString())),
-                  IconButton(onPressed: () => _changeQuantity(row['id'].toString(), q + 1), icon: const Icon(Icons.add_circle_outline)),
-                ]),
-              ));
+              return Card(elevation:0,clipBehavior:Clip.antiAlias,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+                  side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),
+                child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
+                  ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(width:88,height:92,
+                    child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
+                      ?Image.network((p['image_paths'] as List).first.toString(),fit:BoxFit.cover,
+                        errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
+                          child:const Icon(Icons.image_not_supported_outlined,size:30)))
+                      :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
+                        child:const Icon(Icons.shopping_bag_outlined,size:30)))),
+                  const SizedBox(width:12),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,
+                      style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+                    const SizedBox(height:5),
+                    Text('₹${p['price']??0} / ${p['unit']??'unit'}',
+                      style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+                    const SizedBox(height:8),
+                    Row(children:[
+                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q-1),
+                        icon:const Icon(Icons.remove_circle_outline)),
+                      Text(q.toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q+1),
+                        icon:const Icon(Icons.add_circle_outline)),
+                    ]),
+                  ])),
+                ])));
             },
           )),
           SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
