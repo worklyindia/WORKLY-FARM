@@ -611,13 +611,13 @@ class _SearchProductsPageState extends State<SearchProductsPage> {
         final found=rows.map((r)=>FarmProduct.fromMap(r)).toList();
         final names=<String>{};
         for(final p in found){if(p.name.toLowerCase().contains(term.toLowerCase())) names.add(p.name);}
-        if(mounted && term==query)setState(()=>results=found,suggestions=names.take(8).toList());
+        if(mounted && term==query)setState((){results=found;suggestions=names.take(8).toList();});
       } else {
         final found=widget.products.where((p)=>
           p.name.toLowerCase().contains(term.toLowerCase()) ||
           p.category.toLowerCase().contains(term.toLowerCase()) ||
           (p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
-        if(mounted && term==query)setState(()=>results=found,suggestions=found.map((p)=>p.name).toSet().take(8).toList());
+        if(mounted && term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
       }
     } catch (_) {
       final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase()) ||
