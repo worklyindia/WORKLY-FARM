@@ -45,7 +45,7 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=demoProducts;List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   @override void initState(){
     super.initState();
     _load();
@@ -101,7 +101,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),_OrdersPage(key:ValueKey('orders-tab-$tab')),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
+      body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),_OrdersPage(),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
       bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
@@ -834,7 +834,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
   String category = 'All';
   String query = '';
   bool loading = false;
-  List<FarmProduct> products = demoProducts;
+  List<FarmProduct> products = [];
   final categories = const ['All', 'Grains', 'Pulses', 'Vegetables', 'Fruits', 'Oilseeds', 'Spices'];
 
   @override
