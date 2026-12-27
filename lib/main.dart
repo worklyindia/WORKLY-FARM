@@ -659,7 +659,13 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
     final colors=Theme.of(context).colorScheme;
     return Scaffold(appBar:AppBar(
       leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.of(context).pop()),
-      title:const Text('Search Products',style:TextStyle(fontWeight:FontWeight.w800))),
+      title:const Text('Search Products',style:TextStyle(fontWeight:FontWeight.w800)),
+      actions:[
+        IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),
+          icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
+        IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),
+          icon:const Icon(Icons.shopping_cart_outlined),tooltip:'Cart'),
+      ]),
       body:Column(children:[
         Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:TextField(
           controller:controller,focusNode:focusNode,textInputAction:TextInputAction.search,
@@ -677,42 +683,33 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         if(query.isEmpty)const Expanded(child:Center(child:Text('Search Products',style:TextStyle(fontWeight:FontWeight.w600)))),
         if(query.isNotEmpty)Expanded(child:loading&&results.isEmpty?const Center(child:CircularProgressIndicator()):
           results.isEmpty?const Center(child:Text('No Products Found')):
-          GridView.builder(padding:const EdgeInsets.fromLTRB(12,12,12,24),itemCount:results.length,
-            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70),
+          GridView.builder(padding:const EdgeInsets.fromLTRB(16,0,16,20),itemCount:results.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.78),
             itemBuilder:(context,index){
-              final p=results[index];final price=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
-              return InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
-                builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))),
-                borderRadius:BorderRadius.circular(18),
-                child:Container(clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:colors.surface,
-                  borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor)),
+              final p=results[index];
+              return Card(color:colors.surface,elevation:0,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),
+                  side:const BorderSide(color:Color(0xFFE9ECE7))),clipBehavior:Clip.antiAlias,
+                child:InkWell(
+                  onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
+                    builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))),
                   child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Expanded(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,alignment:Alignment.center,
-                      child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:52)):
-                        Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
-                          errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:52))))),
-                    Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                      Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
-                      if(p.sellerName!=null||p.sellerLogoUrl!=null)...[
-                        const SizedBox(height:5),Row(children:[
-                          CircleAvatar(radius:10,backgroundColor:colors.surfaceContainerHighest,
-                            backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,
-                            child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:12)),
-                          const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,
-                            style:TextStyle(fontSize:10,color:colors.onSurfaceVariant))),
-                        ]),
-                      ],
-                      const SizedBox(height:4),Text('₹${price.toStringAsFixed(2)} / ${p.unit}',
-                        style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-                      if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',
-                        style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
-                      const SizedBox(height:7),SizedBox(width:double.infinity,height:32,child:OutlinedButton(
-                        onPressed:()=>widget.onAdd(p),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),
-                          side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),
-                        child:const Text('Add to cart',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800)))),
+                    Expanded(child:Container(width:double.infinity,color:const Color(0xFFEFF5EC),
+                      child:p.imageUrl==null?Center(child:Text(p.emoji,style:const TextStyle(fontSize:58))):
+                        Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,
+                          errorBuilder:(_,__,___)=>Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)))))),
+                    Padding(padding:const EdgeInsets.fromLTRB(12,10,12,12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(p.tag,style:const TextStyle(color:Color(0xFF39834C),fontSize:11,fontWeight:FontWeight.w700)),
+                      const SizedBox(height:4),
+                      Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800)),
+                      const SizedBox(height:5),
+                      Text('₹${p.price} / ${p.unit}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),
+                      const SizedBox(height:8),
+                      SizedBox(width:double.infinity,child:FilledButton.tonal(
+                        onPressed:()=>widget.onAdd(p),child:const Text('Add to cart'))),
                     ])),
-                  ])),
-              );
+                  ]),
+                ));
             })),
       ]));
   }
