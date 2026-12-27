@@ -219,15 +219,18 @@ class _RevosHomePageState extends State<RevosHomePage>{
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    alignment: Alignment.center,
-                    child: p.imageUrl == null
-                      ? Text(p.emoji, style: const TextStyle(fontSize: 52))
-                      : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
-                  ),
+                  child: Stack(children: [
+                    Positioned.fill(child: Container(
+                      width: double.infinity,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      alignment: Alignment.center,
+                      child: p.imageUrl == null
+                        ? Text(p.emoji, style: const TextStyle(fontSize: 52))
+                        : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
+                    )),
+                    Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
+                  ]),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
@@ -391,13 +394,9 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
               Positioned.fill(child:_MarketplaceProductCard(product:p,
                 onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))),
                 onAdd:()=>_add(p))),
-              Positioned(right:6,top:6,child:Material(color:Colors.white.withOpacity(.94),shape:const CircleBorder(),
-                child:IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:36,height:36),
-                  onPressed:()async{
-                    await Supabase.instance.client.from('product_favorites').delete()
-                      .eq('user_id',Supabase.instance.client.auth.currentUser!.id).eq('product_id',p.id!);
-                    if(mounted)setState(()=>saved=_load());
-                  },icon:const Icon(Icons.favorite,color:Colors.red,size:19)))),
+              Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
+                if(mounted)setState(()=>saved=_load());
+              })),
             ]);
           });
       }));
@@ -717,6 +716,62 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   }
 }
 
+class _ProductFavoriteButton extends StatefulWidget {
+  const _ProductFavoriteButton({required this.product,this.onChanged});
+  final FarmProduct product;
+  final VoidCallback? onChanged;
+  @override State<_ProductFavoriteButton> createState()=>_ProductFavoriteButtonState();
+}
+
+class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
+  bool favorite=false,loading=true,saving=false;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load() async {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null||widget.product.id==null){if(mounted)setState(()=>loading=false);return;}
+    try{
+      final row=await Supabase.instance.client.from('product_favorites').select('product_id')
+        .eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
+      if(mounted)setState(()=>favorite=row!=null);
+    }catch(_){}
+    if(mounted)setState(()=>loading=false);
+  }
+  Future<void> _toggle() async {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null){
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign In To Save Products To Wishlist.')));
+      return;
+    }
+    if(widget.product.id==null||saving)return;
+    final next=!favorite;
+    setState(()=>saving=true);
+    try{
+      final db=Supabase.instance.client;
+      if(next){
+        await db.from('product_favorites').upsert({'user_id':user.id,'product_id':widget.product.id},onConflict:'user_id,product_id');
+      }else{
+        await db.from('product_favorites').delete().eq('user_id',user.id).eq('product_id',widget.product.id!);
+      }
+      if(mounted){
+        setState(()=>favorite=next);
+        widget.onChanged?.call();
+      }
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Wishlist Update Failed: $e')));
+    }finally{if(mounted)setState(()=>saving=false);}
+  }
+  @override Widget build(BuildContext context)=>IconButton(
+    tooltip:favorite?'Remove From Wishlist':'Add To Wishlist',
+    visualDensity:VisualDensity.compact,
+    padding:const EdgeInsets.all(5),
+    constraints:const BoxConstraints(minWidth:34,minHeight:34),
+    onPressed:loading||saving?null:_toggle,
+    icon:Icon(favorite?Icons.favorite:Icons.favorite_border,
+      size:23,color:favorite?Colors.red:Colors.white,
+      shadows:const [Shadow(color:Colors.black54,blurRadius:4,offset:Offset(0,1))]),
+  );
+}
+
 class _MarketplaceProductCard extends StatelessWidget {
   const _MarketplaceProductCard({required this.product,required this.onTap,required this.onAdd});
   final FarmProduct product;
@@ -732,11 +787,14 @@ class _MarketplaceProductCard extends StatelessWidget {
         decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(18),
           border:Border.all(color:Theme.of(context).dividerColor)),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Expanded(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
-            alignment:Alignment.center,
-            child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
-              Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
-                errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))),
+          Expanded(child:Stack(children:[
+            Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
+              alignment:Alignment.center,
+              child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
+                Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
+                  errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))),
+            Positioned(top:3,right:3,child:_ProductFavoriteButton(product:product)),
+          ])),
           Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(product.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
             if(product.sellerName!=null||product.sellerLogoUrl!=null)...[
@@ -1850,7 +1908,10 @@ class CategoryProductsPage extends StatelessWidget {
     itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Expanded(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+        Expanded(child:Stack(children:[
+          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+          Positioned(top:3,right:3,child:_ProductFavoriteButton(product:p)),
+        ])),
         Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
           if(p.sellerName!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:4,bottom:3),child:Row(children:[
