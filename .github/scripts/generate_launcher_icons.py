@@ -54,11 +54,32 @@ for folder, size in sizes:
     # maximizes visible logo size without clipping under circular/squircle masks.
     foreground = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     foreground_mark = source.copy()
-    foreground_mark.thumbnail((int(size * 0.66), int(size * 0.66)), Image.Resampling.LANCZOS)
+    foreground_mark.thumbnail((int(size * 0.82), int(size * 0.82)), Image.Resampling.LANCZOS)
     foreground.alpha_composite(
         foreground_mark,
         ((size - foreground_mark.width) // 2, (size - foreground_mark.height) // 2),
     )
     foreground.save(destination / "ic_launcher_foreground.png")
 
-print("Generated separate full-size legacy and Android-safe adaptive Workly Mart launcher icons.")
+# Explicitly define adaptive icons so Android uses the generated foreground,
+# rather than a default Flutter icon resource.
+res = Path("android/app/src/main/res")
+adaptive = res / "mipmap-anydpi-v26"
+adaptive.mkdir(parents=True, exist_ok=True)
+xml = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+</adaptive-icon>
+"""
+(adaptive / "ic_launcher.xml").write_text(xml)
+(adaptive / "ic_launcher_round.xml").write_text(xml)
+values = res / "values"
+values.mkdir(parents=True, exist_ok=True)
+(values / "ic_launcher_background.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
+""")
+
+print("Generated enlarged 82% foreground artwork and explicitly wired adaptive launcher icons.")
