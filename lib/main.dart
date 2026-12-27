@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -50,11 +51,34 @@ class _RevosHomePageState extends State<RevosHomePage>{
     _load();
   }
   Future<void> _load()async{
-    if(!supabaseConfigured)return;setState(()=>loading=true);
-    try{final db=Supabase.instance.client;final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').order('created_at',ascending:false);final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
-      if(mounted)setState(() { products=rows.map((r)=>FarmProduct.fromMap(r)).toList();categoryRows=List<Map<String,dynamic>>.from(cats); });
-    }catch(_){if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Live catalogue unavailable; sample products are shown.')));}
-    finally{if(mounted)setState(()=>loading=false);}
+    if(!mounted)return;
+    setState(()=>loading=true);
+    final prefs=await SharedPreferences.getInstance();
+    // Render the last real server snapshot immediately when offline or while refreshing.
+    final cachedProducts=prefs.getString('workly_mart_products_v1');
+    final cachedCategories=prefs.getString('workly_mart_categories_v1');
+    if(cachedProducts!=null){
+      try{final decoded=jsonDecode(cachedProducts) as List;products=decoded.map((e)=>FarmProduct.fromMap(Map<String,dynamic>.from(e))).toList();}catch(_){ }
+    }
+    if(cachedCategories!=null){
+      try{categoryRows=List<Map<String,dynamic>>.from((jsonDecode(cachedCategories) as List).map((e)=>Map<String,dynamic>.from(e)));}catch(_){ }
+    }
+    if(mounted)setState((){});
+    if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
+    try{
+      final db=Supabase.instance.client;
+      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
+      final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
+      final freshProducts=rows.map((r)=>FarmProduct.fromMap(r)).toList();
+      final freshCategories=List<Map<String,dynamic>>.from(cats);
+      await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
+      await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
+      if(mounted)setState(()=>products=freshProducts);
+      if(mounted)setState(()=>categoryRows=freshCategories);
+    }catch(_){
+      // Keep the last real cached catalogue; never substitute demo/fake listings.
+      if(mounted&&products.isEmpty)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No Saved Products Available Offline. Connect To The Internet To Refresh.')));
+    }finally{if(mounted)setState(()=>loading=false);}
   }
   Future<void> _auth()async{
     if(!supabaseConfigured){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase is not configured.')));return;}
@@ -608,7 +632,6 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
       if(!mounted)return;
       final visible=MediaQuery.of(context).viewInsets.bottom>0;
       if(mounted)setState(()=>_keyboardVisible=visible);
-      if(_keyboardWasVisible && !visible && query.isEmpty)Navigator.of(context).maybePop();
       _keyboardWasVisible=visible;
     });
   }
@@ -630,7 +653,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         final safe=term.replaceAll('%','').replaceAll(',',' ').trim();
         final rows=await Supabase.instance.client.from('products')
           .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
-          .eq('status','active').or('name.ilike.%$safe%,description.ilike.%$safe%')
+          .eq('status','active').gt('available_quantity',0).or('name.ilike.%$safe%,description.ilike.%$safe%')
           .order('created_at',ascending:false).limit(60);
         final found=rows.map((r)=>FarmProduct.fromMap(r)).toList();
         final names=<String>{};
@@ -759,7 +782,7 @@ class FarmProduct {
   final String? sellerDistrict;
   final String? sellerLogoUrl;
 
-  factory FarmProduct.fromMap(Map<String, dynamic> row) {
+  Map<String,dynamic> toCacheMap()=>{'id':id,'seller_id':sellerId,'discount_percent':discountPercent,'image_paths':imageUrls.isNotEmpty?imageUrls:(imageUrl==null?[]:[imageUrl]),'video_url':videoUrl,'name':name,'price':price,'unit':unit,'description':description,'available_quantity':availableQuantity,'categories':{'name':category},'seller_profiles':{'store_name':sellerName,'district':sellerDistrict,'logo_url':sellerLogoUrl}};\n\n  factory FarmProduct.fromMap(Map<String, dynamic> row) {
     final categoryName = (row['categories'] is Map)
         ? (row['categories']['name']?.toString() ?? 'Farm products')
         : 'Farm products';
@@ -835,6 +858,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
           .from('products')
           .select('id,name,price,unit,image_paths,categories(name)')
           .eq('status', 'active')
+          .gt('available_quantity', 0)
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() => products = rows.map((row) => FarmProduct.fromMap(row)).toList());
