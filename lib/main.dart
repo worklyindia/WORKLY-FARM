@@ -252,22 +252,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       ]),
                     ],
                     const SizedBox(height: 4),
-                    Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF176B3A))),
-                    if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
-                    const SizedBox(height: 7),
-                    SizedBox(
-                      width: double.infinity, height: 32,
-                      child: OutlinedButton(
-                        onPressed: () => _add(p),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF176B3A),
-                          side: const BorderSide(color: Color(0xFFB7D3B8)),
-                          padding: EdgeInsets.zero,
-                        ),
-                        child: const Text('Add to cart', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
-                      ),
-                    ),
+                    _ProductPriceBlock(product:p,compact:true),
+                    const SizedBox(height: 6),
+                    _ProductCartButton(product:p),
                   ]),
                 ),
               ]),
@@ -506,10 +493,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
+        const SizedBox(height:8),
+        _ProductPriceBlock(product:p,compact:false),
         const SizedBox(height:8),Row(children:[
-          Text('₹'+(p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price.toString())+' / '+p.unit,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-          if(p.discountPercent>0)Padding(padding:const EdgeInsets.only(left:8),child:Text(p.discountPercent.toStringAsFixed(0)+'% OFF • MRP ₹'+p.price.toString(),style:const TextStyle(fontSize:11,color:Colors.deepOrange,fontWeight:FontWeight.w800))),
-          const Spacer(),const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
+          const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
           Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
         ]),
         const SizedBox(height:14),Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
@@ -716,6 +703,96 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   }
 }
 
+String _formatProductPrice(num value) {
+  final whole=value.roundToDouble()==value.toDouble();
+  return whole?'₹${value.toStringAsFixed(0)}':'₹${value.toStringAsFixed(2)}';
+}
+
+class _ProductPriceBlock extends StatelessWidget {
+  const _ProductPriceBlock({required this.product,required this.compact});
+  final FarmProduct product;
+  final bool compact;
+  @override Widget build(BuildContext context) {
+    final discount=product.discountPercent.clamp(0,100);
+    final finalPrice=product.price*(1-discount/100);
+    final saved=product.price-finalPrice;
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+      Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:2,children:[
+        Text('${_formatProductPrice(finalPrice)} / ${product.unit}',
+          style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A))),
+        if(discount>0)Text(_formatProductPrice(product.price),
+          style:TextStyle(fontSize:compact?10:13,color:Theme.of(context).colorScheme.onSurfaceVariant,
+            decoration:TextDecoration.lineThrough)),
+        if(discount>0)Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),
+          decoration:BoxDecoration(color:const Color(0xFFE8F5E9),borderRadius:BorderRadius.circular(5)),
+          child:Text('${discount.toStringAsFixed(0)}% OFF',
+            style:TextStyle(fontSize:compact?9:11,fontWeight:FontWeight.w900,color:const Color(0xFF18743A)))),
+      ]),
+      if(discount>0)Text('You Save ${_formatProductPrice(saved)}',
+        style:TextStyle(fontSize:compact?9:12,fontWeight:FontWeight.w700,color:const Color(0xFF218044))),
+    ]);
+  }
+}
+
+class _ProductCartButton extends StatefulWidget {
+  const _ProductCartButton({required this.product});
+  final FarmProduct product;
+  @override State<_ProductCartButton> createState()=>_ProductCartButtonState();
+}
+class _ProductCartButtonState extends State<_ProductCartButton> {
+  int quantity=0;
+  bool loading=true,busy=false;
+  @override void initState(){super.initState();_load();}
+  @override void didUpdateWidget(covariant _ProductCartButton oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(oldWidget.product.id!=widget.product.id){quantity=0;loading=true;_load();}
+  }
+  Future<void> _load() async {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null||widget.product.id==null){if(mounted)setState(()=>loading=false);return;}
+    try{
+      final row=await Supabase.instance.client.from('cart_items').select('quantity')
+        .eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
+      if(mounted)setState(()=>quantity=(row?['quantity'] as num?)?.toInt()??0);
+    }catch(_){}
+    if(mounted)setState(()=>loading=false);
+  }
+  Future<void> _change(int delta) async {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign In To Add Products To Cart.')));return;}
+    if(widget.product.id==null||busy)return;
+    setState(()=>busy=true);
+    try{
+      final db=Supabase.instance.client;
+      final next=quantity+delta;
+      if(quantity==0&&next>0){
+        await db.from('cart_items').upsert({'user_id':user.id,'product_id':widget.product.id,'quantity':1},onConflict:'user_id,product_id');
+      }else if(next<=0){
+        await db.from('cart_items').delete().eq('user_id',user.id).eq('product_id',widget.product.id!);
+      }else{
+        await db.from('cart_items').update({'quantity':next}).eq('user_id',user.id).eq('product_id',widget.product.id!);
+      }
+      if(mounted)setState(()=>quantity=next<0?0:next);
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart Update Failed: $e')));
+    }finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context){
+    if(loading)return const SizedBox(height:32,child:Center(child:SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2))));
+    if(quantity==0)return SizedBox(width:double.infinity,height:32,child:OutlinedButton(
+      onPressed:busy?null:()=>_change(1),
+      style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),
+      child:Text(busy?'Adding...':'Add To Cart',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w800))));
+    return SizedBox(height:32,child:Row(children:[
+      Expanded(child:IconButton(onPressed:busy?null:()=>_change(-1),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,
+        icon:const Icon(Icons.remove_circle_outline,size:20))),
+      Text(quantity.toString(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900)),
+      Expanded(child:IconButton(onPressed:busy?null:()=>_change(1),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,
+        icon:const Icon(Icons.add_circle_outline,size:20))),
+    ]));
+  }
+}
+
 class _ProductFavoriteButton extends StatefulWidget {
   const _ProductFavoriteButton({required this.product,this.onChanged});
   final FarmProduct product;
@@ -809,15 +886,9 @@ class _MarketplaceProductCard extends StatelessWidget {
               ]),
             ],
             const SizedBox(height:4),
-            Text('₹${price.toStringAsFixed(2)} / ${product.unit}',
-              style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-            if(product.discountPercent>0)Text('${product.discountPercent.toStringAsFixed(0)}% OFF',
-              style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
-            const SizedBox(height:7),
-            SizedBox(width:double.infinity,height:32,child:OutlinedButton(
-              onPressed:onAdd,style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),
-                side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),
-              child:const Text('Add To Cart',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800)))),
+            _ProductPriceBlock(product:product,compact:true),
+            const SizedBox(height:6),
+            _ProductCartButton(product:product),
           ])),
         ]),
       ),
@@ -1919,8 +1990,9 @@ class CategoryProductsPage extends StatelessWidget {
             const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
           ])),
           const SizedBox(height:4),
-          Text('₹${p.discountPercent>0?(p.price*(1-p.discountPercent/100)).toStringAsFixed(2):p.price} / ${p.unit}',style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-          const SizedBox(height:6),SizedBox(width:double.infinity,height:32,child:OutlinedButton(onPressed:()=>onAdd(p),child:const Text('Add to cart',style:TextStyle(fontSize:10)))),
+          _ProductPriceBlock(product:p,compact:true),
+          const SizedBox(height:6),
+          _ProductCartButton(product:p),
         ])),
       ]),
     ));},
