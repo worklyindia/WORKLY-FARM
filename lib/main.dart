@@ -588,6 +588,8 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   List<String> suggestions=[];
   bool loading=false;
   bool _keyboardWasVisible=false;
+  bool _keyboardVisible=false;
+  bool _searchSubmitted=false;
   String query='';
 
   @override void initState(){
@@ -605,6 +607,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted)return;
       final visible=MediaQuery.of(context).viewInsets.bottom>0;
+      if(mounted)setState(()=>_keyboardVisible=visible);
       if(_keyboardWasVisible && !visible && query.isEmpty)Navigator.of(context).maybePop();
       _keyboardWasVisible=visible;
     });
@@ -612,6 +615,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
 
   void _onChanged(){
     query=controller.text.trim();
+    _searchSubmitted=false;
     debounce?.cancel();
     if(query.isEmpty){setState((){results=[];suggestions=[];loading=false;});return;}
     debounce=Timer(const Duration(milliseconds:280),_search);
@@ -645,6 +649,8 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   }
 
   void _choose(String value){
+    _searchSubmitted=true;
+    FocusScope.of(context).unfocus();
     controller.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:value.length));
     _search();
   }
@@ -655,7 +661,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   }
 
   @override Widget build(BuildContext context){
-    final showSuggestions=query.isNotEmpty&&suggestions.isNotEmpty;
+    final showSuggestions=_keyboardVisible && !_searchSubmitted && query.isNotEmpty && suggestions.isNotEmpty;
     final colors=Theme.of(context).colorScheme;
     return Scaffold(appBar:AppBar(
       leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.of(context).pop()),
@@ -669,10 +675,9 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
       body:Column(children:[
         Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:TextField(
           controller:controller,focusNode:focusNode,textInputAction:TextInputAction.search,
-          onSubmitted:(value){query=value.trim();_search();FocusScope.of(context).unfocus();},
+          onSubmitted:(value){query=value.trim();_searchSubmitted=true;_search();FocusScope.of(context).unfocus();},
           decoration:InputDecoration(hintText:'Search Products, Brands And Categories',
             prefixIcon:const Icon(Icons.search),
-            suffixIcon:IconButton(icon:const Icon(Icons.close),onPressed:(){controller.clear();focusNode.requestFocus();}),
             filled:true,fillColor:colors.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(15))))),
         if(showSuggestions)...[
           for(final suggestion in suggestions)ListTile(dense:true,leading:const Icon(Icons.search),
@@ -680,11 +685,11 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
             trailing:const Icon(Icons.north_west,size:17),onTap:()=>_choose(suggestion)),
           const Divider(height:1),
         ],
-        if(query.isEmpty)const Expanded(child:Center(child:Text('Search Products',style:TextStyle(fontWeight:FontWeight.w600)))),
+        if(query.isEmpty)const Expanded(child:SizedBox.shrink()),
         if(query.isNotEmpty)Expanded(child:loading&&results.isEmpty?const Center(child:CircularProgressIndicator()):
           results.isEmpty?const Center(child:Text('No Products Found')):
           GridView.builder(padding:const EdgeInsets.fromLTRB(16,0,16,20),itemCount:results.length,
-            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.78),
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:0.78),
             itemBuilder:(context,index){
               final p=results[index];
               return Card(color:colors.surface,elevation:0,
