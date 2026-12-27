@@ -997,7 +997,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
     try {
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,name,price,unit,image_paths,categories(name)')
+          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
           .eq('status', 'active')
           .gt('available_quantity', 0)
           .order('created_at', ascending: false);
