@@ -101,7 +101,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),const _OrdersPage(),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
+      body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),_OrdersPage(key:ValueKey('orders-tab-$tab')),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
       bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
@@ -819,15 +819,6 @@ String _emojiFor(String category) {
     default: return '🌱';
   }
 }
-
-const demoProducts = <FarmProduct>[
-  FarmProduct(name: 'Premium Wheat', category: 'Grains', price: 2650, unit: 'quintal', emoji: '🌾', tag: 'Fresh harvest'),
-  FarmProduct(name: 'Basmati Rice', category: 'Grains', price: 4200, unit: 'quintal', emoji: '🍚', tag: 'Quality checked'),
-  FarmProduct(name: 'Groundnut', category: 'Oilseeds', price: 5800, unit: 'quintal', emoji: '🥜', tag: 'Direct from farm'),
-  FarmProduct(name: 'Fresh Onion', category: 'Vegetables', price: 24, unit: 'kg', emoji: '🧅', tag: 'New arrival'),
-  FarmProduct(name: 'Yellow Maize', category: 'Grains', price: 2250, unit: 'quintal', emoji: '🌽', tag: 'Bulk available'),
-  FarmProduct(name: 'Red Chilli', category: 'Spices', price: 145, unit: 'kg', emoji: '🌶️', tag: 'Sun dried'),
-];
 
 class FarmHomePage extends StatefulWidget {
   const FarmHomePage({super.key});
