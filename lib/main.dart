@@ -262,7 +262,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
           );
         }, childCount: list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .70,
+          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
         ),
       ),
     ),
@@ -374,7 +374,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
         final products=snapshot.data??[];
         if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your Wishlist Is Empty',subtitle:'Save Products You Love And Find Them Here.');
         return GridView.builder(padding:const EdgeInsets.fromLTRB(16,14,16,24),itemCount:products.length,
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70),
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),
           itemBuilder:(context,index){
             final p=products[index];
             return Stack(children:[
@@ -1970,7 +1970,7 @@ class CategoryProductsPage extends StatelessWidget {
   const CategoryProductsPage({super.key,required this.category,required this.products,required this.onAdd});
   final String category;final List<FarmProduct> products;final Future<void> Function(FarmProduct) onAdd;
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(category)),body:products.isEmpty?const Center(child:Text('No products in this category yet.')):GridView.builder(
-    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70),itemCount:products.length,
+    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),itemCount:products.length,
     itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
