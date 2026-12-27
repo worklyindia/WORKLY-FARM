@@ -611,7 +611,6 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   List<FarmProduct> results=[];
   List<String> suggestions=[];
   bool loading=false;
-  bool _keyboardWasVisible=false;
   bool _keyboardVisible=false;
   bool _searchSubmitted=false;
   String query='';
@@ -623,7 +622,6 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted)return;
       focusNode.requestFocus();
-      _keyboardWasVisible=MediaQuery.of(context).viewInsets.bottom>0;
     });
   }
 
@@ -632,7 +630,6 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
       if(!mounted)return;
       final visible=MediaQuery.of(context).viewInsets.bottom>0;
       if(mounted)setState(()=>_keyboardVisible=visible);
-      _keyboardWasVisible=visible;
     });
   }
 
