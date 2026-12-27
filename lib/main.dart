@@ -111,9 +111,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
         color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(16),
         border:Border.all(color:Theme.of(context).dividerColor)),
         child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width:10),Expanded(child:Text('Search Products, Brands And Categories',
-            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:14))),
-          Icon(Icons.tune,color:Theme.of(context).colorScheme.onSurfaceVariant,size:20)]))))),
+          const SizedBox(width:10),Expanded(child:Text('Search Products, Brands And Categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:14))),]))))),
     SliverToBoxAdapter(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
@@ -581,91 +580,139 @@ class SearchProductsPage extends StatefulWidget {
   @override State<SearchProductsPage> createState()=>_SearchProductsPageState();
 }
 
-class _SearchProductsPageState extends State<SearchProductsPage> {
+class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBindingObserver {
   final controller=TextEditingController();
+  final focusNode=FocusNode();
   Timer? debounce;
   List<FarmProduct> results=[];
   List<String> suggestions=[];
   bool loading=false;
+  bool _keyboardWasVisible=false;
   String query='';
-  static const recentSearches=['Rice','Wheat','Mobile Phones','Clothing','Vegetables'];
 
-  @override void initState(){super.initState();controller.addListener(_onChanged);}
+  @override void initState(){
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    controller.addListener(_onChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted)return;
+      focusNode.requestFocus();
+      _keyboardWasVisible=MediaQuery.of(context).viewInsets.bottom>0;
+    });
+  }
+
+  @override void didChangeMetrics(){
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted)return;
+      final visible=MediaQuery.of(context).viewInsets.bottom>0;
+      if(_keyboardWasVisible && !visible && query.isEmpty)Navigator.of(context).maybePop();
+      _keyboardWasVisible=visible;
+    });
+  }
+
   void _onChanged(){
     query=controller.text.trim();
     debounce?.cancel();
     if(query.isEmpty){setState((){results=[];suggestions=[];loading=false;});return;}
     debounce=Timer(const Duration(milliseconds:280),_search);
   }
+
   Future<void> _search() async {
     final term=query;
+    if(term.isEmpty)return;
     setState(()=>loading=true);
     try {
       if(supabaseConfigured){
         final safe=term.replaceAll('%','').replaceAll(',',' ').trim();
         final rows=await Supabase.instance.client.from('products')
           .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
-          .eq('status','active')
-          .or('name.ilike.%$safe%,description.ilike.%$safe%')
+          .eq('status','active').or('name.ilike.%$safe%,description.ilike.%$safe%')
           .order('created_at',ascending:false).limit(60);
         final found=rows.map((r)=>FarmProduct.fromMap(r)).toList();
         final names=<String>{};
-        for(final p in found){if(p.name.toLowerCase().contains(term.toLowerCase())) names.add(p.name);}
-        if(mounted && term==query)setState((){results=found;suggestions=names.take(8).toList();});
-      } else {
-        final found=widget.products.where((p)=>
-          p.name.toLowerCase().contains(term.toLowerCase()) ||
-          p.category.toLowerCase().contains(term.toLowerCase()) ||
-          (p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
-        if(mounted && term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
+        for(final p in found){if(p.name.toLowerCase().contains(term.toLowerCase()))names.add(p.name);}
+        if(mounted&&term==query)setState((){results=found;suggestions=names.take(8).toList();});
+      }else{
+        final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase())||
+          p.category.toLowerCase().contains(term.toLowerCase())||(p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
+        if(mounted&&term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
       }
-    } catch (_) {
-      final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase()) ||
-        p.category.toLowerCase().contains(term.toLowerCase())).toList();
-      if(mounted && term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
-    } finally {if(mounted && term==query)setState(()=>loading=false);}
+    }catch(_){
+      final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase())||
+        p.category.toLowerCase().contains(term.toLowerCase())||(p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
+      if(mounted&&term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
+    }finally{if(mounted&&term==query)setState(()=>loading=false);}
   }
-  void _choose(String value){controller.text=value;controller.selection=TextSelection.collapsed(offset:value.length);_search();}
-  @override void dispose(){debounce?.cancel();controller.dispose();super.dispose();}
+
+  void _choose(String value){
+    controller.value=TextEditingValue(text:value,selection:TextSelection.collapsed(offset:value.length));
+    _search();
+  }
+
+  @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);
+    debounce?.cancel();controller.dispose();focusNode.dispose();super.dispose();
+  }
+
   @override Widget build(BuildContext context){
-    final showSuggestions=query.isNotEmpty && suggestions.isNotEmpty;
-    return Scaffold(appBar:AppBar(title:const Text('Search Products',style:TextStyle(fontWeight:FontWeight.w800))),
+    final showSuggestions=query.isNotEmpty&&suggestions.isNotEmpty;
+    final colors=Theme.of(context).colorScheme;
+    return Scaffold(appBar:AppBar(
+      leading:IconButton(icon:const Icon(Icons.arrow_back),onPressed:()=>Navigator.of(context).pop()),
+      title:const Text('Search Products',style:TextStyle(fontWeight:FontWeight.w800))),
       body:Column(children:[
         Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:TextField(
-          controller:controller,autofocus:true,textInputAction:TextInputAction.search,
-          onSubmitted:_choose,
+          controller:controller,focusNode:focusNode,textInputAction:TextInputAction.search,
+          onSubmitted:(value){query=value.trim();_search();FocusScope.of(context).unfocus();},
           decoration:InputDecoration(hintText:'Search Products, Brands And Categories',
-            prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(icon:const Icon(Icons.close),
-              onPressed:(){controller.clear();FocusScope.of(context).requestFocus(FocusNode());}),
-            filled:true,fillColor:Theme.of(context).colorScheme.surface,
-            border:OutlineInputBorder(borderRadius:BorderRadius.circular(15))))),
-        if(showSuggestions) ...[
-          for(final suggestion in suggestions)
-            ListTile(dense:true,leading:const Icon(Icons.search),title:Text(suggestion),
-              trailing:const Icon(Icons.north_west,size:17),onTap:()=>_choose(suggestion)),
+            prefixIcon:const Icon(Icons.search),
+            suffixIcon:IconButton(icon:const Icon(Icons.close),onPressed:(){controller.clear();focusNode.requestFocus();}),
+            filled:true,fillColor:colors.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(15))))),
+        if(showSuggestions)...[
+          for(final suggestion in suggestions)ListTile(dense:true,leading:const Icon(Icons.search),
+            title:Text(suggestion,maxLines:1,overflow:TextOverflow.ellipsis),
+            trailing:const Icon(Icons.north_west,size:17),onTap:()=>_choose(suggestion)),
           const Divider(height:1),
         ],
-        if(query.isEmpty) Expanded(child:ListView(
-          padding:const EdgeInsets.symmetric(horizontal:16),
-          children:[const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('Popular Searches',
-            style:TextStyle(fontWeight:FontWeight.w800,fontSize:16))),
-            Wrap(spacing:8,runSpacing:8,children:recentSearches.map((term)=>ActionChip(
-              avatar:const Icon(Icons.trending_up,size:16),label:Text(term),onPressed:()=>_choose(term))).toList())])),
-        if(query.isNotEmpty) Expanded(child:loading && results.isEmpty
-          ?const Center(child:CircularProgressIndicator())
-          :results.isEmpty?const Center(child:Text('No Products Found'))
-          :ListView.separated(padding:const EdgeInsets.all(12),itemCount:results.length,
-            separatorBuilder:(_,__)=>const Divider(height:1),
+        if(query.isEmpty)const Expanded(child:Center(child:Text('Search Products',style:TextStyle(fontWeight:FontWeight.w600)))),
+        if(query.isNotEmpty)Expanded(child:loading&&results.isEmpty?const Center(child:CircularProgressIndicator()):
+          results.isEmpty?const Center(child:Text('No Products Found')):
+          GridView.builder(padding:const EdgeInsets.fromLTRB(12,12,12,24),itemCount:results.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.70),
             itemBuilder:(context,index){
-              final p=results[index];
-              return ListTile(contentPadding:const EdgeInsets.symmetric(vertical:5,horizontal:4),
-                leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(width:62,height:62,
-                  child:p.imageUrl==null?Center(child:Text(p.emoji,style:const TextStyle(fontSize:28))):
-                  Image.network(p.imageUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Center(child:Text(p.emoji))))),
-                title:Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700)),
-                subtitle:Text('\${p.category}  •  ₹\${p.price} / \${p.unit}'),
-                trailing:IconButton(icon:const Icon(Icons.add_shopping_cart),onPressed:()=>widget.onAdd(p)),
-                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))));
+              final p=results[index];final price=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
+              return InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
+                builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))),
+                borderRadius:BorderRadius.circular(18),
+                child:Container(clipBehavior:Clip.antiAlias,decoration:BoxDecoration(color:colors.surface,
+                  borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor)),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Expanded(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,alignment:Alignment.center,
+                      child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:52)):
+                        Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
+                          errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:52))))),
+                    Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
+                      if(p.sellerName!=null||p.sellerLogoUrl!=null)...[
+                        const SizedBox(height:5),Row(children:[
+                          CircleAvatar(radius:10,backgroundColor:colors.surfaceContainerHighest,
+                            backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,
+                            child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:12)),
+                          const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,
+                            style:TextStyle(fontSize:10,color:colors.onSurfaceVariant))),
+                        ]),
+                      ],
+                      const SizedBox(height:4),Text('₹${price.toStringAsFixed(2)} / ${p.unit}',
+                        style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+                      if(p.discountPercent>0)Text('${p.discountPercent.toStringAsFixed(0)}% OFF',
+                        style:const TextStyle(fontSize:10,color:Colors.deepOrange,fontWeight:FontWeight.w800)),
+                      const SizedBox(height:7),SizedBox(width:double.infinity,height:32,child:OutlinedButton(
+                        onPressed:()=>widget.onAdd(p),style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),
+                          side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),
+                        child:const Text('Add to cart',style:TextStyle(fontSize:10,fontWeight:FontWeight.w800)))),
+                    ])),
+                  ])),
+              );
             })),
       ]));
   }
