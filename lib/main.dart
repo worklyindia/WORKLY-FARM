@@ -622,7 +622,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> {
     } catch (_) {
       final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase()) ||
         p.category.toLowerCase().contains(term.toLowerCase())).toList();
-      if(mounted && term==query)setState(()=>results=found,suggestions=found.map((p)=>p.name).toSet().take(8).toList());
+      if(mounted && term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
     } finally {if(mounted && term==query)setState(()=>loading=false);}
   }
   void _choose(String value){controller.text=value;controller.selection=TextSelection.collapsed(offset:value.length);_search();}
