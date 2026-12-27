@@ -379,7 +379,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
             final p=products[index];
             return Stack(children:[
               Positioned.fill(child:_MarketplaceProductCard(product:p,
-                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p))))),
+                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
               Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
                 if(mounted)setState(()=>saved=_load());
               })),
