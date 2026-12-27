@@ -379,8 +379,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
             final p=products[index];
             return Stack(children:[
               Positioned.fill(child:_MarketplaceProductCard(product:p,
-                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))),
-                onAdd:()=>_add(p))),
+                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p))))),
               Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
                 if(mounted)setState(()=>saved=_load());
               })),
@@ -696,8 +695,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
           itemBuilder:(context,index){
             final p=results[index];
             return _MarketplaceProductCard(product:p,onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
-              builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))),
-              onAdd:()=>widget.onAdd(p));
+              builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))));
           })),
     ])));
   }
@@ -850,14 +848,11 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
 }
 
 class _MarketplaceProductCard extends StatelessWidget {
-  const _MarketplaceProductCard({required this.product,required this.onTap,required this.onAdd});
+  const _MarketplaceProductCard({required this.product,required this.onTap});
   final FarmProduct product;
   final VoidCallback onTap;
-  final VoidCallback onAdd;
   @override Widget build(BuildContext context){
     final colors=Theme.of(context).colorScheme;
-    final price=product.discountPercent>0
-      ?product.price*(1-product.discountPercent/100):product.price;
     return InkWell(
       onTap:onTap,borderRadius:BorderRadius.circular(18),
       child:Container(clipBehavior:Clip.antiAlias,
