@@ -712,7 +712,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         if(query.isNotEmpty)Expanded(child:loading&&results.isEmpty?const Center(child:CircularProgressIndicator()):
           results.isEmpty?const Center(child:Text('No Products Found')):
           GridView.builder(padding:const EdgeInsets.fromLTRB(16,0,16,20),itemCount:results.length,
-            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:0.78),
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:0.70),
             itemBuilder:(context,index){
               final p=results[index];
               return Card(color:colors.surface,elevation:0,
