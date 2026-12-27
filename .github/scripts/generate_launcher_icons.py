@@ -54,7 +54,7 @@ for folder, size in sizes:
     # maximizes visible logo size without clipping under circular/squircle masks.
     foreground = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     foreground_mark = source.copy()
-    foreground_mark.thumbnail((int(size * 0.82), int(size * 0.82)), Image.Resampling.LANCZOS)
+    foreground_mark.thumbnail((int(size * 0.70), int(size * 0.70)), Image.Resampling.LANCZOS)
     foreground.alpha_composite(
         foreground_mark,
         ((size - foreground_mark.width) // 2, (size - foreground_mark.height) // 2),
@@ -82,4 +82,4 @@ values.mkdir(parents=True, exist_ok=True)
 </resources>
 """)
 
-print("Generated enlarged 82% foreground artwork and explicitly wired adaptive launcher icons.")
+print("Generated balanced 70% foreground artwork and explicitly wired adaptive launcher icons.")
