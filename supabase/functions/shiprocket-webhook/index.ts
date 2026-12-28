@@ -46,14 +46,21 @@ Deno.serve(async(req:Request)=>{
   const {data:existingAudit,error:existingAuditError}=await db.from("shiprocket_webhook_events").select("id,duplicate_count").eq("event_fingerprint",fingerprint).maybeSingle();
   if(existingAuditError)throw existingAuditError;
   if(existingAudit){
-   await db.from("shiprocket_webhook_events").update({duplicate_count:Number(existingAudit.duplicate_count||0)+1,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
-   return json({received:true,duplicate:true,logged:true});
+   if(req.headers.get("x-workly-retry")==="true"){
+    auditId=existingAudit.id;
+    const {error:retryResetError}=await db.from("shiprocket_webhook_events").update({event_status:"received",error_message:null,processed_at:null,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
+    if(retryResetError)throw retryResetError;
+   }else{
+    const {error:duplicateError}=await db.from("shiprocket_webhook_events").update({duplicate_count:Number(existingAudit.duplicate_count||0)+1,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
+    if(duplicateError)throw duplicateError;
+    return json({received:true,duplicate:true,logged:true});
+   }
   }
   const {data:auditRow,error:auditInsertError}=await db.from("shiprocket_webhook_events").insert({
    event_fingerprint:fingerprint,event_type:eventType,event_status:"received",awb_code:awb||null,status_text:status||null,event_time:auditEventTime,payload,source:"shiprocket_webhook"
   }).select("id").single();
   if(auditInsertError)throw auditInsertError;
-  auditId=auditRow.id;
+  if(!auditId)auditId=auditRow.id;
   if(!awb||!status){await markAudit({event_status:"processed",matched:false,processed_at:new Date().toISOString(),error_message:!awb?"Webhook Payload Has No AWB":"Webhook Payload Has No Status"});return json({received:true,matched:false,logged:true,reason:!awb?"missing_awb":"missing_status"});}
   const {data:shipment,error:lookup}=await db.from("shiprocket_shipments").select("id,order_id,shipment_id,delivery_charge").eq("awb_code",awb).maybeSingle();if(lookup)throw lookup;
   if(!shipment){
