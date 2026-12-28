@@ -96,7 +96,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
   ])));
  }
- Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,onSelected:(_){setState(()=>{group=key;eventType='all';});load();}));
+ Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,onSelected:(_){setState(() { group=key; eventType='all'; });load();}));
  Widget _metric(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Column(children:[Text(value,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]));
  Widget _eventRecord(Map<String,dynamic> r){
   final type=(r['event_type']??'Unknown Event').toString(),bad=isRisk(type),amount=(r['amount_paise'] as num?)??0;
