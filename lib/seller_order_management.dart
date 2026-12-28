@@ -21,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -47,7 +47,8 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
           onRefresh: load,
           child: ListView.builder(padding: const EdgeInsets.all(12), itemCount: orders.length, itemBuilder: (context, i) {
             final f = orders[i], o = _map(f['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
-            final items = o['order_items'] is List ? o['order_items'] as List : [];
+            final allItems = o['order_items'] is List ? o['order_items'] as List : [];
+    final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
             final first = items.isNotEmpty ? _map(items.first) : <String, dynamic>{};
             final p = _map(first['products']), images = p['image_paths'] is List ? p['image_paths'] as List : [];
             final code = f['order_id'].toString(), status = f['status']?.toString() ?? 'Processing';
@@ -96,7 +97,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     super.initState();
     final order = _map(widget.fulfilment['orders']);
     final raw = order['shiprocket_shipments'];
-    shipments = raw is List ? raw.map((x) => _map(x)).toList() : (_map(raw).isEmpty ? <Map<String, dynamic>>[] : [_map(raw)]);
+    shipments = raw is List ? raw.map((x) => _map(x)).where((x) => x['seller_id']?.toString() == widget.sellerId).toList() : (_map(raw).isEmpty ? <Map<String, dynamic>>[] : [_map(raw)]);
   }
 
   Future<void> _openDocument(String? url, String label) async {
@@ -122,7 +123,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       final data = _map(response.data);
       final rows = data['shipments'] is List ? data['shipments'] as List : [];
       if (rows.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
-      if (mounted) setState(() => shipments = rows.map((x) => _map(x)).toList());
+      if (mounted) setState(() => shipments = rows.map((x) => _map(x)).where((x) => x['seller_id']?.toString() == widget.sellerId).toList());
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery Booking Created.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery Booking Failed: $e')));
