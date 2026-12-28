@@ -1592,7 +1592,7 @@ class _OrdersPage extends StatelessWidget {
         'order_items(id,quantity,unit_price,products(name,unit,image_paths)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
+        'return_requests(id,status),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -1680,7 +1680,7 @@ class _OrderDetailsPage extends StatelessWidget {
     final sellers=order['seller_order_fulfillments'] as List? ?? [];
     final shipments=order['shiprocket_shipments'] as List? ?? [];
     final assignments=order['delivery_assignments'] as List? ?? [];
-    final returns=order['return_requests'] as List? ?? [];
+    final returns=order['return_requests'] as List? ?? [];\n    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
     final total=(order['subtotal'] as num?)?.toDouble()??0;
     final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
@@ -1745,6 +1745,8 @@ class _OrderDetailsPage extends StatelessWidget {
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
       if(order['status']=='delivered'&&returns.isEmpty)FilledButton.icon(onPressed:()=>_createReturnRequest(context,order['id'].toString()),icon:const Icon(Icons.assignment_return_outlined),label:const Text('Request Return')),
+      if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Text('Status: ${(cancellations.first as Map)['status']}')),
+      if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
     ]));
   }
 }
@@ -1906,6 +1908,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
         _option(Icons.account_balance_outlined,'Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerWalletWithdrawalsPage()))),
         _option(Icons.currency_rupee,'Return Refunds',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerRefundsPage()))),
+        _option(Icons.cancel_schedule_send_outlined,'Order Cancellations',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminOrderCancellationsPage()))),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
@@ -2226,4 +2229,15 @@ class _CustomerWalletPageState extends State<_CustomerWalletPage>{
  const SizedBox(height:18),const Text('Withdrawal Requests',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),if(withdrawals.isEmpty)const Text('No Withdrawal Requests Yet.'),...withdrawals.map((w)=>Card(child:ListTile(title:Text(money(w['amount'])),subtitle:Text('${date(w['created_at'])}\nStatus: ${w['status']} ${w['utr_reference']??''}'),isThreeLine:true))),
  const SizedBox(height:18),const Text('Transaction History',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),if(transactions.isEmpty)const Text('No Wallet Transactions Yet.'),...transactions.map((t){final cr=t['transaction_type']=='credit'||t['transaction_type']=='reversal';return Card(child:ListTile(leading:Icon(cr?Icons.south_west:Icons.north_east,color:cr?Colors.green:Colors.red),title:Text(t['description'].toString()),subtitle:Text(date(t['created_at'])),trailing:Text('${cr?'+':'−'}${money(t['amount'])}',style:TextStyle(color:cr?Colors.green:Colors.red,fontWeight:FontWeight.w900))));})
  ])));
+}
+
+Future<void> _createCancellationRequest(BuildContext context,String orderId)async{
+ final reason=TextEditingController();
+ try{
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Request Order Cancellation'),content:TextField(controller:reason,decoration:const InputDecoration(labelText:'Cancellation Reason')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Back')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Submit Request'))]));
+  if(ok!=true)return;if(reason.text.trim().isEmpty)throw Exception('Enter a cancellation reason.');
+  final u=Supabase.instance.client.auth.currentUser;if(u==null)throw Exception('Sign in required.');
+  await Supabase.instance.client.from('customer_order_cancellation_requests').insert({'order_id':orderId,'customer_id':u.id,'reason':reason.text.trim()});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cancellation Request Submitted For Admin Approval.')));
+ }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation Request Failed: $e')));}finally{reason.dispose();}
 }
