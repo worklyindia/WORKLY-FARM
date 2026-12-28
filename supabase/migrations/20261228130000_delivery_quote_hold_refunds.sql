@@ -118,7 +118,7 @@ begin
  if lower(coalesce(v_shipment.current_status,'')) not in ('delivered','delivery completed','successfully delivered') then raise exception 'Shipment is not delivered'; end if;
  if v_shipment.seller_id is null then raise exception 'Shipment seller is missing'; end if;
  if p_delivery_charge is not null and (p_delivery_charge<0 or p_delivery_charge>=1000000000) then raise exception 'Invalid actual delivery charge'; end if;
- select coalesce((select r->>'delivery_payer' from public.orders o, jsonb_array_elements(coalesce(o.delivery_quote->'rates','[]'::jsonb)) r where o.id=v_shipment.order_id and r->>'seller_id'=v_shipment.seller_id::text limit 1),sp.delivery_charge_payer,'seller') into v_payer from public.seller_profiles sp where sp.id=v_shipment.seller_id;
+ select coalesce((select e.value->>'delivery_payer' from public.orders o, jsonb_array_elements(coalesce(o.delivery_quote->'rates','[]'::jsonb)) as e(value) where o.id=v_shipment.order_id and e.value->>'seller_id'=v_shipment.seller_id::text limit 1),sp.delivery_charge_payer,'seller') into v_payer from public.seller_profiles sp where sp.id=v_shipment.seller_id;
  select coalesce(sum(oi.quantity*oi.unit_price),0)::numeric(12,2) into v_sale
  from public.order_items oi where oi.order_id=v_shipment.order_id and oi.seller_id=v_shipment.seller_id;
  if v_sale<=0 then raise exception 'No seller order item amount found'; end if;
