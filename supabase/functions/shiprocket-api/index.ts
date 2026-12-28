@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)")
+      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
 
         // One order-item unit is one physical parcel. Never combine products or
         // multiple quantities into a single Shiprocket package.
-        const parcelUnits: Array<{ item: any; unitIndex: number; weight: number; length: number; breadth: number; height: number }> = [];
+        const parcelUnits: Array<{ item: any; unitIndex: number; units: number; weight: number; length: number; breadth: number; height: number; packageType: string }> = [];
         for (const item of sellerItems) {
           const quantity = Number(item.quantity || 0);
           const weight = Number(item.products?.shipping_weight_kg || 0);
@@ -159,8 +159,14 @@ Deno.serve(async (req: Request) => {
               ![weight, length, breadth, height].every((v) => Number.isFinite(v) && v > 0)) {
             throw new Error("Delivery booking is waiting because a product is missing valid per-unit shipping weight or packed dimensions. Update the product listing before checkout.");
           }
-          for (let unitIndex = 1; unitIndex <= quantity; unitIndex++) {
-            parcelUnits.push({ item, unitIndex, weight, length, breadth, height });
+          const packageType = String(item.products?.shipping_package_type || "separate_packages");
+          if (!["single_package", "separate_packages"].includes(packageType)) {
+            throw new Error("Product has an invalid packaging choice. Ask the seller to update the product listing.");
+          }
+          const parcelCount = packageType === "single_package" ? 1 : quantity;
+          const unitsPerParcel = packageType === "single_package" ? quantity : 1;
+          for (let unitIndex = 1; unitIndex <= parcelCount; unitIndex++) {
+            parcelUnits.push({ item, unitIndex, units: unitsPerParcel, weight: weight * unitsPerParcel, length, breadth, height, packageType });
           }
         }
 
@@ -183,7 +189,8 @@ Deno.serve(async (req: Request) => {
           const itemToken = itemId.replaceAll("-", "").slice(-8);
           const shiprocketOrderRef = ("WF" + orderId.replaceAll("-", "").slice(0, 8) + itemToken + "U" + parcel.unitIndex).slice(0, 32);
           const unitPrice = Number(item.unit_price || 0);
-          const codAmount = order.payment_method === "cod" ? Number((unitPrice + shippingPerParcel).toFixed(2)) : 0;
+          const parcelSubtotal = unitPrice * parcel.units;
+          const codAmount = order.payment_method === "cod" ? Number((parcelSubtotal + shippingPerParcel).toFixed(2)) : 0;
           const payload: Record<string, unknown> = {
             mode: "Surface",
             request_pickup: false,
@@ -206,12 +213,12 @@ Deno.serve(async (req: Request) => {
             order_items: [{
               name: item.products?.name || "Farm product",
               sku: productId,
-              units: 1,
+              units: parcel.units,
               selling_price: unitPrice,
               discount: "0",
             }],
             payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
-            sub_total: Math.round(unitPrice),
+            sub_total: Math.round(parcelSubtotal),
             shipping_charges: shippingPerParcel,
             cod_amount: codAmount,
             length: parcel.length,
@@ -257,7 +264,7 @@ Deno.serve(async (req: Request) => {
             seller_id: sellerId,
             order_item_id: itemId,
             unit_index: parcel.unitIndex,
-            parcel_label: String(item.products?.name || "Product") + " • Unit " + parcel.unitIndex,
+            parcel_label: String(item.products?.name || "Product") + (parcel.packageType === "single_package" ? " • Combined Package (" + parcel.units + " Units)" : " • Unit " + parcel.unitIndex),
             shiprocket_order_id: String(shipmentData.order_id || ""),
             shipment_id: String(shipmentId),
             awb_code: awb ? String(awb) : null,
@@ -267,7 +274,7 @@ Deno.serve(async (req: Request) => {
             label_url: shipmentData.label_url || null,
             manifest_url: shipmentData.manifest_url || null,
             current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
-            raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, source: "product_listing_shipping_details_one_unit_per_parcel", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
+            raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
             updated_at: new Date().toISOString(),
           };
           const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
