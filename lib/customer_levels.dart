@@ -28,8 +28,9 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ('Total Orders',n('total_orders').toString(),Icons.shopping_bag_outlined),
       ('Delivered Orders',n('delivered_orders').toString(),Icons.task_alt),
       ('Cancelled Orders',n('cancelled_orders').toString(),Icons.cancel_outlined),
+      ('Tracked Deliveries',n('tracked_deliveries').toString(),Icons.local_shipping_outlined),
       ('On-Time Deliveries',n('on_time_deliveries').toString(),Icons.local_shipping_outlined),
-      ('On-Time Rate','${d('on_time_delivery_rate').toStringAsFixed(1)}%',Icons.schedule),
+      ('On-Time Rate',stats?['tracking_data_available']==true?'${d('on_time_delivery_rate').toStringAsFixed(1)}%':'Not Available',Icons.schedule),
       ('Cancellation Requests',n('cancellation_requests').toString(),Icons.event_busy_outlined),
       ('Refund / Return Requests',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
       ('Order Completion','${d('order_completion_rate').toStringAsFixed(1)}%',Icons.verified_outlined),
@@ -53,7 +54,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
         _tier('Diamond Customer','100 Delivered Orders • 95% On-Time Delivery'),
         const SizedBox(height:12),const Text('Fair Account Protection',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const Text('Refunds and returns are customer rights. A valid refund, seller issue, damaged item, or courier delay does not automatically reduce your level. Cancellation and refund counts are shown transparently; repeated confirmed delivery failures may be reviewed before Cash On Delivery is limited.'),
-        const SizedBox(height:8),const Text('Delivery timing is calculated only when the carrier provides both an estimated delivery time and a verified delivered time. Missing tracking data is not treated as a customer failure.',style:TextStyle(fontSize:12,color:Colors.grey)),
+        const SizedBox(height:8),Text(stats?['tracking_data_available']==true?'On-Time Rate Uses Only Deliveries With Verified Carrier ETA And Delivered Time.':'Carrier Timing Data Is Not Available Yet. Missing Tracking Data Does Not Reduce Your Customer Level.',style:const TextStyle(fontSize:12,color:Colors.grey)),
       ]));
   }
   Widget _tier(String title,String rule)=>Card(child:ListTile(leading:const Icon(Icons.workspace_premium_outlined),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(rule)));
