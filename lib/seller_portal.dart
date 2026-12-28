@@ -605,7 +605,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   final db=Supabase.instance.client;
   bool loading=true;
   String? error,sellerCode;
-  num balance=0;
+  num balance=0,holdBalance=0;
   List<Map<String,dynamic>> transactions=[];
   @override void initState(){super.initState();load();}
   String _money(dynamic value)=>'₹${(value as num? ?? 0).toStringAsFixed(2)}';
