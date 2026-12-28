@@ -2,30 +2,31 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{"Content-Type":"application/json"}});
 const base="https://apiv2.shiprocket.in/v1/external";
-async function getShiprocketToken(){
- const email=Deno.env.get("SHIPROCKET_API_EMAIL"),password=Deno.env.get("SHIPROCKET_API_PASSWORD");
- if(!email||!password)throw new Error("Shiprocket API credentials are missing");
- const response=await fetch(base+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
- const data=await response.json().catch(()=>({}));
- if(!response.ok||!data.token)throw new Error(data.message||"Shiprocket authentication failed");
- return String(data.token);
+function ndrEvidence(payload:any) {
+ const scans=Array.isArray(payload.scans)?payload.scans:[];
+ const history=Array.isArray(payload.history)?payload.history:[];
+ const latest=history.length?history[history.length-1]:{};
+ const reason=String(payload.ndr_reason||payload.reason||payload.remarks||latest.reason||latest.remarks||"").trim();
+ const combined=(reason+" "+scans.map((x:any)=>String(x.activity||x["sr-status-label"]||x.status||x.remarks||"")).join(" ")).toLowerCase();
+ let classification="unknown";
+ if(/seller|pickup not ready|seller unavailable|shipment not handed over/.test(combined)) classification="seller_fault_candidate";
+ else if(/courier|delivery agent|fake attempt|no delivery attempt|operational issue/.test(combined)) classification="courier_fault_candidate";
+ else if(/address incorrect|incomplete address|wrong address|pincode mismatch/.test(combined)) classification="address_issue_candidate";
+ else if(/customer refused|consignee refused|buyer refused|customer rejected/.test(combined)) classification="customer_fault_candidate";
+ const buyer=String(payload.sms_response||payload.customer_response||payload.buyer_response||latest.sms_response||latest.customer_response||"").trim()||null;
+ const proof=String(payload.proof_recording||payload.proof_image||payload.proof_url||latest.proof_recording||latest.proof_image||"").trim()||null;
+ return {reason:reason||null,classification,buyer,proof};
 }
-async function syncNdr(awb:string,db:any,shipmentId:string){
- try{
-  const token=await getShiprocketToken();
-  const response=await fetch(base+"/ndr/"+encodeURIComponent(awb),{headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"}});
-  const result=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(result.message||"Shiprocket NDR lookup failed");
-  const rows=Array.isArray(result.data)?result.data:(result.data&&typeof result.data==="object"?[result.data]:[]);
-  const ndr=rows.find((row:any)=>String(row.awb_code||row.awb||"").trim()===awb)||rows[0];
-  if(!ndr)return;
-  const reason=String(ndr.reason||ndr.ndr_reason||"").trim()||null;
-  const {error}=await db.from("shiprocket_shipments").update({
-   ndr_reason:reason,ndr_payload:ndr,ndr_last_synced_at:new Date().toISOString(),
-   ndr_review_status:"pending_review",updated_at:new Date().toISOString()
-  }).eq("id",shipmentId);
-  if(error)throw error;
- }catch(error){console.error("Shiprocket NDR sync deferred; no trust penalty created",error);}
+async function syncNdr(payload:any,db:any,shipmentId:string) {
+ const e=ndrEvidence(payload);
+ const {error}=await db.from("shiprocket_shipments").update({
+  ndr_reason:e.reason,ndr_classification:e.classification,ndr_buyer_response:e.buyer,
+  ndr_proof_reference:e.proof,ndr_payload:payload,ndr_evidence_source:"tracking_webhook",
+  ndr_last_synced_at:new Date().toISOString(),ndr_review_status:"pending_review",
+  updated_at:new Date().toISOString()
+ }).eq("id",shipmentId);
+ if(error)throw error;
+ // Candidate classification is for triage only. No trust event is created here.
 }
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
