@@ -51,7 +51,7 @@ Deno.serve(async(req:Request)=>{
   const customerFee=0;
   const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
   const cartItems=cart.map((row:any)=>({product_id:row.products.id,quantity:Number(row.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
-  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,rates,cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
+  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,rates,address_validation:{delivery_pincode:pin,format_valid:true,all_seller_routes_serviceable:rates.length===groups.size,checks:rates.map((r:any)=>({seller_id:r.seller_id,serviceable:true,courier:r.courier,estimated_delivery:r.estimated_delivery}))},cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
   const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
   if(saveError)throw saveError;
   return json({quote_id:saved.id,...quote,expires_at:saved.expires_at});
