@@ -21,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -161,7 +161,9 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final expectedParcels = sellerItems.fold<int>(0, (sum, raw) {
       final item = _map(raw);
       final quantity = (item['quantity'] as num?)?.toInt() ?? 0;
-      return sum + (quantity > 0 ? quantity : 0);
+      final product = _map(item['products']);
+      final packageType = product['shipping_package_type']?.toString() ?? 'separate_packages';
+      return sum + (quantity > 0 ? (packageType == 'single_package' ? 1 : quantity) : 0);
     });
     final bookedKeys = shipments.where((x) =>
       x['shipment_id'] != null && x['shipment_id'].toString().isNotEmpty)
@@ -190,10 +192,10 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
       Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Separate Parcel Packing', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        Text('Each ordered unit is booked as its own parcel. Keep every product unit packed separately. Parcels Booked: $bookedParcels / $expectedParcels'),
+        const Text('Product Packaging', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        Text('Parcels are created using each seller product listing choice. Single Package combines the ordered quantity; Separate Packages creates one parcel per unit. Parcels Booked: $bookedParcels / $expectedParcels'),
         const SizedBox(height: 8),
-        for (final label in ['Check Each Product Unit', 'Pack And Seal Every Unit Separately', 'Match Each Parcel With Its Own Label']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
+        for (final label in ['Check The Product Packaging Choice', 'Pack The Ordered Quantity As Selected', 'Match Every Parcel With Its Own Label']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
         const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: busy || allPickupScheduled ? null : (allBooked ? _requestPickup : _retryBooking),
