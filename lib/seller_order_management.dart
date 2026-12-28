@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SellerOrderManagementPage extends StatefulWidget {
   const SellerOrderManagementPage({super.key, required this.sellerId});
@@ -20,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -50,7 +51,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
             final first = items.isNotEmpty ? _map(items.first) : <String, dynamic>{};
             final p = _map(first['products']), images = p['image_paths'] is List ? p['image_paths'] as List : [];
             final code = f['order_id'].toString(), status = f['status']?.toString() ?? 'Processing';
-            return Card(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f))).then((_) => load()),
+            return Card(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()),
               child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Expanded(child: Text('Order #${_short(code)}', style: const TextStyle(fontWeight: FontWeight.w900))), _status(status)]),
                 const SizedBox(height: 10),
@@ -80,20 +81,97 @@ String _address(Map a) => [a['address_line1'] ?? a['address'] ?? a['line1'], a['
 double _totalQty(List items) => items.fold<double>(0, (v, x) => v + ((_map(x)['quantity'] as num?)?.toDouble() ?? 0));
 Widget _status(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.green.withOpacity(.12), borderRadius: BorderRadius.circular(20)), child: Text(value.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)));
 
-class SellerOrderDetailsPage extends StatelessWidget {
-  const SellerOrderDetailsPage({super.key, required this.fulfilment});
+class SellerOrderDetailsPage extends StatefulWidget {
+  const SellerOrderDetailsPage({super.key, required this.fulfilment, required this.sellerId});
   final Map<String, dynamic> fulfilment;
+  final String sellerId;
+  @override State<SellerOrderDetailsPage> createState() => _SellerOrderDetailsPageState();
+}
+
+class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
+  final db = Supabase.instance.client;
+  bool busy = false;
+  Map<String, dynamic> shipment = {};
+  @override void initState() {
+    super.initState();
+    final order = _map(widget.fulfilment['orders']);
+    final raw = order['shiprocket_shipments'];
+    shipment = raw is List ? (raw.isNotEmpty ? _map(raw.first) : <String, dynamic>{}) : _map(raw);
+  }
+
+  Future<void> _openDocument(String? url, String label) async {
+    if (url == null || url.trim().isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label Is Not Available Yet.')));
+      return;
+    }
+    final uri = Uri.tryParse(url);
+    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could Not Open $label.')));
+    }
+  }
+
+  Future<void> _prepareAndBook() async {
+    final weight = TextEditingController(), length = TextEditingController(), breadth = TextEditingController(), height = TextEditingController();
+    var quantityChecked = false, qualityChecked = false, packedChecked = false;
+    final formKey = GlobalKey<FormState>();
+    final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
+      title: const Text('Prepare Shipment'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Pack the complete seller order first. Enter the actual outer parcel measurements after packing.'),
+        const SizedBox(height: 12),
+        for (final entry in [
+          ('Packed Weight (Kg)', weight),
+          ('Parcel Length (Cm)', length),
+          ('Parcel Width (Cm)', breadth),
+          ('Parcel Height (Cm)', height),
+        ]) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(controller: entry.$2, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: entry.$1, border: const OutlineInputBorder()), validator: (v) { final n = double.tryParse((v ?? '').trim()); return n == null || n <= 0 ? 'Enter A Valid Value' : null; })),
+        CheckboxListTile(value: quantityChecked, onChanged: (v) => setDialog(() => quantityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product And Quantity Checked')),
+        CheckboxListTile(value: qualityChecked, onChanged: (v) => setDialog(() => qualityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product Quality Checked')),
+        CheckboxListTile(value: packedChecked, onChanged: (v) => setDialog(() => packedChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Parcel Safely Packed And Sealed')),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () { if (formKey.currentState!.validate() && quantityChecked && qualityChecked && packedChecked) Navigator.pop(dialogContext, true); else if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete All Checks And Parcel Measurements.'))); }, child: const Text('Book Delivery')),
+      ],
+    )));
+    if (accepted != true) return;
+    setState(() => busy = true);
+    try {
+      final response = await db.functions.invoke('shiprocket-api', body: {
+        'action': 'create_shipment',
+        'order_id': widget.fulfilment['order_id'].toString(),
+        'seller_id': widget.sellerId,
+        'package_details': {
+          'weight_kg': double.parse(weight.text.trim()),
+          'length_cm': double.parse(length.text.trim()),
+          'breadth_cm': double.parse(breadth.text.trim()),
+          'height_cm': double.parse(height.text.trim()),
+        },
+      });
+      if (response.status < 200 || response.status >= 300) throw Exception(_map(response.data)['error'] ?? 'Shipment Booking Failed');
+      final data = _map(response.data);
+      final shipments = data['shipments'] is List ? data['shipments'] as List : [];
+      if (shipments.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
+      if (mounted) setState(() => shipment = _map(shipments.first));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shipment Created. Pickup, Label And Manifest Requested.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Booking Failed: $e')));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
   @override Widget build(BuildContext context) {
-    final o = _map(fulfilment['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
+    final o = _map(widget.fulfilment['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
     final items = o['order_items'] is List ? o['order_items'] as List : [];
-    final raw = o['shiprocket_shipments'];
-    final ship = raw is List ? (raw.isNotEmpty ? _map(raw.first) : <String, dynamic>{}) : _map(raw);
-    final booked = (ship['shipment_id'] != null && ship['shipment_id'].toString().isNotEmpty) || (ship['awb_code'] != null && ship['awb_code'].toString().isNotEmpty);
-    final id = fulfilment['order_id'].toString();
+    final rawTracking = _map(shipment['raw_tracking']);
+    final package = _map(rawTracking['package_details']);
+    final invoice = _map(rawTracking['invoice']);
+    final invoiceUrl = invoice['invoice_url']?.toString() ?? invoice['url']?.toString();
+    final booked = (shipment['shipment_id'] != null && shipment['shipment_id'].toString().isNotEmpty) || (shipment['awb_code'] != null && shipment['awb_code'].toString().isNotEmpty);
+    final id = widget.fulfilment['order_id'].toString();
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Order #${_short(id)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-        Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${fulfilment['status'] ?? o['status'] ?? 'Processing'}'),
+        Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${widget.fulfilment['status'] ?? o['status'] ?? 'Processing'}'),
         Text('Payment: ${o['payment_method'] ?? '—'} • ${o['payment_status'] ?? '—'}'),
         Text('Order Total: ₹${o['total_amount'] ?? o['subtotal'] ?? '—'}'),
       ]))),
@@ -109,21 +187,26 @@ class SellerOrderDetailsPage extends StatelessWidget {
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
       if (!booked) Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Seller Packing Preparation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        const Text('Keep The Ordered Products Ready Before Shipment Booking. Verify Product Quantity, Quality, Safe Packaging And Parcel Measurements.'),
-        const SizedBox(height: 8),
-        for (final label in ['Product Quantity Checked', 'Product Quality Checked', 'Secure Packaging Ready', 'Package Weight And Dimensions Measured'])
-          Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_box_outline_blank, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
-        const SizedBox(height: 6),
-        const Text('Use Actual Packed Parcel Weight And Dimensions During Shipment Booking. Product Listing Measurements Are Reference Only.', style: TextStyle(fontSize: 12)),
+        const Text('Packing And Pickup Preparation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        const Text('Pack all ordered products together for this seller. Measure the parcel after sealing it. These actual measurements are sent for shipment booking.'),
+        const SizedBox(height: 10),
+        for (final label in ['Check Product And Quantity', 'Check Product Quality', 'Pack And Seal The Parcel', 'Measure Actual Packed Weight And Dimensions']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
+        const SizedBox(height: 10),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : _prepareAndBook, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Booking...' : 'Book Delivery & Request Pickup'))),
       ]))),
       if (booked) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Shipment Booked', style: TextStyle(fontWeight: FontWeight.w900)),
-        Text('AWB: ${ship['awb_code'] ?? 'Pending'}'), Text('Courier: ${ship['courier_name'] ?? 'Assigned By Delivery Service'}'), Text('Status: ${ship['current_status'] ?? 'Booked'}'),
-        if (ship['tracking_url'] != null) SelectableText('Tracking: ${ship['tracking_url']}'),
-        if (ship['label_url'] != null) SelectableText('Shipping Label: ${ship['label_url']}'),
-        if (ship['manifest_url'] != null) SelectableText('Manifest: ${ship['manifest_url']}'),
-        if (ship['etd'] != null) Text('Estimated Delivery: ${ship['etd']}'),
+        const Text('Shipment And Pickup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        Text('AWB: ${shipment['awb_code'] ?? 'Pending'}'), Text('Courier: ${shipment['courier_name'] ?? 'Assigned By Delivery Service'}'), Text('Status: ${shipment['current_status'] ?? 'Shipment Created'}'),
+        if (package.isNotEmpty) Text('Packed Parcel: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
+        if (shipment['etd'] != null) Text('Estimated Delivery: ${shipment['etd']}'),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          if (shipment['label_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['label_url']?.toString(), 'Shipping Label'), icon: const Icon(Icons.print_outlined), label: const Text('Shipping Label')),
+          if (shipment['manifest_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['manifest_url']?.toString(), 'Pickup Manifest'), icon: const Icon(Icons.description_outlined), label: const Text('Pickup Manifest')),
+          OutlinedButton.icon(onPressed: () => _openDocument(invoiceUrl, 'Invoice'), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Invoice')),
+          if (shipment['tracking_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['tracking_url']?.toString(), 'Tracking'), icon: const Icon(Icons.track_changes), label: const Text('Track Shipment')),
+        ]),
+        if (invoiceUrl == null) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Invoice Link Is Not Returned By The Delivery Provider. Use The Marketplace Order Invoice Until Invoice Generation Is Available.', style: TextStyle(fontSize: 12))),
       ]))),
     ]));
   }
