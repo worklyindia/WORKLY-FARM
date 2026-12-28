@@ -47,7 +47,7 @@ Deno.serve(async(req:Request)=>{
    const couriers=raw.map((x:any)=>({courier_company_id:x.courier_company_id||x.id||null,courier_name:x.courier_name||"Delivery Service",rate:Number(x.rate??x.freight_charge??NaN),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided"),chargeable_weight:x.chargeable_weight??x.chargeable_weight_in_kgs??null,rating:x.rating??null,cod_charges:x.cod_charges??null,other_charges:x.other_charges??null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
    return json({product_name:product.name,pickup_pincode:pickup,delivery_pincode:pin,package_type:product.shipping_package_type||"separate_packages",weight_kg:weight,couriers});
   }
-  const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_id)").eq("user_id",who.user.id);
+  const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,shipping_speed_preference,seller_id)").eq("user_id",who.user.id);
   if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
   const groups=new Map<string,any[]>();
   for(const row of cart){const p=row.products;if(!p?.seller_id)throw new Error("A product is missing its seller.");groups.set(p.seller_id,[...(groups.get(p.seller_id)||[]),row]);}
@@ -67,10 +67,18 @@ Deno.serve(async(req:Request)=>{
    const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
    const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rate.");
    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
-   const valid=options.map((x:any)=>({rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
+   const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const cheapest=valid[0],payer="seller";
-   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,estimated_charge:Number(cheapest.rate.toFixed(2)),courier:cheapest.courier,estimated_delivery:cheapest.etd,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
+   const speedPreference=rows.some((r:any)=>String(r.products?.shipping_speed_preference||"normal")==="fast")?"fast":"normal";
+   const selected=[...valid].sort((a:any,b:any)=>{
+    if(speedPreference==="fast"){
+     const ah=Number(a.etd_hours??(a.etd?(Date.parse(a.etd)||Number.parseFloat(String(a.etd))):NaN));
+     const bh=Number(b.etd_hours??(b.etd?(Date.parse(b.etd)||Number.parseFloat(String(b.etd))):NaN));
+     if(Number.isFinite(ah)&&Number.isFinite(bh)&&ah!==bh)return ah-bh;
+    }
+    return a.rate-b.rate;
+   })[0],payer="seller";
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,speed_preference:speedPreference,estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
   }
   const customerFee=0;
   const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
