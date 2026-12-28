@@ -113,6 +113,10 @@ Deno.serve(async (req: Request) => {
       .eq("id", order.customer_id).maybeSingle();
     const { data: customerAuth } = await db.auth.admin.getUserById(order.customer_id);
     const address = order.delivery_address || {};
+    const destinationCountry = String(address.country_code || "IN").toUpperCase();
+    if (destinationCountry !== "IN" && action === "create_shipment") {
+      return json({ error: "International delivery quote is available, but international shipment booking is not enabled until Shiprocket X account access, export compliance details and international payment activation are verified. No domestic shipment was created." }, 409);
+    }
     const missing = ["name", "phone", "address", "state", "pincode"]
       .filter((key) => !String(address[key] || "").trim());
     if (!String(address.city || address.district || "").trim()) missing.push("city/district");
