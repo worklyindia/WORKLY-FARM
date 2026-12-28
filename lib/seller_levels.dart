@@ -95,7 +95,6 @@ class _SellerPerformanceContent extends StatelessWidget {
       ('Verified Fault Rate', _pct(stats['verified_seller_fault_rate']), Icons.verified_user_outlined),
       ('Completion Rate', _pct(stats['completion_rate']), Icons.check_circle_outline),
       ('On-Time Delivery', _pct(stats['on_time_delivery_rate']), Icons.local_shipping_outlined),
-      ('Customer Rating', _n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', Icons.star_outline),
       ('Total Reviews', _n(stats['review_count']).toString(), Icons.rate_review_outlined),
       ('Listed Products', _n(stats['product_count']).toString(), Icons.inventory_2_outlined),
     ];
@@ -144,6 +143,12 @@ class _SellerPerformanceContent extends StatelessWidget {
           Text(m.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
         ]))); }),
       const SizedBox(height: 12),
+      Card(child: ListTile(
+        leading: const Icon(Icons.star_outline, color: Color(0xFF65C995), size: 30),
+        title: const Text('Customer Rating', style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(_n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5 • ${_n(stats['review_count'])} Reviews'),
+      )),
+      const SizedBox(height: 10),
       Card(child: ListTile(
         leading: const Icon(Icons.calendar_month_outlined),
         title: const Text('Seller Since'),
