@@ -182,6 +182,7 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     return ok&&(q.isEmpty||hay.contains(q));
   }).toList();
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
+    SizedBox(height:46,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(f.$2),selected:filter==f.$1,showCheckmark:false,onSelected:(_){setState(()=>filter=f.$1);load();}))])),
     Card(child:Padding(padding:const EdgeInsets.all(17),child:Row(children:[
       Expanded(child:Text(balanceLoading?'…':balance==null?'—':_evMoney(balance!),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900))),
       IconButton(tooltip:'Refresh Balance',onPressed:balanceLoading?null:loadBalance,icon:const Icon(Icons.refresh)),
@@ -191,7 +192,6 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     const SizedBox(height:12),
     TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search AWB, Order, Status Or Event',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search=v)),
     const SizedBox(height:10),
-    SizedBox(height:46,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(f.$2),selected:filter==f.$1,showCheckmark:false,onSelected:(_){setState(()=>filter=f.$1);load();}))])),
     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,showCheckmark:false,onSelected:(_){setState(()=>period=f.$1);load();}))])),
     if(loading&&rows.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(28),child:CircularProgressIndicator())),
     if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:const TextStyle(color:Colors.red))),
