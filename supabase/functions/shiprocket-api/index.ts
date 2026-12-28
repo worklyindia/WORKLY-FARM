@@ -144,7 +144,7 @@ Deno.serve(async (req: Request) => {
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
         const customerName = String(address.name || customer?.full_name || "WORKLY FARM Customer").trim();
-        const nameParts = customerName.split(/\\s+/);
+        const nameParts = customerName.split(/\s+/);
 
         // One order-item unit is one physical parcel. Never combine products or
         // multiple quantities into a single Shiprocket package.
@@ -289,6 +289,11 @@ Deno.serve(async (req: Request) => {
     const results = [];
     for (const shipment of shipments) {
       if (action === "request_pickup") {
+        // Pickup requests are idempotent: never submit the same parcel twice.
+        if (String(shipment.current_status || "").toLowerCase().includes("pickup scheduled")) {
+          results.push(shipment);
+          continue;
+        }
         if (!shipment.awb_code) {
           results.push({ id: shipment.id, error: "AWB is not assigned yet" });
           continue;
