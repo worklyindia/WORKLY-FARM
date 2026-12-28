@@ -67,7 +67,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                 const SizedBox(height: 8),
                 Text('Customer: ${c['full_name'] ?? a['name'] ?? 'Customer'} • ${c['phone'] ?? a['phone'] ?? 'Contact Not Available'}'),
                 Text('Deliver To: ${_address(a)}', maxLines: 2, overflow: TextOverflow.ellipsis),
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
               ]))));
           })),
         _SellerRefundsTab(refunds: refunds, returns: returns, onRefresh: load),
@@ -128,7 +128,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         CheckboxListTile(value: quantityChecked, onChanged: (v) => setDialog(() => quantityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product And Quantity Checked')),
         CheckboxListTile(value: qualityChecked, onChanged: (v) => setDialog(() => qualityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product Quality Checked')),
         CheckboxListTile(value: packedChecked, onChanged: (v) => setDialog(() => packedChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Parcel Safely Packed And Sealed')),
-      ]))),
+      ])))),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
         FilledButton(onPressed: () { if (formKey.currentState!.validate() && quantityChecked && qualityChecked && packedChecked) Navigator.pop(dialogContext, true); else if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete All Checks And Parcel Measurements.'))); }, child: const Text('Book Delivery')),
