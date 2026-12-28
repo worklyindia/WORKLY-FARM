@@ -21,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -124,7 +124,10 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       final rows = data['shipments'] is List ? data['shipments'] as List : [];
       if (rows.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
       if (mounted) setState(() => shipments = rows.map((x) => _map(x)).where((x) => x['seller_id']?.toString() == widget.sellerId).toList());
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery Booking Created.')));
+      final pickupFailures = rows.whereType<Map>().where((x) => x['pickup_status'] == 'failed' || x['pickup_error'] != null).toList();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        pickupFailures.isEmpty ? 'Delivery Booking And Pickup Request Completed.' : 'Shipment Created. Pickup Needs Retry For ${pickupFailures.length} Parcel(s).',
+      )));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery Booking Failed: $e')));
     } finally { if (mounted) setState(() => busy = false); }
@@ -144,7 +147,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       if (rows.isEmpty) throw Exception('Shipment Is Not Ready Yet.');
       final updatedRows = rows.map((x) => _map(x)).toList();
       if (mounted) setState(() => shipments = updatedRows);
-      final failures = updatedRows.where((x) => x['error'] != null).toList();
+      final failures = updatedRows.where((x) => x['error'] != null || x['pickup_status'] == 'failed' || x['pickup_error'] != null).toList();
       if (failures.isNotEmpty) {
         throw Exception('${failures.length} Parcel(s) Could Not Be Scheduled. Check Each Parcel Status And Retry.');
       }
@@ -171,7 +174,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final bookedParcels = bookedKeys.length;
     final allBooked = expectedParcels > 0 && bookedParcels >= expectedParcels;
     final allPickupScheduled = allBooked && shipments.isNotEmpty && shipments.every((x) =>
-      (x['current_status']?.toString().toLowerCase().contains('pickup scheduled') ?? false));
+      x['pickup_status'] == 'scheduled' ||
+      (x['pickup_status'] == null && (x['current_status']?.toString().toLowerCase().contains('pickup scheduled') ?? false)));
     final id = widget.fulfilment['order_id'].toString();
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -230,6 +234,9 @@ class _SellerParcelCard extends StatelessWidget {
       Text('AWB: ${parcel['awb_code'] ?? 'Pending'}'),
       Text('Courier: ${parcel['courier_name'] ?? 'Assigned By Delivery Service'}'),
       Text('Status: ${parcel['current_status'] ?? 'Shipment Created'}'),
+      Text('Pickup: ${parcel['pickup_status'] == 'scheduled' ? 'Scheduled' : (parcel['pickup_status'] == 'failed' ? 'Needs Retry' : 'Pending')}'),
+      if (parcel['pickup_error'] != null) Text('Pickup Issue: ${parcel['pickup_error']}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      if (parcel['delivery_charge'] != null) Text('Estimated Delivery Charge: ₹${(parcel['delivery_charge'] as num).toStringAsFixed(2)}'),
       if (package.isNotEmpty) Text('Package: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
       if (parcel['etd'] != null) Text('Estimated Delivery: ${parcel['etd']}'),
       const SizedBox(height: 8),
