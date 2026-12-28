@@ -658,7 +658,7 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  final db=Supabase.instance.client;bool loading=true,busy=false;String? error;List<Map<String,dynamic>> rows=[],orderRefunds=[];
  @override void initState(){super.initState();load();}
  Future<void> load()async{setState(()=>loading=true);try{
-  rows=List<Map<String,dynamic>>.from(await db.from('return_requests').select('id,order_id,customer_id,reason,status,order:orders!return_requests_order_id_fkey(subtotal)').inFilter('status',['refund_pending','received']).order('created_at'));
+  rows=List<Map<String,dynamic>>.from(await db.from('return_requests').select('id,order_id,customer_id,reason,status,order:orders!return_requests_order_id_fkey(subtotal,total_amount)').inFilter('status',['refund_pending','received']).order('created_at'));
   orderRefunds=List<Map<String,dynamic>>.from(await db.from('order_refund_requests').select('id,order_id,customer_id,reason,status,requested_amount,admin_note,created_at,reviewed_at').order('created_at',ascending:false).limit(150));
   error=null;
  }catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
@@ -677,7 +677,7 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Review Failed: $e')));}finally{note.dispose();if(mounted)setState(()=>busy=false);}
  }
  Future<void> creditReturn(Map<String,dynamic> r)async{
-  final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['subtotal']??'').toString());
+  final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['total_amount']??o['subtotal']??'').toString());
   try{
    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Refund Via Razorpay'),content:TextField(controller:amt,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Refund Amount',prefixText:'₹ ')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Start Razorpay Refund'))]));
    if(ok!=true)return;final v=double.tryParse(amt.text.trim());if(v==null||v<=0)throw Exception('Enter valid refund amount.');
