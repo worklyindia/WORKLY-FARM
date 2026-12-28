@@ -1300,7 +1300,7 @@ class _CartPageState extends State<_CartPage> {
     final rows=List<Map<String,dynamic>>.from(await db.from('customer_addresses').select('*').eq('user_id',user.id).order('is_default',ascending:false).order('created_at',ascending:false));
     String? selectedId=rows.isEmpty?null:rows.first['id'].toString(); bool adding=rows.isEmpty; bool makeDefault=rows.isEmpty; var paymentMethod='cod';
     final label=TextEditingController(text:'Home'),name=TextEditingController(),phone=TextEditingController(),line1=TextEditingController(),line2=TextEditingController(),landmark=TextEditingController(),city=TextEditingController(),district=TextEditingController(),state=TextEditingController(),pin=TextEditingController();
-    final profile=await db.from('profiles').select('full_name,phone,avatar_url').eq('id',user.id).maybeSingle(); name.text=(profile?['full_name']??'').toString(); phone.text=(profile?['phone']??'').toString();
+    final profile=await db.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle(); name.text=(profile?['full_name']??'').toString(); phone.text=(profile?['phone']??'').toString();
     try{
       final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
         title:const Text('Delivery address'),
@@ -2012,10 +2012,10 @@ class _ProfileDetailsPage extends StatefulWidget {
   @override State<_ProfileDetailsPage> createState()=>_ProfileDetailsPageState();
 }
 class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
-  final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false,uploadingAvatar=false;String? error,avatarUrl;
+  final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false,uploadingAvatar=false;String? error,avatarUrl,customerCode;
   @override void initState(){super.initState();_load();}
   @override void dispose(){name.dispose();phone.dispose();super.dispose();}
-  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=row?['avatar_url']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=row?['avatar_url']?.toString();customerCode=row?['customer_code']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
   Future<void> _pickAvatar()async{
     final user=Supabase.instance.client.auth.currentUser;if(user==null)return;
     try{
@@ -2045,6 +2045,7 @@ class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
     const SizedBox(height:18),Text('Email',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),const SizedBox(height:5),Text(user?.email??'—',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)),
     const SizedBox(height:18),
     if(!editing)...[
+      _profileValue('Customer ID',customerCode??'Not Assigned'),
       _profileValue('Full name',name.text),
       _profileValue('Phone number',phone.text.isEmpty?'Not added':phone.text),
       const SizedBox(height:20),
