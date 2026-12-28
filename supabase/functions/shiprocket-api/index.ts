@@ -248,6 +248,9 @@ Deno.serve(async (req: Request) => {
         if (!shipmentId) throw new Error(shipmentData.message || "Shiprocket did not return a shipment ID.");
         const awb = shipmentData.awb_code || null;
         const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
+        let invoice: any = {};
+        try { invoice = await call("/orders/print/invoice", "POST", { ids: [Number(shipmentData.order_id)] }); }
+        catch (invoiceError) { console.warn("Shiprocket invoice generation was not available for this shipment", invoiceError); }
         const pickupAdded = shipmentData.pickup_location_added === 1 || shipmentData.pickup_location_added === true;
         if (needsPickupRegistration && (pickupAdded || shipmentData.order_created === 1 || created.status === 1)) {
           await db.from("seller_profiles").update({
@@ -269,7 +272,7 @@ Deno.serve(async (req: Request) => {
           label_url: shipmentData.label_url || null,
           manifest_url: shipmentData.manifest_url || null,
           current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
-          raw_tracking: { create: created, tracking, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, entered_by: isSeller ? authData.user.id : "admin", entered_at: new Date().toISOString() } },
+          raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, entered_by: isSeller ? authData.user.id : "admin", entered_at: new Date().toISOString() } },
           updated_at: new Date().toISOString(),
         };
         const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
