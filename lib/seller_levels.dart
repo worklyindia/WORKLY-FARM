@@ -10,14 +10,17 @@ class SellerLevelPage extends StatefulWidget {
 }
 class _SellerLevelPageState extends State<SellerLevelPage> {
   Map<String,dynamic>? stats;
+  Map<String,dynamic>? protection;
   bool loading = true;
   String? error;
   @override void initState() { super.initState(); load(); }
   Future<void> load() async {
     try {
       final result = await Supabase.instance.client.rpc('get_seller_level_stats', params: {'p_seller_id': widget.sellerId});
+      Map<String,dynamic>? protectionResult;
+      try { final p = await Supabase.instance.client.rpc('get_seller_protection_status', params: {'p_seller_id': widget.sellerId}); if (p is Map) protectionResult = Map<String,dynamic>.from(p); } catch (_) { }
       if (!mounted) return;
-      setState(() { stats = result is Map ? Map<String,dynamic>.from(result) : null; loading = false; error = null; });
+      setState(() { stats = result is Map ? Map<String,dynamic>.from(result) : null; protection = protectionResult; loading = false; error = null; });
     } catch (_) {
       if (mounted) setState(() { loading = false; error = 'Seller Performance Is Temporarily Unavailable.'; });
     }
@@ -27,7 +30,7 @@ class _SellerLevelPageState extends State<SellerLevelPage> {
     body: loading ? const Center(child: CircularProgressIndicator()) :
       error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
       stats == null ? const Center(child: Text('Seller Performance Is Not Available.')) :
-      _SellerPerformanceContent(stats: stats!, storeName: widget.storeName, logoUrl: widget.logoUrl),
+      _SellerPerformanceContent(stats: stats!, protection: protection, storeName: widget.storeName, logoUrl: widget.logoUrl),
   );
 }
 
@@ -67,8 +70,9 @@ class _SellerLevelInlineCardState extends State<SellerLevelInlineCard> {
 }
 
 class _SellerPerformanceContent extends StatelessWidget {
-  const _SellerPerformanceContent({required this.stats, this.storeName, this.logoUrl});
+  const _SellerPerformanceContent({required this.stats, this.protection, this.storeName, this.logoUrl});
   final Map<String,dynamic> stats;
+  final Map<String,dynamic>? protection;
   final String? storeName;
   final String? logoUrl;
   int _n(dynamic v) => (v as num?)?.toInt() ?? 0;
@@ -117,6 +121,8 @@ class _SellerPerformanceContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Improve Completion, Refund Requests, And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
       ]))),
+      const SizedBox(height: 12),
+      Card(child: ListTile(leading: Icon(protection?['new_order_intake_restricted']==true ? Icons.lock_outline : Icons.verified_user_outlined, color: protection?['new_order_intake_restricted']==true ? Colors.orange : Colors.green), title: Text(protection?['new_order_intake_restricted']==true ? 'New Order Intake Temporarily Limited' : 'Seller Protection Active', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(protection==null ? 'Protection Status Could Not Be Loaded.' : protection!['new_order_intake_restricted']==true ? '${_n(protection!['verified_events_90d'])} Verified Seller Issues In 90 Days. Complete ${((protection!['recovery_deliveries_required'] as num? ?? 5).toInt()-(protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,5)} Successful Deliveries To Restore New Order Intake.' : 'No Active New Order Restriction. Verified Seller Issues Only; Customer Refund Requests Alone Do Not Penalize You.'))),
       const SizedBox(height: 10),
       const Text('Performance Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 10),
