@@ -26,7 +26,7 @@ class _SellerLevelPageState extends State<SellerLevelPage> {
     }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Seller Performance'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Text('Performance'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator()) :
       error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
       stats == null ? const Center(child: Text('Seller Performance Is Not Available.')) :
@@ -102,16 +102,9 @@ class _SellerPerformanceContent extends StatelessWidget {
     ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
-        Row(children: [
-          CircleAvatar(radius: 27, backgroundImage: (logoUrl?.isNotEmpty ?? false) ? NetworkImage(logoUrl!) : null, child: (logoUrl?.isNotEmpty ?? false) ? null : const Icon(Icons.storefront)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(storeName ?? 'Workly Mart Seller', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            const Text('Seller Level', style: TextStyle(color: Colors.grey)),
-          ])),
-        ]),
-        const SizedBox(height: 18),
-        Text(level, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+        const Icon(Icons.storefront, size: 42, color: Color(0xFF65C995)),
+        const SizedBox(height: 10),
+        Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:const Color(0xFF315B46),borderRadius:BorderRadius.circular(28),border:Border.all(color:const Color(0xFF65C995),width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.storefront,color:Color(0xFFB7E7CB)),const SizedBox(width:8),Text(level,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white))])),
         const SizedBox(height: 10),
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 10)),
         const SizedBox(height: 8),
@@ -134,18 +127,6 @@ class _SellerPerformanceContent extends StatelessWidget {
           Text(m.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
         ]))); }),
       const SizedBox(height: 14),
-      const Text('Level Requirements', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-      _levelRow('Bronze Seller', '10 Delivered Orders • Verified Seller Fault Rate ≤ 10% • Rating ≥ 3.5'),
-      _levelRow('Silver Seller', '30 Delivered Orders • Verified Seller Fault Rate ≤ 8% • Rating ≥ 3.8'),
-      _levelRow('Gold Seller', '100 Delivered Orders • Verified Seller Fault Rate ≤ 6% • Rating ≥ 4.0'),
-      _levelRow('Platinum Seller', '300 Delivered Orders • Verified Seller Fault Rate ≤ 4% • Rating ≥ 4.3'),
-      _levelRow('Diamond Seller', '750 Delivered Orders • Verified Seller Fault Rate ≤ 2% • Rating ≥ 4.6'),
-      const SizedBox(height: 12),
-      const Text('How To Reach The Next Level', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8),
-      const Text('Complete Orders On Time, Keep Product Quality Consistent, Reduce Avoidable Cancellations And Refund Requests, And Maintain Strong Verified-Purchase Ratings.'),
-      const SizedBox(height: 8),
-      const Text('Refund And Return Requests Are Displayed Separately And Do Not Alone Reduce Seller Level. Only Admin-Verified Seller-Fault Events Affect The Fault Rate. On-Time Delivery Uses Only Shipments With Both Delivery Time And Estimated Delivery Time Recorded.', style: TextStyle(fontSize: 11, color: Colors.grey)),
     ]);
   }
   Widget _levelRow(String name, String rule) => Card(child: ListTile(leading: const Icon(Icons.workspace_premium_outlined), title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(rule)));
