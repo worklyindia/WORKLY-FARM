@@ -6,7 +6,7 @@ class CustomerTrustPage extends StatefulWidget {
   @override State<CustomerTrustPage> createState()=>_CustomerTrustPageState();
 }
 class _CustomerTrustPageState extends State<CustomerTrustPage>{
-  Map<String,dynamic>? stats; bool loading=true; String? error;
+  Map<String,dynamic>? stats; Map<String,dynamic>? protection; bool loading=true; String? error;
   int n(String k)=>(stats?[k] as num?)?.toInt()??0;
   double d(String k)=>(stats?[k] as num?)?.toDouble()??0;
   Future<void> load()async{
@@ -15,7 +15,9 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       final uid=Supabase.instance.client.auth.currentUser?.id;
       if(uid==null)throw Exception('Sign in to view your customer level.');
       final result=await Supabase.instance.client.rpc('get_customer_trust_stats',params:{'p_customer_id':uid});
-      if(mounted)setState(()=>stats=result is Map?Map<String,dynamic>.from(result):null);
+      Map<String,dynamic>? protectionResult;
+      try { final p=await Supabase.instance.client.rpc('get_customer_protection_status',params:{'p_customer_id':uid}); if(p is Map) protectionResult=Map<String,dynamic>.from(p); } catch (_) { }
+      if(mounted)setState(()=>{stats=result is Map?Map<String,dynamic>.from(result):null,protection=protectionResult});
     }catch(e){if(mounted)setState(()=>error='Customer Performance Is Temporarily Unavailable.');}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -45,6 +47,8 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
           const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:progress,minHeight:10)),
           const SizedBox(height:7),Text('${d('level_progress').toStringAsFixed(1)}% • ${n('delivered_orders')} Delivered Orders',style:const TextStyle(fontWeight:FontWeight.w700)),
         ]))),
+        const SizedBox(height:12),
+        Card(child:ListTile(leading:Icon(protection?['cod_restricted']==true?Icons.lock_outline:Icons.verified_user_outlined,color:protection?['cod_restricted']==true?Colors.orange:Colors.green),title:Text(protection?['cod_restricted']==true?'Cash On Delivery Temporarily Limited':'Account Protection Active',style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(protection==null?'Protection Status Could Not Be Loaded.':protection!['cod_restricted']==true?'${n('verified_failures_90d')} Verified Delivery Failures In 90 Days. Complete ${((protection!['recovery_deliveries_required'] as num? ?? 3).toInt()-(protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,3)} Successful COD Deliveries To Restore COD.':'No Active COD Restriction. Valid Refunds And Courier Issues Do Not Trigger Restrictions.'))),
         const SizedBox(height:14),const Text('Your Order History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,style:Theme.of(context).textTheme.bodySmall)])));}),
         const SizedBox(height:14),const Text('Customer Levels',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
