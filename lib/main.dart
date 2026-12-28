@@ -229,7 +229,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       ),
     ),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[
-      const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
+      const Expanded(child:Text('Shop By Category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
       TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
     ]))),
     SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
@@ -238,7 +238,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular Products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
     SliverPadding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       sliver: SliverGrid(
@@ -1175,7 +1175,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         SliverToBoxAdapter(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            const Text('Shop by category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const Text('Shop By Category', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             TextButton(onPressed: () => setState(() => tab = 1), child: const Text('See all')),
           ]),
         )),
@@ -1196,7 +1196,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         SliverToBoxAdapter(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Row(children: [
-            const Expanded(child: Text('Popular products', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            const Expanded(child: Text('Popular Products', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
             if (loading) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
         )),
