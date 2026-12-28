@@ -128,14 +128,17 @@ class AdminShiprocketEventsPage extends StatefulWidget {
   @override State<AdminShiprocketEventsPage> createState()=>_AdminShiprocketEventsPageState();
 }
 class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
-  List<Map<String,dynamic>> rows=[];bool loading=true,balanceLoading=true,retrying=false;num? balance;String filter='all',search='';String? error,balanceError;
+  List<Map<String,dynamic>> rows=[];bool loading=true,balanceLoading=true,retrying=false,more=false,loadingMore=false;num? balance;String filter='all',period='all',search='';String? error,balanceError;int offset=0;
   @override void initState(){super.initState();load();loadBalance();}
-  Future<void> load()async{
-    setState(()=>loading=true);
-    try{final data=await Supabase.instance.client.from('shiprocket_webhook_events').select('id,event_fingerprint,event_type,event_status,awb_code,shipment_id,return_id,order_id,status_text,event_time,received_at,processed_at,matched,error_message,payload,source,retry_count,duplicate_count,last_received_at').order('received_at',ascending:false).limit(200);
-      if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(data));error=null;
-    }catch(_){error='Could Not Load Events. Confirm Admin Role And Event Read Permissions.';}
-    if(mounted)setState(()=>loading=false);
+  Future<void> load({bool reset=true})async{
+    if(reset){offset=0;setState(()=>loading=true);}else{setState(()=>loadingMore=true);}
+    try{dynamic q=Supabase.instance.client.from('shiprocket_webhook_events').select('id,event_fingerprint,event_type,event_status,awb_code,shipment_id,return_id,order_id,status_text,event_time,received_at,processed_at,matched,error_message,payload,source,retry_count,duplicate_count,last_received_at');
+      final now=DateTime.now();DateTime? from;if(period=='today')from=DateTime(now.year,now.month,now.day);if(period=='7')from=DateTime(now.year,now.month,now.day).subtract(const Duration(days:6));if(period=='30')from=DateTime(now.year,now.month,now.day).subtract(const Duration(days:29));if(period=='6m')from=DateTime(now.year,now.month-6,now.day);if(period=='1y')from=DateTime(now.year-1,now.month,now.day);if(from!=null)q=q.gte('received_at',from.toUtc().toIso8601String());
+      if(filter=='failed')q=q.eq('event_status','failed');if(filter=='processed')q=q.eq('event_status','processed');if(filter=='unmatched')q=q.eq('matched',false);if(filter=='ndr')q=q.or('event_type.ilike.%ndr%,status_text.ilike.%ndr%,status_text.ilike.%undeliver%,status_text.ilike.%non delivery%');if(filter=='reverse')q=q.not('return_id','is',null);
+      final data=await q.order('received_at',ascending:false).order('id',ascending:false).range(offset,offset+99);final page=List<Map<String,dynamic>>.from(data);
+      if(mounted)setState(()=>rows=reset?page:[...rows,...page]);offset=rows.length;more=page.length==100;error=null;
+    }catch(e){error='Could Not Load Events. Confirm Admin Role And Event Read Permissions. $e';}
+    if(mounted)setState(()=>loading=false);if(mounted)setState(()=>loadingMore=false);
   }
   Future<void> loadBalance()async{
     setState(()=>balanceLoading=true);
@@ -153,13 +156,20 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Retry Failed: '+e.toString())));}
     finally{if(mounted)setState(()=>retrying=false);}
   }
+  Future<void> copyCsv()async{
+    String cell(dynamic v)=>'"'+(v??'').toString().replaceAll('"','""')+'"';
+    final lines=<String>['Event ID,Event Type,Status,AWB,Shipment ID,Return ID,Order ID,Event Time,Received At,Matched,Retry Count,Duplicate Count,Error,Payload'];
+    for(final r in visible){lines.add([r['id'],r['event_type'],r['event_status'],r['awb_code'],r['shipment_id'],r['return_id'],r['order_id'],r['event_time'],r['received_at'],r['matched'],r['retry_count'],r['duplicate_count'],r['error_message'],jsonEncode(r['payload'])].map(cell).join(','));}
+    await Clipboard.setData(ClipboardData(text:lines.join('\\r\\n')));
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Filtered CSV Copied To Clipboard.')));
+  }
   List<Map<String,dynamic>> get visible=>rows.where((r){
     final s=(r['event_status']??'').toString().toLowerCase(),t=(r['event_type']??'').toString().toLowerCase();
     final ok=filter=='all'||(filter=='processed'&&s=='processed')||(filter=='failed'&&s=='failed')||(filter=='unmatched'&&r['matched']==false)||(filter=='ndr'&&t.contains('ndr'))||(filter=='reverse'&&(r['return_id']!=null||t.contains('return')||t.contains('reverse')));
     final q=search.toLowerCase(),hay=[r['awb_code'],r['status_text'],r['event_type'],r['event_status'],r['order_id'],r['error_message'],r['payload']].join(' ').toLowerCase();
     return ok&&(q.isEmpty||hay.contains(q));
   }).toList();
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
     Card(child:Padding(padding:const EdgeInsets.all(17),child:Row(children:[
       const Icon(Icons.account_balance_wallet_outlined,size:30),const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -173,7 +183,8 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     const SizedBox(height:12),
     TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search AWB, Order, Status Or Event',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search=v)),
     const SizedBox(height:10),
-    Wrap(spacing:7,runSpacing:7,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])ChoiceChip(label:Text(f.$2),selected:filter==f.$1,onSelected:(_)=>setState(()=>filter=f.$1))]),
+    Wrap(spacing:7,runSpacing:7,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])ChoiceChip(label:Text(f.$2),selected:filter==f.$1,onSelected:(_){setState(()=>filter=f.$1);load();})]),
+    SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,onSelected:(_){setState(()=>period=f.$1);load();}))])),
     if(loading&&rows.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(28),child:CircularProgressIndicator())),
     if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:const TextStyle(color:Colors.red))),
     if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(28),child:Center(child:Text('No Shiprocket Events Found'))),
@@ -183,6 +194,8 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
       title:Text((r['event_type']??'Webhook').toString()+' · '+(r['event_status']??'received').toString().toUpperCase(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
       subtitle:Text('AWB '+(r['awb_code']??'Not Available').toString()+'\n'+(r['status_text']??r['error_message']??'Webhook Received').toString()+' · '+_evDate(r['received_at']),maxLines:3),isThreeLine:true,trailing:const Icon(Icons.chevron_right),
     )),
+    if(loadingMore)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
+    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
   ])));
 }
 Widget _shipStat(String label,int value)=>Column(children:[Text(value.toString(),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]);
