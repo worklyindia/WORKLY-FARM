@@ -2038,7 +2038,7 @@ class _OrderDetailsPage extends StatelessWidget {
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
-      if(order['status']=='delivered')_section(context,'Shiprocket Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(order['status']=='delivered')_section(context,'Delivery Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Choose A Return Reason And Confirm The Live Courier Charge Before Booking Reverse Pickup.'),
         for(final entry in returnSellers.entries) ...[
           Builder(builder:(context){
