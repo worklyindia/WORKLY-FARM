@@ -1329,6 +1329,7 @@ class _CartPageState extends State<_CartPage> {
         throw Exception(data['error'] ?? 'Automatic Delivery Booking Is Pending');
       }
       final shipments = data['shipments'] is List ? data['shipments'] as List : [];
+      if (shipments.isEmpty) throw Exception('No Delivery Parcels Were Created For This Order.');
       final awbPending = shipments.whereType<Map>().where((row) =>
           row['awb_code'] == null || row['awb_code'].toString().isEmpty).toList();
       if (awbPending.isNotEmpty) {
