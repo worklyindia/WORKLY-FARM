@@ -243,3 +243,8 @@ begin
 end; $$;
 revoke all on function public.admin_review_order_refund(uuid,text,text) from public,anon;
 grant execute on function public.admin_review_order_refund(uuid,text,text) to authenticated;
+
+
+drop policy if exists order_refund_requests_admin_read on public.order_refund_requests;
+create policy order_refund_requests_admin_read on public.order_refund_requests for select to authenticated
+ using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='admin'));
