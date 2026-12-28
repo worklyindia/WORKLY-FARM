@@ -695,7 +695,7 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  @override void initState(){super.initState();load();}
  Future<void> load()async{setState(()=>loading=true);try{
   rows=List<Map<String,dynamic>>.from(await db.from('return_requests').select('id,order_id,customer_id,reason,status,order:orders!return_requests_order_id_fkey(subtotal)').inFilter('status',['refund_pending','received']).order('created_at'));
-  orderRefunds=List<Map<String,dynamic>>.from(await db.from('order_refund_requests').select('id,order_id,customer_id,reason,status,requested_amount,created_at').eq('status','pending').order('created_at'));
+  orderRefunds=List<Map<String,dynamic>>.from(await db.from('order_refund_requests').select('id,order_id,customer_id,reason,status,requested_amount,admin_note,created_at,reviewed_at').order('created_at',ascending:false).limit(150));
   error=null;
  }catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> reviewOrderRefund(Map<String,dynamic> r,String status)async{
@@ -707,15 +707,73 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  }
  Future<void> creditReturn(Map<String,dynamic> r)async{final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['subtotal']??'').toString());final note=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Credit Return Refund'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amt,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Refund Amount',prefixText:'₹ ')),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Credit Wallet'))]));if(ok!=true)return;final v=double.tryParse(amt.text.trim());if(v==null||v<=0)throw Exception('Enter valid refund amount.');setState(()=>busy=true);await db.rpc('admin_credit_customer_return_refund',params:{'p_return_request_id':r['id'],'p_amount':v,'p_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));}finally{amt.dispose();note.dispose();if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Customer Refunds'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):ListView(padding:const EdgeInsets.all(14),children:[
-  const Text('24-Hour Delivery Refund Requests',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-  if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No New Order Refund Requests')),
-  for(final r in orderRefunds)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Refund: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Row(children:[Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Credit')))])]))),
+  const Text('Order Refund Ledger',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+  const Padding(padding:EdgeInsets.only(top:4,bottom:8),child:Text('Customer Refund, Seller Settlement And Delivery Charges Are Shown Separately.')),
+  if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Order Refund Requests')),
+  for(final r in orderRefunds)Card(child:ExpansionTile(
+    title:Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
+    subtitle:Text('Status: ${r['status']} • Refund: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),
+    children:[Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),
+      if(r['admin_note']!=null)Text('Admin Note: ${r['admin_note']}'),
+      _AdminRefundAccountingPanel(orderId:r['order_id'].toString(),customerId:r['customer_id'].toString()),
+      if(r['status']=='pending')Row(children:[
+        Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),
+        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Credit'))),
+      ]),
+    ]))],
+  )),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
   if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
   for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Approve And Credit Wallet')))]))),
  ]));
 }
 
+class _AdminRefundAccountingPanel extends StatefulWidget{
+ const _AdminRefundAccountingPanel({required this.orderId,required this.customerId});
+ final String orderId,customerId;
+ @override State<_AdminRefundAccountingPanel> createState()=>_AdminRefundAccountingPanelState();
+}
+class _AdminRefundAccountingPanelState extends State<_AdminRefundAccountingPanel>{
+ late Future<Map<String,dynamic>> future;
+ @override void initState(){super.initState();future=_load();}
+ Future<Map<String,dynamic>> _load()async{
+  final db=Supabase.instance.client;
+  final order=await db.from('orders').select('subtotal,delivery_fee,total_amount,delivery_quote').eq('id',widget.orderId).maybeSingle();
+  final holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('seller_id,gross_sale,delivery_charge,delivery_payer,status,release_at,shipment_id').eq('order_id',widget.orderId));
+  final shipments=List<Map<String,dynamic>>.from(await db.from('shiprocket_shipments').select('id,seller_id,courier_name,current_status,delivery_charge,settlement_status,delivery_charge_source,delivery_charge_invoice_ref,delivered_at').eq('order_id',widget.orderId));
+  final sellerLedger=List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('seller_id,transaction_type,amount,description,reference_key,created_at,shipment_id').eq('order_id',widget.orderId).order('created_at'));
+  final customerLedger=List<Map<String,dynamic>>.from(await db.from('customer_wallet_transactions').select('transaction_type,amount,description,reference_key,created_at').eq('order_id',widget.orderId).eq('customer_id',widget.customerId).order('created_at'));
+  return {'order':order??{},'holds':holds,'shipments':shipments,'seller_ledger':sellerLedger,'customer_ledger':customerLedger};
+ }
+ String money(dynamic v)=>'₹${((v as num?)??0).toStringAsFixed(2)}';
+ @override Widget build(BuildContext context)=>FutureBuilder<Map<String,dynamic>>(future:future,builder:(context,s){
+  if(s.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.all(12),child:LinearProgressIndicator());
+  if(s.hasError)return Padding(padding:const EdgeInsets.all(8),child:Text('Accounting Details Unavailable: ${s.error}'));
+  final d=s.data!,o=d['order'] as Map,holds=d['holds'] as List,shipments=d['shipments'] as List,sellerLedger=d['seller_ledger'] as List,customerLedger=d['customer_ledger'] as List;
+  return Padding(padding:const EdgeInsets.only(top:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   const Divider(),const Text('Customer Account',style:TextStyle(fontWeight:FontWeight.w900)),
+   Text('Product Subtotal: ${money(o['subtotal'])}'),Text('Delivery Fee Charged To Customer: ${money(o['delivery_fee'])}'),Text('Customer Order Total: ${money(o['total_amount'])}'),
+   Text('Customer Wallet Refund Ledger: ${customerLedger.length} transaction(s)'),
+   for(final t in customerLedger)Text('• ${t['transaction_type']} ${money(t['amount'])} — ${t['description']??''}'),
+   const Divider(),const Text('Seller Hold And Settlement',style:TextStyle(fontWeight:FontWeight.w900)),
+   if(holds.isEmpty)const Text('No Seller Hold Record Found'),
+   for(final h in holds)Padding(padding:const EdgeInsets.only(top:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Seller: ${h['seller_id']}'),Text('Product Sale Held: ${money(h['gross_sale'])}'),Text('Delivery Payer: ${(h['delivery_payer']??'—').toString().toUpperCase()}'),Text('Delivery Charge Estimate / Recorded: ${money(h['delivery_charge'])}'),Text('Hold Status: ${h['status']}'),Text('Release At: ${h['release_at']??'—'}'),
+   ])),
+   const Divider(),const Text('Delivery / Carrier Account',style:TextStyle(fontWeight:FontWeight.w900)),
+   if(shipments.isEmpty)const Text('No Shipment Record Found'),
+   for(final sh in shipments)Padding(padding:const EdgeInsets.only(top:5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Courier: ${sh['courier_name']??'Not Assigned'} • ${sh['current_status']??'—'}'),Text('Carrier Charge Recorded: ${money(sh['delivery_charge'])}'),Text('Settlement: ${sh['settlement_status']??'—'}'),Text('Charge Source: ${sh['delivery_charge_source']??'—'}'),Text('Invoice Reference: ${sh['delivery_charge_invoice_ref']??'Not Verified'}'),
+   ])),
+   const Divider(),const Text('Seller Wallet Ledger',style:TextStyle(fontWeight:FontWeight.w900)),
+   if(sellerLedger.isEmpty)const Text('No Seller Wallet Transactions Found'),
+   for(final t in sellerLedger)Text('• Seller ${t['seller_id']} | ${t['transaction_type']} ${money(t['amount'])} | ${t['description']??''}'),
+   const SizedBox(height:8),
+   const Text('A Checkout Estimate Is Not A Final Carrier Invoice. Invoice Differences Must Be Verified Before Delivery Cost Is Marked Final.',style:TextStyle(fontSize:11,fontStyle:FontStyle.italic)),
+  ]));
+ });
+}
 class AdminOrderCancellationsPage extends StatefulWidget{const AdminOrderCancellationsPage({super.key});@override State<AdminOrderCancellationsPage> createState()=>_AdminOrderCancellationsPageState();}
 class _AdminOrderCancellationsPageState extends State<AdminOrderCancellationsPage>{
  final db=Supabase.instance.client;bool loading=true,busy=false;String? error;List<Map<String,dynamic>> rows=[];
