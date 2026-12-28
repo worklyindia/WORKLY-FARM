@@ -36,6 +36,8 @@ Deno.serve(async(req:Request)=>{
   const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false}});
   const {data:who,error:authError}=await caller.auth.getUser();if(authError||!who.user)return json({error:"Invalid session"},401);
   const body=await req.json(),pin=String(body.delivery_pincode||"").trim(),payment=String(body.payment_method||"cod");
+  const destinationCountry=String(body.delivery_country_code||body.country_code||"IN").trim().toUpperCase();
+  if(!/^[A-Z]{2}$/.test(destinationCountry))return json({error:"Select a valid destination country."},422);
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -50,7 +52,7 @@ Deno.serve(async(req:Request)=>{
     const seller=sellers?.find((x:any)=>x.id===sellerId);if(!seller)throw new Error("Seller pickup profile not found.");
     if(String(seller.pickup_country_code||"IN")!=="IN")throw new Error("International pickup from outside India is not enabled for this seller account yet.");
     const products=items.map((r:any)=>r.products),hsn=products.map((p:any)=>String(p.hsn_code||"").trim());
-    if(hsn.some((x:string)=>!/^\\d{8,15}$/.test(x)))throw new Error("International delivery requires an 8–15 digit HSN Code for every product. Ask the seller to complete Product Customs Details.");
+    if(hsn.some((x:string)=>!/^\d{8,15}$/.test(x)))throw new Error("International delivery requires an 8–15 digit HSN Code for every product. Ask the seller to complete Product Customs Details.");
     const packs=items.map((r:any)=>({q:Number(r.quantity),w:Number(r.products?.shipping_weight_kg),l:Number(r.products?.shipping_length_cm),b:Number(r.products?.shipping_breadth_cm),h:Number(r.products?.shipping_height_cm)}));
     if(packs.some(p=>![p.q,p.w,p.l,p.b,p.h].every(Number.isFinite)||p.q<=0||p.w<=0||p.l<=0||p.b<=0||p.h<=0))throw new Error("A product is missing valid packed weight or dimensions.");
     const weight=Number(packs.reduce((sum,p)=>sum+p.q*p.w,0).toFixed(3)),length=Math.max(...packs.map(p=>p.l)),breadth=Math.max(...packs.map(p=>p.b)),height=Math.max(...packs.map(p=>p.h));
@@ -74,18 +76,18 @@ Deno.serve(async(req:Request)=>{
   }
   if(body.action==="seller_product_quote"){
    const pin=String(body.delivery_pincode||"").trim(),productId=String(body.product_id||"").trim();
-   if(!/^\\d{6}$/.test(pin))return json({error:"A valid destination PIN code is required."},422);
+   if(!/^\d{6}$/.test(pin))return json({error:"A valid destination PIN code is required."},422);
    const {data:seller}=await db.from("seller_profiles").select("id,pickup_pincode").eq("user_id",who.user.id).maybeSingle();
    if(!seller)return json({error:"Seller profile not found."},403);
    let product:any=null;
    if(productId){
     const {data,error:productError}=await db.from("products").select("id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type").eq("id",productId).eq("seller_id",seller.id).maybeSingle();
-    if(productError)throw productError;if(!product)return json({error:"Product not found for this seller."},404);
+    if(productError)throw productError;if(!data)return json({error:"Product not found for this seller."},404);product=data;
    }else{
     product={name:"New Product",price:0,shipping_weight_kg:body.weight_kg,shipping_length_cm:body.length_cm,shipping_breadth_cm:body.breadth_cm,shipping_height_cm:body.height_cm,shipping_package_type:body.package_type||"separate_packages"};
    }
    const pickup=String(seller.pickup_pincode||"").trim();
-   if(!/^\\d{6}$/.test(pickup))return json({error:"Complete your Delivery Pickup PIN code in Store Settings first."},422);
+   if(!/^\d{6}$/.test(pickup))return json({error:"Complete your Delivery Pickup PIN code in Store Settings first."},422);
    const weight=Number(product.shipping_weight_kg),length=Number(product.shipping_length_cm),breadth=Number(product.shipping_breadth_cm),height=Number(product.shipping_height_cm);
    if(![weight,length,breadth,height].every(x=>Number.isFinite(x)&&x>0))return json({error:"Save valid packed weight and dimensions on the product first."},422);
    const t=await token();
