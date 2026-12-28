@@ -82,7 +82,7 @@ class _SellerPerformanceContent extends StatelessWidget {
     final req = stats['quality_requirements'] is Map ? Map<String,dynamic>.from(stats['quality_requirements']) : <String,dynamic>{};
     final qualityMet = _d(stats['completion_rate']) >= _d(req['completion_rate']) &&
       _d(stats['refund_rate']) <= _d(req['max_refund_rate']) &&
-      (_n(stats['review_count']) == 0 || _d(stats['average_rating']) >= _d(req['min_rating']));
+      (_n(stats['review_count']) > 0 && _d(stats['average_rating']) >= _d(req['min_rating']));
     final metrics = <(String,String,IconData)>[
       ('Total Orders', _n(stats['total_orders']).toString(), Icons.shopping_bag_outlined),
       ('Delivered Orders', _n(stats['delivered_orders']).toString(), Icons.task_alt),
