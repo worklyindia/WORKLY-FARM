@@ -35,7 +35,7 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
  useEffect(()=>{void load();},[load]);
  const ndr=useMemo<RecordRow[]>(()=>orders.flatMap(o=>{
   const ss=Array.isArray(o.shiprocket_shipments)?o.shiprocket_shipments:o.shiprocket_shipments?[o.shiprocket_shipments]:[];
-  return ss.filter((s:Row)=>s.ndr_reason||s.ndr_classification||s.ndr_payload).map((s:Row)=>({...s,id:"ndr:"+s.id,kind:"ndr" as const,created_at:s.ndr_last_synced_at||o.created_at,order_id:o.id,customer_id:o.customer_id,order_status:o.status,subject_type:"carrier",subject_id:o.customer_id,event_code:"carrier_ndr",reason:s.ndr_reason||s.ndr_classification||"Carrier NDR",evidence_ref:s.ndr_proof_reference||s.awb_code||"Carrier Record"}));
+  return ss.filter((s:Row)=>!!(s.ndr_reason||s.ndr_classification||(s.ndr_payload&&typeof s.ndr_payload==="object"&&Object.keys(s.ndr_payload).length>0))).map((s:Row)=>({...s,id:"ndr:"+s.id,kind:"ndr" as const,created_at:s.ndr_last_synced_at||o.created_at,order_id:o.id,customer_id:o.customer_id,order_status:o.status,subject_type:"carrier",subject_id:o.customer_id,event_code:"carrier_ndr",reason:s.ndr_reason||s.ndr_classification||"Carrier NDR",evidence_ref:s.ndr_proof_reference||s.awb_code||"Carrier Record"}));
  }),[orders]);
  const records=useMemo<RecordRow[]>(()=>[...history.map(x=>({...x,kind:"event" as const})),...ndr].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[history,ndr]);
  const visible=useMemo(()=>{const q=search.trim().toLowerCase(),since=start(period);return records.filter(r=>{
@@ -56,7 +56,7 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
   const sid=subjectType==="customer"?order.customer_id:(sellerId||sellers[0]?.id);if(!sid){setMessage("Select The Seller Linked To This Order.");return;}
   if(!window.confirm("Save This Verified Moderation Event? This Can Affect Automatic Account Protection Rules."))return;
   setSaving(true);setMessage("");
-  try{const {error}=await db.rpc("admin_record_marketplace_trust_event",{p_subject_type:subjectType,p_subject_id:sid,p_order_id:order.id,p_event_code:eventCode,p_reason:reason.trim(),p_evidence_ref:evidence.trim()});if(error)throw error;setRecordOpen(false);setReason("");setEvidence("");setMessage("Verified Event Saved. Trust Protection Rules Will Apply Automatically.");await load();}
+  try{const {error}=await db.rpc("admin_record_marketplace_trust_event",{p_subject_type:subjectType,p_subject_id:sid,p_order_id:order.id,p_event_code:eventCode,p_reason:reason.trim(),p_evidence_ref:evidence.trim()});if(error)throw error;setRecordOpen(false);setReason("");setEvidence("");await load();setMessage("Verified Event Saved. Trust Protection Rules Will Apply Automatically.");}
   catch(e:any){setMessage(e?.message||"Could Not Save Event. Check Evidence And Duplicate Event Rules.");}finally{setSaving(false);}
  }
  function exportCsv(){const rows=[["Record Type","Account Type","Account ID","Order ID","Event","Reason","Evidence","Status","Date"],...visible.map(r=>[r.kind,r.subject_type,r.subject_id,r.order_id,r.event_code,r.reason,r.evidence_ref,r.ndr_review_status||r.order_status,r.created_at])];const csv=rows.map(row=>row.map(cell).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="workly-farm-moderation-history.csv";a.click();URL.revokeObjectURL(u);}
