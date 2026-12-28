@@ -1305,7 +1305,25 @@ class _CartPageState extends State<_CartPage> {
         addressData=Map<String,dynamic>.from(inserted);
       }else{addressData=rows.firstWhere((r)=>r['id'].toString()==result['id']);}
       final snapshot={'name':addressData['recipient_name'],'phone':addressData['phone'],'address':[addressData['address_line1'],addressData['address_line2'],addressData['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', '),'city':addressData['city'],'district':addressData['district']??addressData['city'],'state':addressData['state'],'pincode':addressData['pincode']};
-      final orderId=await db.rpc('place_order_from_cart_with_method',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment']}); _refresh();
+      final session=db.auth.currentSession;if(session==null)throw Exception('Sign in again before checking delivery rates.');
+      final rateResponse=await http.post(Uri.parse('$supabaseUrl/functions/v1/shiprocket-rate-quote'),headers:{'Authorization':'Bearer ${session.accessToken}','apikey':supabasePublishableKey,'Content-Type':'application/json'},body:jsonEncode({'delivery_pincode':snapshot['pincode'],'payment_method':result['payment']}));
+      final rateBody=jsonDecode(rateResponse.body) as Map<String,dynamic>;
+      if(rateResponse.statusCode<200||rateResponse.statusCode>=300)throw Exception(rateBody['error']?.toString()??'Could not calculate delivery charge.');
+      final customerFee=(rateBody['customer_delivery_fee'] as num? ?? 0).toDouble();
+      final sellerFee=(rateBody['seller_delivery_estimate'] as num? ?? 0).toDouble();
+      final rates=rateBody['rates'] is List?rateBody['rates'] as List:[];
+      final subtotal=rows.fold<double>(0,(sum,row){final p=row['products'] is Map?row['products'] as Map:{};return sum+((p['price'] as num? ?? 0)*(row['quantity'] as num? ?? 0));});
+      final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delivery Charges'),content:SizedBox(width:420,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        for(final item in rates)if(item is Map)Padding(padding:const EdgeInsets.only(bottom:9),child:Text('${item['store_name']??'Seller'} • ${item['delivery_payer']=='customer'?'Customer Pays':'Seller Pays'}\n₹${((item['estimated_charge'] as num?)??0).toStringAsFixed(2)} • ${item['courier']??'Delivery Partner'}',style:const TextStyle(fontSize:13))),
+        const Divider(),Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
+        Text('Delivery Charge: ₹${customerFee.toStringAsFixed(2)}'),
+        if(sellerFee>0)Text('Seller-Paid Delivery (Not Added To Your Bill): ₹${sellerFee.toStringAsFixed(2)}'),
+        const SizedBox(height:8),Text('You Pay: ₹${(subtotal+customerFee).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:6),const Text('Rates Are Estimated And Valid For 10 Minutes.',style:TextStyle(fontSize:11)),
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm Order'))]));
+      if(accepted!=true)return;
+      final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
+      _refresh();
       if(result['payment']=='cod'){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD order placed: $orderId')));}else{await _startRazorpayPayment(orderId.toString(),addressData['phone'].toString());}
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Checkout failed: $e')));}
     finally{for(final c in [label,name,phone,line1,line2,landmark,city,district,state,pin]){c.dispose();}}
@@ -1740,7 +1758,7 @@ class _OrderDetailsPage extends StatelessWidget {
       ])),
       _section(context,'Price Details',Column(children:[
         _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),const Divider(),
-        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
+        Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
       if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
