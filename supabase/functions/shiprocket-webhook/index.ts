@@ -32,7 +32,7 @@ Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  try{
   const expected=Deno.env.get("SHIPROCKET_WEBHOOK_TOKEN"),supplied=req.headers.get("x-api-key");if(!expected||!supplied||supplied!==expected)return json({error:"Unauthorized"},401);
-  const payload=await req.json(),awb=String(payload.awb||payload.awb_code||"").trim(),status=String(payload.current_status||payload.shipment_status||payload.status||"").trim();if(!awb||!status)return json({error:"awb and status are required"},422);
+  const payload=await req.json(),awb=String(payload.awb||payload.awb_code||payload.awb_number||"").trim(),status=String(payload.current_status||payload.shipment_status||payload.status||payload.activity||payload.event||"").trim();
   const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
   auditDb=db;
   const eventTimeRaw=payload.current_timestamp||payload.event_time||payload.updated_at||null;
@@ -45,7 +45,7 @@ Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null
    event_fingerprint:fingerprint,event_type:eventType,event_status:"received",awb_code:awb||null,status_text:status||null,event_time:auditEventTime,payload,source:"shiprocket_webhook"
   },{onConflict:"event_fingerprint",ignoreDuplicates:false}).select("id").single();
   if(auditInsertError)throw auditInsertError;
-  auditId=auditRow.id;
+  auditId=auditRow.id;\n  if(!awb||!status){await markAudit({event_status:"processed",matched:false,processed_at:new Date().toISOString(),error_message:!awb?"Webhook Payload Has No AWB":"Webhook Payload Has No Status"});return json({received:true,matched:false,logged:true,reason:!awb?"missing_awb":"missing_status"});}
   const {data:shipment,error:lookup}=await db.from("shiprocket_shipments").select("id,order_id,shipment_id,delivery_charge").eq("awb_code",awb).maybeSingle();if(lookup)throw lookup;
   if(!shipment){
    const {data:returnShipment,error:returnLookup}=await db.from("shiprocket_returns").select("id").eq("awb_code",awb).maybeSingle();
