@@ -1351,7 +1351,7 @@ class _CartPageState extends State<_CartPage> {
     final user = db.auth.currentUser;
     if (user == null) return;
     final shippingRows = await db.from('cart_items')
-        .select('quantity,products(name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)')
+        .select('quantity,products(name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)')
         .eq('user_id', user.id);
     final missingShipping = shippingRows.where((row) {
       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
