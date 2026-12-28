@@ -99,8 +99,11 @@ Deno.serve(async (req: Request) => {
     for (const item of items) {
       const sellerId = item.seller_id || item.products?.seller_id;
       if (!sellerId) throw new Error("A product has no seller assigned; pickup cannot be determined.");
+      if (isSeller && String(sellerId) !== authorizedSellerId) continue;
+      if (requestedSellerId && String(sellerId) !== requestedSellerId) continue;
       groups.set(sellerId, [...(groups.get(sellerId) || []), item]);
     }
+    if (!groups.size) return json({ error: "No products for this seller were found in the order." }, 403);
 
     const { data: customer } = await db.from("profiles").select("full_name,phone")
       .eq("id", order.customer_id).maybeSingle();
@@ -141,6 +144,13 @@ Deno.serve(async (req: Request) => {
           throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
         }
 
+        const packageInput = isSeller ? (body.package_details || {}) : {};
+        const enteredPackage = {
+          weight: Number(packageInput.weight_kg || 0),
+          length: Number(packageInput.length_cm || 0),
+          breadth: Number(packageInput.breadth_cm || 0),
+          height: Number(packageInput.height_cm || 0),
+        };
         const packageRows = sellerItems.map((item: any) => ({
           quantity: Number(item.quantity || 0),
           weight: Number(item.products?.shipping_weight_kg || 0),
@@ -148,7 +158,8 @@ Deno.serve(async (req: Request) => {
           breadth: Number(item.products?.shipping_breadth_cm || 0),
           height: Number(item.products?.shipping_height_cm || 0),
         }));
-        const incompletePackage = packageRows.some((row) =>
+        const enteredPackageValid = Object.values(enteredPackage).every((value) => Number.isFinite(value) && value > 0);
+        const incompletePackage = isSeller ? !enteredPackageValid : packageRows.some((row) =>
           !Number.isFinite(row.quantity) || row.quantity <= 0 ||
           !Number.isFinite(row.weight) || row.weight <= 0 ||
           !Number.isFinite(row.length) || row.length <= 0 ||
@@ -160,10 +171,10 @@ Deno.serve(async (req: Request) => {
         }
         // A seller's items are packed as one seller parcel: sum unit weights and
         // conservatively use the largest entered outer dimensions for the booking.
-        const packageWeight = Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
-        const packageLength = Math.max(...packageRows.map((row) => row.length));
-        const packageBreadth = Math.max(...packageRows.map((row) => row.breadth));
-        const packageHeight = Math.max(...packageRows.map((row) => row.height));
+        const packageWeight = isSeller ? enteredPackage.weight : Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
+        const packageLength = isSeller ? enteredPackage.length : Math.max(...packageRows.map((row) => row.length));
+        const packageBreadth = isSeller ? enteredPackage.breadth : Math.max(...packageRows.map((row) => row.breadth));
+        const packageHeight = isSeller ? enteredPackage.height : Math.max(...packageRows.map((row) => row.height));
 
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
@@ -258,7 +269,7 @@ Deno.serve(async (req: Request) => {
           label_url: shipmentData.label_url || null,
           manifest_url: shipmentData.manifest_url || null,
           current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
-          raw_tracking: { create: created, tracking },
+          raw_tracking: { create: created, tracking, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, entered_by: isSeller ? authData.user.id : "admin", entered_at: new Date().toISOString() } },
           updated_at: new Date().toISOString(),
         };
         const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
@@ -269,7 +280,7 @@ Deno.serve(async (req: Request) => {
       return json({ connected: true, shipments: results });
     }
 
-    const sellerId = String(body.seller_id || "");
+    const sellerId = isSeller ? authorizedSellerId : requestedSellerId;
     let query = db.from("shiprocket_shipments").select("*").eq("order_id", orderId);
     if (sellerId) query = query.eq("seller_id", sellerId);
     const { data: shipments, error: shipmentError } = await query;
