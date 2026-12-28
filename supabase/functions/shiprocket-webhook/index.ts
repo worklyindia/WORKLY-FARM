@@ -39,11 +39,28 @@ Deno.serve(async(req:Request)=>{
    const {data:returnShipment,error:returnLookup}=await db.from("shiprocket_returns").select("id").eq("awb_code",awb).maybeSingle();
    if(returnLookup)throw returnLookup;
    if(!returnShipment)return json({received:true,matched:false});
+   const {data:returnRow,error:returnRowError}=await db.from("shiprocket_returns").select("id,order_id,seller_id").eq("id",returnShipment.id).single();
+   if(returnRowError)throw returnRowError;
    const {error:returnUpdate}=await db.from("shiprocket_returns").update({
-    current_status:status,raw_tracking:payload,updated_at:new Date().toISOString()
+    current_status:status,status:status.toLowerCase().includes("deliver")?"delivered":status,raw_tracking:payload,updated_at:new Date().toISOString()
    }).eq("id",returnShipment.id);
    if(returnUpdate)throw returnUpdate;
-   return json({received:true,matched:true,reverse_pickup:true});
+   const reverseDelivered=["delivered","delivery completed","successfully delivered"].includes(status.toLowerCase());
+   if(reverseDelivered){
+    const {data:orderSellers,error:sellerError}=await db.from("order_items").select("seller_id").eq("order_id",returnRow.order_id);
+    if(sellerError)throw sellerError;
+    const sellerIds=[...new Set((orderSellers??[]).map((x:any)=>String(x.seller_id)).filter(Boolean))];
+    const {data:allReturns,error:allReturnsError}=await db.from("shiprocket_returns").select("seller_id,current_status").eq("order_id",returnRow.order_id);
+    if(allReturnsError)throw allReturnsError;
+    const receivedForAll=sellerIds.length>0&&sellerIds.every((sid:string)=>allReturns?.some((x:any)=>String(x.seller_id)===sid&&["delivered","delivery completed","successfully delivered"].includes(String(x.current_status).toLowerCase())));
+    if(receivedForAll){
+     const {error:rrError}=await db.from("return_requests").update({status:"received",updated_at:new Date().toISOString(),admin_note:"Shiprocket reverse pickup delivered back; receipt ready for refund review"}).eq("order_id",returnRow.order_id).in("status",["pending","approved","refund_pending"]);
+     if(rrError)throw rrError;
+     const {error:orError}=await db.from("order_refund_requests").update({status:"received",admin_note:"Shiprocket reverse pickup delivered back; receipt ready for refund review",reviewed_at:new Date().toISOString()}).eq("order_id",returnRow.order_id).in("status",["pending","approved","refund_pending"]);
+     if(orError)throw orError;
+    }
+   }
+   return json({received:true,matched:true,reverse_pickup:true,return_received:reverseDelivered});
   }
   const timeText=payload.current_timestamp||payload.event_time||null,eventTime=timeText&&!Number.isNaN(Date.parse(timeText))?new Date(timeText).toISOString():null,location=String(payload.location||payload.current_location||"").trim()||null,remarks=String(payload.remarks||payload.activity||"").trim()||null,statusId=Number(payload.shipment_status_id||payload.current_status_id||0)||null;
   const {error:eventError}=await db.from("shiprocket_tracking_events").upsert({shipment_id:shipment.id,awb_code:awb,status,status_id:statusId,event_time:eventTime,location,remarks,payload},{onConflict:"awb_code,status,event_time,location",ignoreDuplicates:true});if(eventError)throw eventError;
