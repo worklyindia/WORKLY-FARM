@@ -36,6 +36,13 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
     return null;
   }
 
+  List<Map<String,dynamic>> get selectedShipments {
+    final value=selectedOrder?['shiprocket_shipments'];
+    if(value is List) return value.whereType<Map<String,dynamic>>().toList();
+    if(value is Map<String,dynamic>) return [value];
+    return [];
+  }
+
   @override void initState(){super.initState();load();}
   @override void dispose(){reason.dispose();evidence.dispose();super.dispose();}
 
@@ -43,7 +50,7 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
     setState(()=>loading=true);
     try {
       final data=await Supabase.instance.client.from('orders')
-        .select('id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name))')
+        .select('id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at)')
         .order('created_at',ascending:false).limit(100);
       orders=List<Map<String,dynamic>>.from(data);
       orderId=orders.isEmpty?null:orders.first['id'].toString();
@@ -81,9 +88,31 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
 
   @override Widget build(BuildContext context){
     final sellers=selectedSellers;
+    final ndrs=selectedShipments;
     return Scaffold(
       appBar:AppBar(title:const Text('Trust & Protection Review'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):orders.isEmpty?const Center(child:Text('No Orders Available.')):ListView(padding:const EdgeInsets.all(16),children:[
+        const Text('Carrier NDR Evidence',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
+        const SizedBox(height:6),
+        const Text('Carrier NDR Reasons Are Synced Automatically When An Undelivered Tracking Event Arrives. Review The Carrier Reason And Supporting Data Before Recording Any Customer Fault. An NDR Or RTO Status Alone Never Creates A Penalty.'),
+        const SizedBox(height:12),
+        if(ndrs.isEmpty) const Text('No Carrier Shipment Or NDR Data Is Available For This Order.'),
+        ...ndrs.map((s){
+          final payload=s['ndr_payload'] is Map ? Map<String,dynamic>.from(s['ndr_payload']) : <String,dynamic>{};
+          final history=payload['history'] is List ? (payload['history'] as List) : const [];
+          final latest=history.isNotEmpty && history.last is Map ? Map<String,dynamic>.from(history.last as Map) : <String,dynamic>{};
+          final response=latest['sms_response']?.toString();
+          final proof=(latest['proof_recording']??latest['proof_image']??'').toString();
+          return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('AWB: ${s['awb_code']??'Not Available'}',style:const TextStyle(fontWeight:FontWeight.bold)),
+            Text('Shipment Status: ${s['current_status']??'Unknown'}'),
+            Text('NDR Reason: ${s['ndr_reason']??'Reason Not Returned By Carrier'}'),
+            Text('Buyer Response: ${response??'Not Provided'}'),
+            Text('Proof Reference: ${proof.isEmpty?'Not Provided':proof}'),
+            Text('Review Status: ${s['ndr_review_status']??'Not Synced'}'),
+          ])));
+        }),
+        const Divider(height:28),
         const Text('Record A Verified Event',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),
         const Text('Only Record Confirmed Customer-Side COD Failures Or Confirmed Seller Fault. Valid Refunds, Returns, Courier Delays, And Courier Failures Must Not Be Recorded.'),
