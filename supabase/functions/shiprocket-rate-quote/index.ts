@@ -38,6 +38,7 @@ Deno.serve(async(req:Request)=>{
   const body=await req.json(),pin=String(body.delivery_pincode||"").trim(),payment=String(body.payment_method||"cod");
   const destinationCountry=String(body.delivery_country_code||body.country_code||"IN").trim().toUpperCase();
   if(!/^[A-Z]{2}$/.test(destinationCountry))return json({error:"Select a valid destination country."},422);
+  if(destinationCountry!=="IN")return json({error:"Workly Farm currently supports delivery within India only. International delivery will be enabled later."},409);
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
