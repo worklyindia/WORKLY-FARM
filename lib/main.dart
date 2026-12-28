@@ -1622,7 +1622,7 @@ class _OrdersPage extends StatelessWidget {
         'order_items(id,quantity,unit_price,products(name,unit,image_paths)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
+        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -1711,7 +1711,7 @@ class _OrderDetailsPage extends StatelessWidget {
     final shipments=order['shiprocket_shipments'] as List? ?? [];
     final assignments=order['delivery_assignments'] as List? ?? [];
     final returns=order['return_requests'] as List? ?? [];
-    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];\n    final refundRequests=order['order_refund_requests'] as List? ?? [];
+    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];\n    final refundRequests=order['order_refund_requests'] as List? ?? [];\n    final deliveryTimes=shipments.map((s)=>s is Map?DateTime.tryParse(s['delivered_at']?.toString()??''):null).whereType<DateTime>().toList();\n    final latestDelivery=deliveryTimes.isEmpty?null:deliveryTimes.reduce((a,b)=>a.isAfter(b)?a:b);\n    final refundWindowOpen=latestDelivery!=null&&DateTime.now().isBefore(latestDelivery.add(const Duration(hours:24)));
     final total=(order['subtotal'] as num?)?.toDouble()??0;
     final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
@@ -1775,7 +1775,7 @@ class _OrderDetailsPage extends StatelessWidget {
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),\n      if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
-      if(order['status']=='delivered'&&refundRequests.isEmpty)FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),\n      if(refundRequests.isNotEmpty)const Text('Refund Requests Can Be Submitted Within 24 Hours After Delivery. Approved Refunds Are Credited To Your Wallet.'),
+      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty)FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),\n      if(refundRequests.isNotEmpty)const Text('Refund Requests Can Be Submitted Within 24 Hours After Delivery. Approved Refunds Are Credited To Your Wallet.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Text('Status: ${(cancellations.first as Map)['status']}')),
       if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
     ]));
