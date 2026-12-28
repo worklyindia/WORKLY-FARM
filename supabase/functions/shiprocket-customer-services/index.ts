@@ -157,7 +157,7 @@ Deno.serve(async (req: Request) => {
       const customerCity = clean(a.city || a.district);
       const customerState = clean(a.state);
       const customerPin = clean(a.pincode);
-      const customerEmail = clean(a.email);
+      const customerEmail = clean(a.email || auth.user.email);
       const sellerAddress = clean(seller.pickup_address_line1);
       const sellerPhone = clean(seller.pickup_phone);
       const sellerPin = clean(seller.pickup_pincode);
@@ -186,6 +186,27 @@ Deno.serve(async (req: Request) => {
       }
       const weight = Number(dims.reduce((s: number,x: any)=>s+x.q*x.w,0).toFixed(3));
       const length = Math.max(...dims.map((x: any)=>x.l)), breadth = Math.max(...dims.map((x: any)=>x.b)), height = Math.max(...dims.map((x: any)=>x.h));
+      const returnRatesQuery = new URLSearchParams({
+        pickup_postcode: customerPin, delivery_postcode: sellerPin, weight: String(weight),
+        cod: "0", is_return: "1", declared_value: String(items.reduce((sum: number,x: any)=>sum+Number(x.unit_price)*Number(x.quantity),0)),
+        length: String(length), breadth: String(breadth), height: String(height),
+      });
+      const rateData = await sr("/courier/serviceability/?" + returnRatesQuery.toString());
+      const rateOptions = rateData.data?.available_courier_companies || rateData.available_courier_companies || [];
+      const selectedCourierId = clean(body.courier_company_id);
+      const options = rateOptions.map((x: any) => ({
+        courier_company_id: String(x.courier_company_id || x.id || ""),
+        courier_name: clean(x.courier_name),
+        rate: Number(x.rate ?? x.freight_charge ?? NaN),
+        estimated_delivery: x.etd || null,
+      })).filter((x: any) => x.courier_company_id && Number.isFinite(x.rate) && x.rate >= 0);
+      if (!options.length) return json({ error: "No reverse-pickup courier is serviceable for this PIN-code route." }, 422);
+      if (!selectedCourierId) return json({ quote_required: true, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
+      const selected = options.find((x: any) => x.courier_company_id === selectedCourierId);
+      const confirmedRate = Number(body.confirmed_return_rate);
+      if (!selected || !Number.isFinite(confirmedRate) || Number(confirmedRate.toFixed(2)) !== Number(selected.rate.toFixed(2))) {
+        return json({ error: "Return courier quote changed or charge confirmation is missing. Refresh the quote and confirm the exact amount.", return_couriers: options }, 409);
+      }
       const ref = ("WFR" + orderId.replace(/-/g,"").slice(0,20) + sellerId.replace(/-/g,"").slice(0,8)).slice(0,48);
       const { error: insertError } = await db.from("shiprocket_returns").insert({
         order_id: orderId, seller_id: sellerId, customer_id: auth.user.id,
@@ -219,7 +240,7 @@ Deno.serve(async (req: Request) => {
       let courierName = clean(data.courier_name);
       let awbResult: any = null;
       if (!awb) {
-        awbResult = await sr("/courier/assign/awb", "POST", { shipment_id: Number(shipmentId) });
+        awbResult = await sr("/courier/assign/awb", "POST", { shipment_id: Number(shipmentId), courier_id: Number(selectedCourierId) });
         const assigned = awbResult.response?.data || awbResult.data || awbResult;
         awb = clean(assigned.awb_code);
         courierName = clean(assigned.courier_name || courierName);
