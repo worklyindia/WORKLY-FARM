@@ -74,7 +74,7 @@ Deno.serve(async (req: Request) => {
     if (orderError || !order) return json({ error: "Order not found" }, 404);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("quantity,unit_price,seller_id,products(id,name)")
+      .select("quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
@@ -124,13 +124,29 @@ Deno.serve(async (req: Request) => {
           throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
         }
 
-        const packageLength = Number(Deno.env.get("SHIPROCKET_PACKAGE_LENGTH_CM") || "");
-        const packageBreadth = Number(Deno.env.get("SHIPROCKET_PACKAGE_BREADTH_CM") || "");
-        const packageHeight = Number(Deno.env.get("SHIPROCKET_PACKAGE_HEIGHT_CM") || "");
-        const packageWeight = Number(Deno.env.get("SHIPROCKET_PACKAGE_WEIGHT_KG") || "");
-        if (![packageLength, packageBreadth, packageHeight, packageWeight].every((value) => Number.isFinite(value) && value > 0.5)) {
-          throw new Error("Set valid SHIPROCKET_PACKAGE_LENGTH_CM, BREADTH_CM, HEIGHT_CM and WEIGHT_KG secrets before creating shipments.");
+        const packageRows = sellerItems.map((item: any) => ({
+          quantity: Number(item.quantity || 0),
+          weight: Number(item.products?.shipping_weight_kg || 0),
+          length: Number(item.products?.shipping_length_cm || 0),
+          breadth: Number(item.products?.shipping_breadth_cm || 0),
+          height: Number(item.products?.shipping_height_cm || 0),
+        }));
+        const incompletePackage = packageRows.some((row) =>
+          !Number.isFinite(row.quantity) || row.quantity <= 0 ||
+          !Number.isFinite(row.weight) || row.weight <= 0 ||
+          !Number.isFinite(row.length) || row.length <= 0 ||
+          !Number.isFinite(row.breadth) || row.breadth <= 0 ||
+          !Number.isFinite(row.height) || row.height <= 0
+        );
+        if (incompletePackage) {
+          throw new Error("One or more products are missing valid packed weight or parcel dimensions. Ask the seller to update the product shipping details before booking delivery.");
         }
+        // A seller's items are packed as one seller parcel: sum unit weights and
+        // conservatively use the largest entered outer dimensions for the booking.
+        const packageWeight = Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
+        const packageLength = Math.max(...packageRows.map((row) => row.length));
+        const packageBreadth = Math.max(...packageRows.map((row) => row.breadth));
+        const packageHeight = Math.max(...packageRows.map((row) => row.height));
 
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
