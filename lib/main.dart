@@ -1374,7 +1374,7 @@ class _CartPageState extends State<_CartPage> {
         content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(rows.isNotEmpty&&!adding)...[
             const Text('Choose a saved address',style:TextStyle(fontWeight:FontWeight.w800)),
-            DropdownButtonFormField<String>(value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Saved address'),items:rows.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text('${r['label']} • ${r['recipient_name']} • ${r['pincode']}',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialogState(()=>selectedId=v)),
+            DropdownButtonFormField<String>(value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Saved address'),items:rows.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text('${r['label']} • ${r['recipient_name']} • ${r['pincode']}',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialogState(()=>{selectedId=v;final selected=rows.firstWhere((r)=>r['id'].toString()==v);checkoutCountry=(selected['country_name']??'India').toString();checkoutCountryCode=(selected['country_code']??'IN').toString();checkoutPhoneCode=(selected['phone_country_code']??'91').toString();if(checkoutCountryCode!='IN'&&paymentMethod=='cod')paymentMethod='razorpay';})),
             OutlinedButton.icon(onPressed:()=>setDialogState(()=>adding=true),icon:const Icon(Icons.add),label:const Text('Add another address')),
           ],
           if(adding)...[
