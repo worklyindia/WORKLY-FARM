@@ -84,15 +84,15 @@ class _SellerPerformanceContent extends StatelessWidget {
     final progress = (_d(stats['level_progress']) / 100).clamp(0.0, 1.0);
     final since = DateTime.tryParse((stats['seller_since'] ?? '').toString());
     final req = stats['quality_requirements'] is Map ? Map<String,dynamic>.from(stats['quality_requirements']) : <String,dynamic>{};
-    final qualityMet = _d(stats['completion_rate']) >= _d(req['completion_rate']) &&
-      _d(stats['refund_rate']) <= _d(req['max_refund_rate']) &&
+    final qualityMet = _d(stats['verified_seller_fault_rate']) <= _d(req['max_verified_seller_fault_rate']) &&
       (_n(stats['review_count']) > 0 && _d(stats['average_rating']) >= _d(req['min_rating']));
     final metrics = <(String,String,IconData)>[
       ('Total Orders', _n(stats['total_orders']).toString(), Icons.shopping_bag_outlined),
       ('Delivered Orders', _n(stats['delivered_orders']).toString(), Icons.task_alt),
       ('Cancelled Orders', _n(stats['cancelled_orders']).toString(), Icons.cancel_outlined),
       ('Refund Requests', _n(stats['refund_requests']).toString(), Icons.assignment_return_outlined),
-      ('Refund Request Rate', _pct(stats['refund_rate']), Icons.percent),
+      ('Refund Request Rate', _pct(stats['refund_rate']), Icons.assignment_return_outlined),
+      ('Verified Seller Fault Rate', _pct(stats['verified_seller_fault_rate']), Icons.verified_user_outlined),
       ('Order Completion Rate', _pct(stats['completion_rate']), Icons.check_circle_outline),
       ('On-Time Delivery', _pct(stats['on_time_delivery_rate']), Icons.local_shipping_outlined),
       ('Customer Rating', _n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', Icons.star_outline),
@@ -119,7 +119,7 @@ class _SellerPerformanceContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text('Next Level: $next • ${_n(stats['next_level_orders'])} Delivered Orders Required', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
-        Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Improve Completion, Refund Requests, And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Maintain Verified Service Quality And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
       ]))),
       const SizedBox(height: 12),
       Card(child: ListTile(leading: Icon(protection?['new_order_intake_restricted']==true ? Icons.lock_outline : Icons.verified_user_outlined, color: protection?['new_order_intake_restricted']==true ? Colors.orange : Colors.green), title: Text(protection?['new_order_intake_restricted']==true ? 'New Order Intake Temporarily Limited' : 'Seller Protection Active', style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(protection==null ? 'Protection Status Could Not Be Loaded.' : protection!['new_order_intake_restricted']==true ? '${_n(protection!['verified_events_90d'])} Verified Seller Issues In 90 Days. Complete ${((protection!['recovery_deliveries_required'] as num? ?? 5).toInt()-(protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,5)} Successful Deliveries To Restore New Order Intake.' : 'No Active New Order Restriction. Verified Seller Issues Only; Customer Refund Requests Alone Do Not Penalize You.'))),
@@ -135,17 +135,17 @@ class _SellerPerformanceContent extends StatelessWidget {
         ]))); }),
       const SizedBox(height: 14),
       const Text('Level Requirements', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-      _levelRow('Bronze Seller', '10 Delivered Orders • 90% Completion • Refund Rate ≤ 10% • Rating ≥ 3.5'),
-      _levelRow('Silver Seller', '30 Delivered Orders • 92% Completion • Refund Rate ≤ 8% • Rating ≥ 3.8'),
-      _levelRow('Gold Seller', '100 Delivered Orders • 95% Completion • Refund Rate ≤ 6% • Rating ≥ 4.0'),
-      _levelRow('Platinum Seller', '300 Delivered Orders • 97% Completion • Refund Rate ≤ 4% • Rating ≥ 4.3'),
-      _levelRow('Diamond Seller', '750 Delivered Orders • 98% Completion • Refund Rate ≤ 2% • Rating ≥ 4.6'),
+      _levelRow('Bronze Seller', '10 Delivered Orders • Verified Seller Fault Rate ≤ 10% • Rating ≥ 3.5'),
+      _levelRow('Silver Seller', '30 Delivered Orders • Verified Seller Fault Rate ≤ 8% • Rating ≥ 3.8'),
+      _levelRow('Gold Seller', '100 Delivered Orders • Verified Seller Fault Rate ≤ 6% • Rating ≥ 4.0'),
+      _levelRow('Platinum Seller', '300 Delivered Orders • Verified Seller Fault Rate ≤ 4% • Rating ≥ 4.3'),
+      _levelRow('Diamond Seller', '750 Delivered Orders • Verified Seller Fault Rate ≤ 2% • Rating ≥ 4.6'),
       const SizedBox(height: 12),
       const Text('How To Reach The Next Level', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 8),
       const Text('Complete Orders On Time, Keep Product Quality Consistent, Reduce Avoidable Cancellations And Refund Requests, And Maintain Strong Verified-Purchase Ratings.'),
       const SizedBox(height: 8),
-      const Text('Refund Request Rate Counts Non-Rejected Refund And Return Requests; It Does Not Prove Seller Fault. On-Time Delivery Uses Only Shipments With Both Delivery Time And Estimated Delivery Time Recorded.', style: TextStyle(fontSize: 11, color: Colors.grey)),
+      const Text('Refund And Return Requests Are Displayed Separately And Do Not Alone Reduce Seller Level. Only Admin-Verified Seller-Fault Events Affect The Fault Rate. On-Time Delivery Uses Only Shipments With Both Delivery Time And Estimated Delivery Time Recorded.', style: TextStyle(fontSize: 11, color: Colors.grey)),
     ]);
   }
   Widget _levelRow(String name, String rule) => Card(child: ListTile(leading: const Icon(Icons.workspace_premium_outlined), title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(rule)));
