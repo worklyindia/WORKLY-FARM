@@ -400,9 +400,10 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
   Future<List<FarmProduct>> _load()async{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
+    final countryCode=await _getCustomerCountryCode();
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url),product_reviews(rating))')
-      .eq('user_id',user.id).order('created_at',ascending:false);
+      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating))')
+      .eq('user_id',user.id).eq('products.seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>()
       .map((r)=>FarmProduct.fromMap(r)).where((p)=>(p.availableQuantity??0)>0).toList();
   }
