@@ -21,7 +21,7 @@ Deno.serve(async(req)=>{
   if(event.event==="refund.processed" || event.event==="refund.failed"){
    const refund=event.payload?.refund?.entity;
    if(!refund?.id)return json({received:true,ignored:true});
-   const {data:record,error:lookupError}=await admin.from("refund_transactions").select("id,return_request_id,order_refund_request_id,cancellation_request_id,payment_transaction_id,amount").eq("provider_refund_id",refund.id).maybeSingle();
+   const {data:record,error:lookupError}=await admin.from("refund_transactions").select("id,order_id,return_request_id,order_refund_request_id,cancellation_request_id,payment_transaction_id,amount").eq("provider_refund_id",refund.id).maybeSingle();
    if(lookupError)return json({error:"Refund lookup failed"},500);
    if(!record)return json({received:true,unmatched:true});
    const status=event.event==="refund.processed"?"processed":"failed";
@@ -112,7 +112,7 @@ Deno.serve(async(req)=>{
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
   if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
   const {data:refundRow,error:insertError}=await admin.from("refund_transactions").insert({
-   return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
+   order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
   }).select("id").single();
   if(insertError)return json({error:"Could not create refund record"},500);
   const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
