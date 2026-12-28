@@ -80,7 +80,6 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
   }
 
   @override Widget build(BuildContext context){
-    final order=selectedOrder;
     final sellers=selectedSellers;
     return Scaffold(
       appBar:AppBar(title:const Text('Trust & Protection Review'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
