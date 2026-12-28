@@ -17,7 +17,37 @@ Deno.serve(async(req)=>{
   const raw=await req.text(),sig=req.headers.get("x-razorpay-signature")??"";
   if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
   let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
-  const p=event.payload?.payment?.entity,eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  const eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  if(event.event==="refund.processed" || event.event==="refund.failed"){
+   const refund=event.payload?.refund?.entity;
+   if(!refund?.id)return json({received:true,ignored:true});
+   const {data:record,error:lookupError}=await admin.from("refund_transactions").select("id,return_request_id,payment_transaction_id,amount").eq("provider_refund_id",refund.id).maybeSingle();
+   if(lookupError)return json({error:"Refund lookup failed"},500);
+   if(!record)return json({received:true,unmatched:true});
+   const status=event.event==="refund.processed"?"processed":"failed";
+   const {error:updateError}=await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
+   if(updateError)return json({error:"Refund record update failed"},500);
+   if(status==="processed"){
+    if(record.return_request_id){
+     const {error:returnError}=await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
+     if(returnError)return json({error:"Return status update failed"},500);
+    }
+    if(record.payment_transaction_id){
+     const {data:paymentTx,error:paymentError}=await admin.from("payment_transactions").select("amount").eq("id",record.payment_transaction_id).maybeSingle();
+     if(paymentError)return json({error:"Payment lookup failed"},500);
+     if(paymentTx){
+      const {data:processedRows,error:refundSumError}=await admin.from("refund_transactions").select("amount").eq("payment_transaction_id",record.payment_transaction_id).eq("status","processed");
+      if(refundSumError)return json({error:"Refund total lookup failed"},500);
+      const refunded=(processedRows??[]).reduce((sum:number,row:any)=>sum+Number(row.amount),0);
+      const paymentStatus=refunded>=Number(paymentTx.amount)?"refunded":"partially_refunded";
+      const {error:paymentUpdateError}=await admin.from("payment_transactions").update({status:paymentStatus,updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
+      if(paymentUpdateError)return json({error:"Payment refund status update failed"},500);
+     }
+    }
+   }
+   return json({received:true});
+  }
+  const p=event.payload?.payment?.entity;
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
   const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
   if(error)return json({error:"Payment lookup failed"},500);if(!tx)return json({received:true,unmatched:true});
@@ -28,25 +58,8 @@ Deno.serve(async(req)=>{
    const {error:oe}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id);
    if(oe)return json({error:"Order payment update failed"},500);
   }else if(event.event==="payment.failed"){
-   await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
-  }
-  if(event.event==="refund.processed" || event.event==="refund.failed"){
-   const refund=event.payload?.refund?.entity;
-   if(refund?.id){
-    const {data:record}=await admin.from("refund_transactions").select("id,return_request_id,payment_transaction_id").eq("provider_refund_id",refund.id).maybeSingle();
-    if(record){
-     const status=event.event==="refund.processed"?"processed":"failed";
-     await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
-     if(status==="processed"){
-      await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
-      if(record.payment_transaction_id){
-       const {data:paymentTx}=await admin.from("payment_transactions").select("amount").eq("id",record.payment_transaction_id).maybeSingle();
-       if(paymentTx) await admin.from("payment_transactions").update({status:Number(refund.amount)>=Math.round(Number(paymentTx.amount)*100)?"refunded":"partially_refunded",updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
-      }
-     }
-    }
-   }
-   return json({received:true});
+   const {error:fe}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
+   if(fe)return json({error:"Payment failure update failed"},500);
   }
   return json({received:true});
  }
@@ -99,6 +112,8 @@ Deno.serve(async(req)=>{
  if(o.status==="cancelled"||o.payment_status==="paid")return json({error:"Order cannot be paid"},409);
  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
  const orderTotal=Number(o.total_amount??(Number(o.subtotal)+Number(o.delivery_fee??0)));const amount=Math.round(orderTotal*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
+ const {data:existing}=await admin.from("payment_transactions").select("provider_order_id,amount,currency").eq("order_id",o.id).eq("provider","razorpay").eq("status","created").order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(existing?.provider_order_id)return json({key_id:kid,razorpay_order_id:existing.provider_order_id,amount:Math.round(Number(existing.amount)*100),currency:existing.currency??"INR",order_id:o.id,reused:true});
  const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},body:JSON.stringify({amount,currency:"INR",receipt:o.id,notes:{workly_order_id:o.id}})});
  const gateway=await response.json();if(!response.ok||!gateway.id)return json({error:"Razorpay order creation failed",details:gateway.error?.description??"Gateway error"},502);
  const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:orderTotal,currency:"INR",status:"created"});
