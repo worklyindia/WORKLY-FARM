@@ -34,3 +34,8 @@ GPS updates are sent while the delivery app page is active; Android background t
 
 ## Production readiness
 Not yet production-ready. Complete payment UI + sandbox/live gateway verification, refund provider calls, background location decision, notification delivery, monitoring, backup/recovery checks, and end-to-end tests on physical devices before accepting real orders.
+
+
+## Customer Wallet And Refund Workflow
+
+Customers can view wallet balances and transaction history, add a bank account, and request withdrawals. Withdrawal requests are reviewed by an admin; the admin records a UTR after completing the bank transfer. Approved order cancellations and eligible return refunds are credited to the customer's wallet. Seller wallets remain separate.
