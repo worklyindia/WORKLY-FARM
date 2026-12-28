@@ -78,7 +78,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
  @override Widget build(BuildContext context){
   final captured=rows.where((r)=>r['event_type']=='payment.captured').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
   final refunded=rows.where((r)=>r['event_type']=='refund.processed').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
-  return Scaffold(appBar:AppBar(title:const Text('Razorpay'),actions:[
+  return Scaffold(appBar:AppBar(title:const Text('Razorpay Events'),actions:[
    IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
    IconButton(tooltip:'Refresh',onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh)),
   ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
