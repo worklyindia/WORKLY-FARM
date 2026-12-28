@@ -362,7 +362,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   final search=TextEditingController();
   late TabController tabs;
   late Future<List<dynamic>> future;
-  @override void initState(){super.initState();tabs=TabController(length:8,vsync:this);refresh();}
+  @override void initState(){super.initState();tabs=TabController(length:10,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
   void refresh(){future=_loadDashboard();}
   Future<List<dynamic>> _loadDashboard()async{
@@ -393,7 +393,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabAlignment:TabAlignment.start,padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:14),indicatorPadding:EdgeInsets.zero,tabs:const[
-      Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),
+      Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),Tab(text:'Razorpay Events'),Tab(text:'Shiprocket Events'),
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
       if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
@@ -441,6 +441,8 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
         AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
         const AdminAuthUsersPage(),
         const AdminCustomerRefundsPage(),
+        ListView(padding:const EdgeInsets.all(14),children:[Card(child:ListTile(leading:const Icon(Icons.credit_card_outlined),title:const Text('Razorpay Events'),subtitle:const Text('Payments, refunds, settlements and webhook events'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminRazorpayEventsPage()))))]),
+        ListView(padding:const EdgeInsets.all(14),children:[Card(child:ListTile(leading:const Icon(Icons.local_shipping_outlined),title:const Text('Shiprocket Events'),subtitle:const Text('Shipment, tracking, NDR, reverse pickup and wallet events'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminShiprocketEventsPage()))))]),
       ]);
     }),
   );
