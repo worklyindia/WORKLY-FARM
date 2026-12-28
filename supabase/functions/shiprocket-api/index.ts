@@ -262,7 +262,7 @@ Deno.serve(async (req: Request) => {
             .eq("order_id", orderId).eq("seller_id", sellerId)
             .eq("order_item_id", itemId).eq("unit_index", parcel.unitIndex).maybeSingle();
           if (existing.data?.shipment_id) {
-            results.push(await schedulePickup(existing.data));
+            results.push(existing.data);
             continue;
           }
 
@@ -393,7 +393,7 @@ Deno.serve(async (req: Request) => {
           const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
             .upsert(row, { onConflict: "order_id,seller_id,order_item_id,unit_index" }).select().single();
           if (saveError) throw saveError;
-          results.push(await schedulePickup(saved));
+          results.push(saved);
         }
       }
       return json({ connected: true, shipments: results });
