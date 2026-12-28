@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
       return data;
     };
 
-    const { data: order, error: orderError } = await db.from("orders")
+    if (action === "wallet_balance") {\n      const wallet = await call("/account/details/wallet-balance");\n      const amount = Number(wallet?.data?.balance_amount);\n      if (!Number.isFinite(amount)) throw new Error("Shiprocket Wallet Balance Was Not Returned.");\n      return json({ connected: true, balance_amount: amount, currency: "INR", source: "shiprocket_api" });\n    }\n\n    const { data: order, error: orderError } = await db.from("orders")
       .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
