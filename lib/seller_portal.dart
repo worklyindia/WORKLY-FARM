@@ -443,9 +443,9 @@ class _SellerDeliveryChargesPageState extends State<SellerDeliveryChargesPage> {
           ),
         if (summary != null) ...[
           const SizedBox(height: 18),
-          Text('Available Services • \${options.length}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          Text('Available Services • ${options.length}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           Text(
-            'Pickup PIN: \${summary!['pickup_pincode'] ?? '—'} • Destination PIN: \${summary!['delivery_pincode'] ?? '—'}',
+            'Pickup PIN: ${summary!['pickup_pincode'] ?? '—'} • Destination PIN: ${summary!['delivery_pincode'] ?? '—'}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 8),
@@ -456,11 +456,11 @@ class _SellerDeliveryChargesPageState extends State<SellerDeliveryChargesPage> {
                 title: Text(option['courier_name']?.toString() ?? 'Delivery Service',
                     style: const TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: Text(
-                  'Estimated Delivery: \${option['etd'] ?? 'Not Provided'} • Mode: \${option['mode'] ?? 'Not Provided'}'
-                  '\${option['chargeable_weight'] == null ? '' : ' • Chargeable Weight: \${option['chargeable_weight']} Kg'}',
+                  'Estimated Delivery: ${option['etd'] ?? 'Not Provided'} • Mode: ${option['mode'] ?? 'Not Provided'}'
+                  '${option['chargeable_weight'] == null ? '' : ' • Chargeable Weight: ${option['chargeable_weight']} Kg'}',
                 ),
                 trailing: Text(
-                  option['rate'] == null ? '—' : '₹\${(option['rate'] as num).toStringAsFixed(2)}',
+                  option['rate'] == null ? '—' : '₹${(option['rate'] as num).toStringAsFixed(2)}',
                   style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
               ),
