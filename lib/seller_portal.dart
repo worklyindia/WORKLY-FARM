@@ -926,13 +926,13 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
       if(r['status']=='received')Row(children:[
         Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),
         const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Verify Return And Refund Via Razorpay'))),
-      ]) else if(r['status']=='pending'||r['status']=='approved')const Text('Waiting For Shiprocket Reverse Pickup And Seller Receipt. No Refund Can Be Issued Yet.'),
+      ]) else if(r['status']=='pending'||r['status']=='approved')const Text('Waiting For Delivery Reverse Pickup And Seller Receipt. No Refund Can Be Issued Yet.'),
 
     ]))],
   )),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
   if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
-  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),if(r['status']=='received')SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Verify Return And Refund Via Razorpay')))else const Text('Waiting For Shiprocket Reverse Pickup And Seller Receipt. Refund Is Locked.')]))),
+  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),if(r['status']=='received')SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Verify Return And Refund Via Razorpay')))else const Text('Waiting For Delivery Reverse Pickup And Seller Receipt. Refund Is Locked.')]))),
  ]));
 }
 
