@@ -38,7 +38,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ('Cancellations',n('cancellation_requests').toString(),Icons.event_busy_outlined),
       ('Refunds & Returns',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
     ];
-    return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+    return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(tooltip:'Customer Level Guide',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerLevelGuidePage())),icon:const Icon(Icons.info_outline)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!),const SizedBox(height:10),OutlinedButton(onPressed:load,child:const Text('Try Again'))])):
       stats==null?const Center(child:Text('Customer Performance Is Not Available.')):ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
@@ -80,4 +80,41 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ]));
   }
   Widget _tier(String title,String rule)=>Card(child:ListTile(leading:const Icon(Icons.workspace_premium_outlined),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(rule)));
+}
+
+
+class CustomerLevelGuidePage extends StatelessWidget {
+  const CustomerLevelGuidePage({super.key});
+  static const Color gold = Color(0xFFE0B34D);
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Customer Level Guide')),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+        Text('How Customer Levels Work', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        SizedBox(height: 8), Text('Your level grows with successfully delivered orders. When courier tracking is available, your on-time delivery rate must also meet the level requirement. There is no fixed waiting period; your level is recalculated as order and tracking records update.'),
+      ]))),
+      const SizedBox(height: 14), const Text('All Customer Levels', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      _tier('New Customer', 'Starting level before five qualifying delivered orders.', 'New'),
+      _tier('Silver Customer', '5 Delivered Orders • At Least 80% On-Time Delivery Rate When Tracking Data Is Available.', 'Silver'),
+      _tier('Gold Customer', '20 Delivered Orders • At Least 85% On-Time Delivery Rate When Tracking Data Is Available.', 'Gold'),
+      _tier('Platinum Customer', '50 Delivered Orders • At Least 90% On-Time Delivery Rate When Tracking Data Is Available.', 'Platinum'),
+      _tier('Diamond Customer', '100 Delivered Orders • At Least 95% On-Time Delivery Rate When Tracking Data Is Available.', 'Diamond'),
+      const SizedBox(height: 14), const Text('What Your Level Does', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      _note('Customer Badge', 'Displays your earned customer level as a recognition of successful order and delivery history.'),
+      _note('Account History', 'Your delivered orders and courier tracking performance help determine progress to the next level.'),
+      const SizedBox(height: 14), const Text('When Can Your Level Drop?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      _note('On-Time Delivery Rate', 'If tracking is available and your on-time rate falls below the requirement for your current tier, you may no longer qualify for that level.'),
+      _note('Recalculation', 'Levels are recalculated from qualifying delivered orders and available tracking data. A level is not permanently locked once earned.'),
+      _note('Order Cancellations And Refunds', 'These are visible in your history, but valid refunds, genuine courier issues and customer support cases do not directly reduce the level under the current level calculation.'),
+      const SizedBox(height: 14), const Text('How To Improve Or Recover', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      _note('Complete Deliveries', 'Place orders only when you are ready to receive them and keep your delivery details accurate.'),
+      _note('Be Reachable', 'Keep your phone switched on and answer the courier when delivery is attempted.'),
+      _note('Use Correct Address', 'Provide a complete address and pincode so the courier can find you.'),
+      _note('COD Restriction Recovery', 'Three verified COD delivery failures within 90 days can temporarily restrict Cash On Delivery. Complete three successful COD deliveries after the latest verified event to restore COD.'),
+      const SizedBox(height: 12),
+      const Text('Important: A valid refund or courier-side delay is not treated as a verified customer delivery failure by the protection rules.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+    ]),
+  );
+  static Widget _tier(String title, String rule, String rank) => Card(child: ListTile(leading: const Icon(Icons.stars_rounded, color: gold, size: 30), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(rule)));
+  static Widget _note(String title, String body) => Card(child: ListTile(leading: const Icon(Icons.verified_user_outlined, color: gold), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(body)));
 }
