@@ -201,6 +201,36 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
   }
 }
 
+class _SellerParcelCard extends StatelessWidget {
+  const _SellerParcelCard({required this.parcel, required this.onOpen});
+  final Map<String, dynamic> parcel;
+  final Future<void> Function(String?, String) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = _map(parcel['raw_tracking']);
+    final package = _map(raw['package_details']);
+    final invoice = _map(raw['invoice']);
+    final invoiceUrl = invoice['invoice_url']?.toString() ?? invoice['url']?.toString();
+    final label = parcel['parcel_label']?.toString() ?? 'Individual Product Parcel';
+    return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
+      Text('AWB: ${parcel['awb_code'] ?? 'Pending'}'),
+      Text('Courier: ${parcel['courier_name'] ?? 'Assigned By Delivery Service'}'),
+      Text('Status: ${parcel['current_status'] ?? 'Shipment Created'}'),
+      if (package.isNotEmpty) Text('Package: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
+      if (parcel['etd'] != null) Text('Estimated Delivery: ${parcel['etd']}'),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        if (parcel['label_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['label_url']?.toString(), 'Shipping Label'), icon: const Icon(Icons.print_outlined), label: const Text('Label')),
+        if (parcel['manifest_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['manifest_url']?.toString(), 'Pickup Manifest'), icon: const Icon(Icons.description_outlined), label: const Text('Manifest')),
+        if (invoiceUrl != null) OutlinedButton.icon(onPressed: () => onOpen(invoiceUrl, 'Invoice'), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Invoice')),
+        if (parcel['tracking_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['tracking_url']?.toString(), 'Tracking'), icon: const Icon(Icons.track_changes), label: const Text('Track')),
+      ]),
+    ])));
+  }
+}
+
 class _SellerOrderedProduct extends StatelessWidget {
   const _SellerOrderedProduct({required this.item}); final Map<String, dynamic> item;
   @override Widget build(BuildContext context) {
