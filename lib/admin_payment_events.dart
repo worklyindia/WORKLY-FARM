@@ -207,12 +207,27 @@ class _PaymentEventDetails extends StatelessWidget{
 }
 class _ShiprocketEventDetails extends StatelessWidget{
   const _ShiprocketEventDetails({required this.row,required this.onRetry,required this.retrying});final Map<String,dynamic> row;final VoidCallback onRetry;final bool retrying;
-  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('Shiprocket Event Details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),const SizedBox(height:12),
-    for(final e in row.entries.where((e)=>e.key!='payload'))_eventDetail(e.key,e.value),
-    const SizedBox(height:12),const Text('Raw Payload',style:TextStyle(fontWeight:FontWeight.w800)),SelectableText(row['payload']?.toString()??'—',style:const TextStyle(fontSize:11)),
-    if(row['event_status']=='failed')Padding(padding:const EdgeInsets.only(top:16),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:retrying?null:onRetry,icon:const Icon(Icons.replay),label:Text(retrying?'Retrying…':'Retry Failed Webhook')))),
-  ]))));
+  @override Widget build(BuildContext context)=>DefaultTabController(length:2,child:SafeArea(child:SizedBox(
+    height:MediaQuery.of(context).size.height*.8,
+    child:Column(children:[
+      Padding(padding:const EdgeInsets.all(18),child:Row(children:[
+        const Icon(Icons.local_shipping_outlined),const SizedBox(width:10),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Shiprocket Event Details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          Text('AWB '+(row['awb_code']??'Not Available').toString(),style:const TextStyle(fontSize:12,color:Colors.grey)),
+        ])),
+        IconButton(tooltip:'Copy Event',onPressed:()=>Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(row))),icon:const Icon(Icons.copy_all_outlined)),
+      ])),
+      const TabBar(tabs:[Tab(text:'Details'),Tab(text:'Raw Payload')]),
+      Expanded(child:TabBarView(children:[
+        ListView(padding:const EdgeInsets.all(18),children:[
+          for(final e in row.entries.where((e)=>e.key!='payload'))_eventDetail(e.key,e.value),
+          if(row['event_status']=='failed')Padding(padding:const EdgeInsets.only(top:16),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:retrying?null:onRetry,icon:const Icon(Icons.replay),label:Text(retrying?'Retrying…':'Retry Failed Webhook')))),
+        ]),
+        SingleChildScrollView(padding:const EdgeInsets.all(18),child:SelectableText(const JsonEncoder.withIndent('  ').convert(row['payload']??{}),style:const TextStyle(fontSize:11,fontFamily:'monospace'))),
+      ])),
+    ]),
+  )));
 }
 Widget _eventDetail(String label,dynamic value)=>Padding(padding:const EdgeInsets.only(bottom:9),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
   SizedBox(width:132,child:Text(label.replaceAll('_',' ').toUpperCase(),style:const TextStyle(fontSize:10,color:Colors.grey,fontWeight:FontWeight.w700))),
