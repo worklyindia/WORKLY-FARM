@@ -37,7 +37,6 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ('On-Time Rate',stats?['tracking_data_available']==true?'${d('on_time_delivery_rate').toStringAsFixed(1)}%':'Not Available',Icons.schedule),
       ('Cancellations',n('cancellation_requests').toString(),Icons.event_busy_outlined),
       ('Refunds & Returns',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
-      ('Completion Rate','${d('order_completion_rate').toStringAsFixed(1)}%',Icons.verified_outlined),
     ];
     return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!),const SizedBox(height:10),OutlinedButton(onPressed:load,child:const Text('Try Again'))])):
@@ -46,14 +45,38 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
           Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xFF332B18),shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:const Icon(Icons.person_pin_circle_outlined,size:38,color:Color(0xFFE0B34D))),
           const SizedBox(height:8),Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:const Color(0xFF4A3B1D),borderRadius:BorderRadius.circular(28),border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.stars_rounded,color:Color(0xFFFFD77A)),const SizedBox(width:8),Text(level,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white))])),
           const SizedBox(height:8),Text(level=='Diamond Customer'?'Highest Customer Level Achieved':'Progress To $next',style:Theme.of(context).textTheme.bodySmall),
-          if(customerSince!=null) ...[const SizedBox(height:6),Text('Customer Since ${customerSince.day.toString().padLeft(2,'0')}/${customerSince.month.toString().padLeft(2,'0')}/${customerSince.year}',style:Theme.of(context).textTheme.bodySmall)],
           const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:progress,minHeight:10)),
           const SizedBox(height:7),Text('${d('level_progress').toStringAsFixed(1)}% • ${n('delivered_orders')} Delivered Orders',style:const TextStyle(fontWeight:FontWeight.w700)),
         ]))),
         const SizedBox(height:12),
-        Builder(builder:(context){final restricted=protection?['cod_restricted']==true;final unavailable=protection==null;final color=unavailable?Colors.blueGrey:restricted?Colors.red:Colors.green;final remaining=protection==null?0:((protection!['recovery_deliveries_required'] as num? ?? 3).toInt()-(protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,3);return Card(color:color.withValues(alpha:0.10),child:ListTile(isThreeLine:true,leading:Icon(unavailable?Icons.help_outline:restricted?Icons.gpp_bad_outlined:Icons.verified_user_outlined,color:color,size:30),title:Text(unavailable?'Status Unavailable':restricted?'Status: Restricted':'Status: Normal',style:TextStyle(fontWeight:FontWeight.w800,color:color)),subtitle:Text(unavailable?'Account protection status could not be loaded. Refresh to try again.':restricted?'Cash On Delivery is limited after ${(protection!['verified_failures_90d'] as num? ?? 0).toInt()} verified delivery failures in 90 days. Complete $remaining successful COD deliveries to restore it. Tip: Accept COD orders only when you can receive them and keep your delivery address and phone reachable.':'No Active Restriction. Valid refunds and courier issues do not restrict COD.')));})),
+        Builder(builder: (context) {
+          final restricted = protection?['cod_restricted'] == true;
+          final unavailable = protection == null;
+          final color = unavailable ? Colors.blueGrey : restricted ? Colors.red : Colors.green;
+          final remaining = protection == null ? 0 : ((protection!['recovery_deliveries_required'] as num? ?? 3).toInt() - (protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0, 3);
+          final failures = (protection?['verified_failures_90d'] as num? ?? 0).toInt();
+          final message = unavailable
+              ? 'Account Protection Status Could Not Be Loaded. Refresh To Try Again.'
+              : restricted
+                  ? 'Reason: $failures Verified Delivery Failures In 90 Days. Fix: Complete $remaining Successful COD Deliveries And Keep Your Address And Phone Reachable.'
+                  : 'No Active Restriction. Valid Refunds And Courier Issues Do Not Restrict Your Account.';
+          return Card(
+            color: color.withValues(alpha: 0.10),
+            child: ListTile(
+              leading: Icon(unavailable ? Icons.help_outline : restricted ? Icons.gpp_bad_outlined : Icons.verified_user_outlined, color: color, size: 30),
+              title: Text(unavailable ? 'Status Unavailable' : restricted ? 'Status: Restricted' : 'Status: Normal', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+              subtitle: Text(message),
+            ),
+          );
+        }),
         const SizedBox(height:14),const Text('Your Order History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)])));}),
+        const SizedBox(height: 12),
+        Card(child: ListTile(
+          leading: const Icon(Icons.calendar_month_outlined),
+          title: const Text('Customer Since'),
+          subtitle: Text(customerSince == null ? 'Not Available' : '${customerSince.day.toString().padLeft(2,'0')}/${customerSince.month.toString().padLeft(2,'0')}/${customerSince.year}'),
+        )),
       ]));
   }
   Widget _tier(String title,String rule)=>Card(child:ListTile(leading:const Icon(Icons.workspace_premium_outlined),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(rule)));
