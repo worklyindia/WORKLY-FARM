@@ -1680,7 +1680,8 @@ class _OrderDetailsPage extends StatelessWidget {
     final sellers=order['seller_order_fulfillments'] as List? ?? [];
     final shipments=order['shiprocket_shipments'] as List? ?? [];
     final assignments=order['delivery_assignments'] as List? ?? [];
-    final returns=order['return_requests'] as List? ?? [];\n    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
+    final returns=order['return_requests'] as List? ?? [];
+    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
     final total=(order['subtotal'] as num?)?.toDouble()??0;
     final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
