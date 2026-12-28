@@ -1624,7 +1624,7 @@ class _OrdersPage extends StatelessWidget {
         'order_items(id,seller_id,quantity,unit_price,products(name,unit,image_paths),seller_profiles(store_name)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,tracking_url,return_reason)'
+        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -1792,7 +1792,7 @@ class _OrderDetailsPage extends StatelessWidget {
             if(existing!=null) return ListTile(
               contentPadding:EdgeInsets.zero,
               title:Text(entry.value,style:const TextStyle(fontWeight:FontWeight.w800)),
-              subtitle:Text('Return: '+(existing['status']??'Processing').toString()+' • AWB: '+(existing['awb_code']??'Pending').toString()),
+              subtitle:Text('Return: '+(existing['current_status']??existing['status']??'Processing').toString()+' • AWB: '+(existing['awb_code']??'Pending').toString()),
               trailing:existing['tracking_url']!=null?IconButton(onPressed:()=>launchUrl(Uri.parse(existing!['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new)):null,
             );
             return ShiprocketReversePickupButton(orderId:order['id'].toString(),sellerId:entry.key,sellerName:entry.value);
