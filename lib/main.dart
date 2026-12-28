@@ -92,7 +92,12 @@ Future<String> _getCustomerCountryCode() async {
         .limit(1)
         .maybeSingle();
     final code = address?['country_code']?.toString().trim().toUpperCase();
-    if (code != null && RegExp(r'^[A-Z]{2}
+    if (code != null && code.length == 2 && RegExp(r'^[A-Z]{2}').hasMatch(code)) return code;
+  } catch (_) {}
+  return 'IN';
+}
+
+class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
@@ -2616,11 +2621,6 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
   } finally {
     reason.dispose();
   }
-}
-
-).hasMatch(code)) return code;
-  } catch (_) {}
-  return 'IN';
 }
 
 class RevosHomePage extends StatefulWidget {
