@@ -162,7 +162,7 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     String cell(dynamic v)=>'"'+(v??'').toString().replaceAll('"','""')+'"';
     final lines=<String>['Event ID,Event Type,Status,AWB,Shipment ID,Return ID,Order ID,Event Time,Received At,Matched,Retry Count,Duplicate Count,Error,Payload'];
     for(final r in visible){lines.add([r['id'],r['event_type'],r['event_status'],r['awb_code'],r['shipment_id'],r['return_id'],r['order_id'],r['event_time'],r['received_at'],r['matched'],r['retry_count'],r['duplicate_count'],r['error_message'],jsonEncode(r['payload'])].map(cell).join(','));}
-    await Clipboard.setData(ClipboardData(text:lines.join('\\r\\n')));
+    await Clipboard.setData(ClipboardData(text:lines.join('\r\n')));
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Filtered CSV Copied To Clipboard.')));
   }
   List<Map<String,dynamic>> get visible=>rows.where((r){
