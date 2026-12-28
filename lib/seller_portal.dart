@@ -664,15 +664,32 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  }catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> reviewOrderRefund(Map<String,dynamic> r,String status)async{
   final note=TextEditingController();
-  try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='approved'?'Approve Order Refund':'Reject Order Refund'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}'),Text('Customer: ${r['customer_id']}'),Text('Refund Amount: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Text('Reason: ${r['reason']}'),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note (Optional)'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='approved'?'Approve And Credit':'Reject'))]));
-   if(ok!=true)return;setState(()=>busy=true);await db.rpc('admin_review_order_refund',params:{'p_refund_id':r['id'],'p_status':status,'p_note':note.text.trim()});await load();
-   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(status=='approved'?'Refund Credited To Customer Wallet':'Refund Request Rejected')));
+  try{
+   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='approved'?'Approve And Refund Via Razorpay':'Reject Order Refund'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}'),Text('Customer: ${r['customer_id']}'),Text('Refund Amount: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Text('Reason: ${r['reason']}'),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note (Optional)'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='approved'?'Approve And Refund':'Reject'))]));
+   if(ok!=true)return;setState(()=>busy=true);
+   await db.rpc('admin_review_order_refund',params:{'p_refund_id':r['id'],'p_status':status,'p_note':note.text.trim()});
+   if(status=='approved'){
+    final response=await db.functions.invoke('razorpay-payments',body:{'order_refund_request_id':r['id']},headers:{'x-action':'create-refund'});
+    if(response.status<200||response.status>=300)throw Exception('Razorpay Refund Could Not Be Started: ${response.data}');
+   }
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(status=='approved'?'Razorpay Refund Initiated. Final Status Will Update After Gateway Confirmation.':'Refund Request Rejected')));
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Review Failed: $e')));}finally{note.dispose();if(mounted)setState(()=>busy=false);}
  }
- Future<void> creditReturn(Map<String,dynamic> r)async{final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['subtotal']??'').toString());final note=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Credit Return Refund'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amt,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Refund Amount',prefixText:'₹ ')),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Credit Wallet'))]));if(ok!=true)return;final v=double.tryParse(amt.text.trim());if(v==null||v<=0)throw Exception('Enter valid refund amount.');setState(()=>busy=true);await db.rpc('admin_credit_customer_return_refund',params:{'p_return_request_id':r['id'],'p_amount':v,'p_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));}finally{amt.dispose();note.dispose();if(mounted)setState(()=>busy=false);}}
+ Future<void> creditReturn(Map<String,dynamic> r)async{
+  final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['subtotal']??'').toString());
+  try{
+   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Refund Via Razorpay'),content:TextField(controller:amt,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Refund Amount',prefixText:'₹ ')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Start Razorpay Refund'))]));
+   if(ok!=true)return;final v=double.tryParse(amt.text.trim());if(v==null||v<=0)throw Exception('Enter valid refund amount.');
+   setState(()=>busy=true);
+   final response=await db.functions.invoke('razorpay-payments',body:{'return_request_id':r['id'],'amount':v});
+   if(response.status<200||response.status>=300)throw Exception('Razorpay Refund Could Not Be Started: ${response.data}');
+   await load();
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));}finally{amt.dispose();if(mounted)setState(()=>busy=false);}
+ }
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Customer Refunds'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):ListView(padding:const EdgeInsets.all(14),children:[
   const Text('Order Refund Ledger',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  const Padding(padding:EdgeInsets.only(top:4,bottom:8),child:Text('Customer Refund, Seller Settlement And Delivery Charges Are Shown Separately.')),
+  const Padding(padding:EdgeInsets.only(top:4,bottom:8),child:Text('Customer Refunds Are Returned Through Razorpay. Seller Settlement And Delivery Charges Are Tracked Separately.')),
   if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Order Refund Requests')),
   for(final r in orderRefunds)Card(child:ExpansionTile(
     title:Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
@@ -683,13 +700,13 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
       _AdminRefundAccountingPanel(orderId:r['order_id'].toString(),customerId:r['customer_id'].toString()),
       if(r['status']=='pending')Row(children:[
         Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),
-        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Credit'))),
+        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Refund'))),
       ]),
     ]))],
   )),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
   if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
-  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Approve And Credit Wallet')))]))),
+  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Refund Via Razorpay')))]))),
  ]));
 }
 
@@ -716,9 +733,9 @@ class _AdminRefundAccountingPanelState extends State<_AdminRefundAccountingPanel
   if(s.hasError)return Padding(padding:const EdgeInsets.all(8),child:Text('Accounting Details Unavailable: ${s.error}'));
   final d=s.data!,o=d['order'] as Map,holds=d['holds'] as List,shipments=d['shipments'] as List,sellerLedger=d['seller_ledger'] as List,customerLedger=d['customer_ledger'] as List;
   return Padding(padding:const EdgeInsets.only(top:10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-   const Divider(),const Text('Customer Account',style:TextStyle(fontWeight:FontWeight.w900)),
+   const Divider(),const Text('Customer Payment',style:TextStyle(fontWeight:FontWeight.w900)),
    Text('Product Subtotal: ${money(o['subtotal'])}'),Text('Delivery Fee Charged To Customer: ${money(o['delivery_fee'])}'),Text('Customer Order Total: ${money(o['total_amount'])}'),
-   Text('Customer Wallet Refund Ledger: ${customerLedger.length} transaction(s)'),
+   Text('Razorpay Refund History: ${customerLedger.length} legacy wallet transaction(s)'),
    for(final t in customerLedger)Text('• ${t['transaction_type']} ${money(t['amount'])} — ${t['description']??''}'),
    const Divider(),const Text('Seller Hold And Settlement',style:TextStyle(fontWeight:FontWeight.w900)),
    if(holds.isEmpty)const Text('No Seller Hold Record Found'),
