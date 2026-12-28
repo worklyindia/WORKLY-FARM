@@ -8,6 +8,71 @@ async function hmac(secret:string,value:string){const k=await crypto.subtle.impo
 function equal(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 const url=Deno.env.get("SUPABASE_URL")!, anon=Deno.env.get("SUPABASE_ANON_KEY")!, service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin=createClient(url,service,{auth:{persistSession:false}});
+
+type RazorpayAuditEntity = { [key: string]: any } | null;
+
+const RAZORPAY_AUDIT_CATEGORIES: Record<string, string[]> = {
+  payment: ["payment.authorized","payment.failed","payment.captured","payment.dispute.created","payment.dispute.won","payment.dispute.lost","payment.dispute.closed","payment.dispute.under_review","payment.dispute.action_required","payment.downtime.started","payment.downtime.updated","payment.downtime.resolved"],
+  order: ["order.paid","order.notification.delivered","order.notification.failed"],
+  invoice: ["invoice.paid","invoice.partially_paid","invoice.expired"],
+  subscription: ["subscription.authenticated","subscription.paused","subscription.resumed","subscription.activated","subscription.pending","subscription.halted","subscription.charged"],
+  settlement: ["settlement.processed"],
+  qr_code: ["qr_code.closed","qr_code.created","qr_code.credited"],
+  fund_account: ["fund_account.validation.completed","fund_account.validation.failed"],
+  refund: ["refund.speed_changed","refund.processed","refund.failed","refund.created"],
+  account: ["account.instantly_activated","account.activated_kyc_pending"],
+  payment_link: ["payment_link.paid","payment_link.partially_paid","payment_link.expired","payment_link.cancelled"],
+  engage: ["engage.rewards.disabled","engage.rewards.enabled","engage.rewards.denomination_disabled","engage.rewards.denomination_enabled","engage.rewards.denomination_updated","engage.rewards.discount_updated","engage.rewards.termsandconditions_updated","engage.rewards.instructions_updated","engage.inventory.low_stock","engage.balance.low_balance"],
+};
+
+function razorpayAuditCategory(type: string): string {
+  for (const [category, types] of Object.entries(RAZORPAY_AUDIT_CATEGORIES)) {
+    if (types.includes(type)) return category;
+  }
+  return type.split(".")[0] || "other";
+}
+
+async function recordRazorpayAuditEvent(event: any, eventId: string | null): Promise<void> {
+  try {
+    const type = String(event?.event || "unknown");
+    const payload = event?.payload ?? {};
+    const keys = ["payment","order","refund","dispute","invoice","subscription","settlement","qr_code","fund_account","payment_link","account","payment_downtime","transfer","virtual_account"];
+    let entityType: string | null = null;
+    let entity: RazorpayAuditEntity = null;
+    for (const key of keys) {
+      if (payload?.[key]?.entity) { entityType = key; entity = payload[key].entity; break; }
+    }
+    if (!entity) {
+      const first = Object.keys(payload)[0];
+      if (first) { entityType = first; entity = payload[first]?.entity ?? payload[first] ?? null; }
+    }
+    const amount = typeof entity?.amount === "number" ? entity.amount : null;
+    const { error } = await admin.from("razorpay_events").upsert({
+      event_id: eventId,
+      event_type: type,
+      category: razorpayAuditCategory(type),
+      account_id: event?.account_id ?? null,
+      entity_type: entityType,
+      entity_id: entity?.id ?? null,
+      amount_paise: amount,
+      currency: entity?.currency ?? null,
+      status: entity?.status ?? null,
+      contact: entity?.contact ?? entity?.customer_details?.contact ?? null,
+      email: entity?.email ?? entity?.customer_details?.email ?? null,
+      error_code: entity?.error_code ?? null,
+      error_description: entity?.error_description ?? entity?.error_reason ?? null,
+      notes: entity?.notes ?? null,
+      payload: event,
+      signature_verified: true,
+      event_created_at: event?.created_at ? new Date(event.created_at * 1000).toISOString() : null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "event_id", ignoreDuplicates: true });
+    if (error) console.error("Razorpay event audit write failed", error.message);
+  } catch (error) {
+    console.error("Razorpay event audit exception", error);
+  }
+}
+
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
@@ -18,6 +83,7 @@ Deno.serve(async(req)=>{
   if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
   let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
   const eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  await recordRazorpayAuditEvent(event,eventId);
   if(event.event==="refund.processed" || event.event==="refund.failed"){
    const orphanRefund=event.payload?.refund?.entity;
    if(orphanRefund?.id){
