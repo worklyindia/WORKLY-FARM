@@ -13,6 +13,17 @@ update public.orders set total_amount = subtotal + delivery_fee where total_amou
 alter table public.seller_wallets
   add column if not exists hold_balance numeric(12,2) not null default 0 check (hold_balance >= 0);
 
+create table if not exists public.delivery_quotes (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references public.profiles(id) on delete cascade,
+  quote jsonb not null,
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table public.delivery_quotes enable row level security;
+create policy delivery_quotes_customer_read on public.delivery_quotes for select to authenticated using (customer_id=(select auth.uid()));
+
 create table if not exists public.seller_wallet_holds (
   id uuid primary key default gen_random_uuid(),
   shipment_id uuid not null unique references public.shiprocket_shipments(id) on delete cascade,
@@ -58,7 +69,7 @@ create policy order_refund_requests_customer_insert on public.order_refund_reque
 create or replace function public.place_order_from_cart_with_delivery(
  p_delivery_address jsonb, p_payment_method text, p_delivery_quote jsonb
 ) returns uuid language plpgsql security definer set search_path = '' as $$
-declare v_user uuid:=auth.uid(); v_order uuid; v_subtotal numeric(12,2); v_delivery numeric(12,2);
+declare v_user uuid:=auth.uid(); v_order uuid; v_subtotal numeric(12,2); v_delivery numeric(12,2); v_quote public.delivery_quotes%rowtype;
 begin
  if v_user is null then raise exception 'Authentication required'; end if;
  if p_payment_method not in ('cod','razorpay') then raise exception 'Unsupported payment method'; end if;
@@ -79,7 +90,7 @@ begin
    raise exception 'One or more products are unavailable or out of stock';
  end if;
  select sum(c.quantity*p.price) into v_subtotal from public.cart_items c join public.products p on p.id=c.product_id where c.user_id=v_user;
- v_delivery := round((p_delivery_quote->>'customer_delivery_fee')::numeric,2);
+ v_delivery := round((v_quote.quote->>'customer_delivery_fee')::numeric,2);
  insert into public.orders(customer_id,status,subtotal,delivery_fee,total_amount,delivery_quote,delivery_address,payment_method,payment_status)
  values(v_user,'pending',v_subtotal,v_delivery,v_subtotal+v_delivery,p_delivery_quote,p_delivery_address,p_payment_method,'pending')
  returning id into v_order;
@@ -155,7 +166,7 @@ begin
      values(h.seller_id,v_wallet.id,h.shipment_id,h.order_id,'credit',v_net,'Released Product Sale','hold:'||h.id::text||':sale-release')
      on conflict(reference_key) do nothing;
    end if;
-   update public.seller_wallets set balance=balance+v_net,updated_at=now() where id=v_wallet.id;
+   update public.seller_wallets set balance=balance+v_net,hold_balance=greatest(0,hold_balance-h.gross_sale),updated_at=now() where id=v_wallet.id;
    update public.seller_wallet_holds set status='released',updated_at=now() where id=h.id and status='held';
    update public.shiprocket_shipments set settlement_status='settled',updated_at=now() where id=h.shipment_id;
    v_count:=v_count+1;
