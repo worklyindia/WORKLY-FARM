@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 String _evMoney(num n) => '₹' + n.toStringAsFixed(2);
+String _evTitle(String v) => v.replaceAll('_',' ').split(' ').where((s)=>s.isNotEmpty).map((s)=>s[0].toUpperCase()+s.substring(1)).join(' ');
 String _evDate(dynamic v) {
   final d = DateTime.tryParse((v ?? '').toString())?.toLocal();
   if (d == null) return '—';
@@ -83,7 +84,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
   ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
    SizedBox(height:50,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:[
     _groupChip('all','All',Icons.grid_view_rounded),
-    for(final e in _rpEventGroups.entries)_groupChip(e.key,e.key.replaceAll('_',' ').toUpperCase(),_rpGroupIcons[e.key]??Icons.circle_outlined),
+    for(final e in _rpEventGroups.entries)_groupChip(e.key,_evTitle(e.key),_rpGroupIcons[e.key]??Icons.circle_outlined),
    ])),const Divider(height:1),
    Card(margin:const EdgeInsets.fromLTRB(16,10,16,4),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,size:27),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(balanceLoading?'Loading Balance':walletBalance==null?'Balance Unavailable':_evMoney(((walletBalance?['balance_paise'] as num?)??0)/100),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const Text('Razorpay Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),const Text('Calculated From Verified Payment, Refund And Settlement Events',style:TextStyle(fontSize:10,color:Colors.grey)),if(balanceError!=null)Text(balanceError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.red,fontSize:10))]))]))),
    Row(children:[
@@ -239,6 +240,6 @@ class _ShiprocketEventDetails extends StatelessWidget{
   )));
 }
 Widget _eventDetail(String label,dynamic value)=>Padding(padding:const EdgeInsets.only(bottom:9),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-  SizedBox(width:132,child:Text(label.replaceAll('_',' ').toUpperCase(),style:const TextStyle(fontSize:10,color:Colors.grey,fontWeight:FontWeight.w700))),
+  SizedBox(width:132,child:Text(_evTitle(label),style:const TextStyle(fontSize:10,color:Colors.grey,fontWeight:FontWeight.w700))),
   Expanded(child:SelectableText(value==null?'—':value.toString(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
 ]));
