@@ -5,30 +5,6 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"au
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const base="https://apiv2.shiprocket.in/v1/external";
 
-function etaDays(value: unknown, hoursValue?: unknown): number | null {
- const hours=Number(hoursValue);
- if(Number.isFinite(hours)&&hours>=0)return hours/24;
- const s=String(value??"").trim().toLowerCase();
- if(!s)return null;
- if(/same\s*day|today/.test(s))return 0;
- if(/tomorrow|next\s*day/.test(s))return 1;
- const m=s.match(/(\d+(?:\.\d+)?)\s*(hour|hr|day|week)/);
- if(!m)return null;
- const amount=Number(m[1]);
- return /hour|hr/.test(m[2])?amount/24:/week/.test(m[2])?amount*7:amount;
-}
-function meetsSpeed(option: any, preference: string): boolean {
- if(preference==="economy")return true;
- const days=etaDays(option.etd??option.estimated_delivery_days,option.etd_hours);
- if(days===null)return false;
- if(preference==="same_day")return days<1;
- if(preference==="next_day")return days<=1;
- if(preference==="express")return days<=3;
- if(preference==="standard")return days<=5;
- return false;
-}
-
-
 async function token(){
  const email=Deno.env.get("SHIPROCKET_API_EMAIL"),password=Deno.env.get("SHIPROCKET_API_PASSWORD");
  if(!email||!password)throw new Error("Delivery rates are not configured yet.");
@@ -71,7 +47,7 @@ Deno.serve(async(req:Request)=>{
    const couriers=raw.map((x:any)=>({courier_company_id:x.courier_company_id||x.id||null,courier_name:x.courier_name||"Delivery Service",rate:Number(x.rate??x.freight_charge??NaN),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided"),chargeable_weight:x.chargeable_weight??x.chargeable_weight_in_kgs??null,rating:x.rating??null,cod_charges:x.cod_charges??null,other_charges:x.other_charges??null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
    return json({product_name:product.name,pickup_pincode:pickup,delivery_pincode:pin,package_type:product.shipping_package_type||"separate_packages",weight_kg:weight,couriers});
   }
-  const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,shipping_speed_preference,seller_id)").eq("user_id",who.user.id);
+  const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,seller_id)").eq("user_id",who.user.id);
   if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
   const groups=new Map<string,any[]>();
   for(const row of cart){const p=row.products;if(!p?.seller_id)throw new Error("A product is missing its seller.");groups.set(p.seller_id,[...(groups.get(p.seller_id)||[]),row]);}
@@ -93,13 +69,8 @@ Deno.serve(async(req:Request)=>{
    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
    const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const speedRank:Record<string,number>={same_day:0,next_day:1,express:2,standard:3,economy:4};
-   const preferences=rows.map((r:any)=>String(r.products?.shipping_speed_preference||"standard"));
-   const speedPreference=preferences.sort((a:string,b:string)=>(speedRank[a]??3)-(speedRank[b]??3))[0]||"standard";
-   const eligible=valid.filter((x:any)=>meetsSpeed(x,speedPreference));
-   if(!eligible.length)throw new Error("The selected "+speedPreference.replace("_"," ")+" delivery option is not available for this seller-to-customer PIN-code route. Choose another delivery speed or PIN code.");
-   const selected=[...eligible].sort((a:any,b:any)=>a.rate-b.rate)[0],payer="seller";
-   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,speed_preference:speedPreference,estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
+   const selected=[...valid].sort((a:any,b:any)=>a.rate-b.rate || (etaDays(a.etd,a.etd_hours)??999)-(etaDays(b.etd,b.etd_hours)??999))[0],payer="seller";
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,selection:"automatic_lowest_available",estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
   }
   const customerFee=0;
   const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
