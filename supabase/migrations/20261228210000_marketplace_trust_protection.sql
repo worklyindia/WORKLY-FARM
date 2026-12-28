@@ -84,7 +84,7 @@ language plpgsql stable security definer set search_path=''
 as $$
 declare v_last_failure timestamptz; v_failures integer; v_recovered integer;
 begin
-  select max(created_at),count(*)::int into v_last_failure,v_failures
+  select max(created_at),count(distinct order_id)::int into v_last_failure,v_failures
   from public.marketplace_trust_events
   where subject_type='customer' and subject_id=p_customer_id
     and event_code in ('customer_cod_refusal','customer_unavailable')
@@ -152,7 +152,7 @@ declare v_uid uuid:=auth.uid(); v_seller uuid; v_last timestamptz; v_events inte
 begin
   select id into v_seller from public.seller_profiles where id=p_seller_id and user_id=v_uid;
   if v_uid is null or v_seller is null then raise exception 'You can view only your own seller protection status'; end if;
-  select max(created_at),count(*)::int into v_last,v_events
+  select max(created_at),count(distinct order_id)::int into v_last,v_events
   from public.marketplace_trust_events
   where subject_type='seller' and subject_id=p_seller_id
     and event_code in ('seller_wrong_item','seller_quality_failure','seller_no_dispatch')
