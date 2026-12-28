@@ -25,7 +25,7 @@ Deno.serve(async(req:Request)=>{
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   if(body.action==="seller_product_quote"){
    const pin=String(body.delivery_pincode||"").trim(),productId=String(body.product_id||"").trim();
-   if(!/^\\d{6}$/.test(pin)||!productId)return json({error:"A valid destination PIN code and product are required."},422);
+   if(!/^\\d{6}$/.test(pin))return json({error:"A valid destination PIN code is required."},422);
    const {data:seller}=await db.from("seller_profiles").select("id,pickup_pincode").eq("user_id",who.user.id).maybeSingle();
    if(!seller)return json({error:"Seller profile not found."},403);
    let product:any=null;
