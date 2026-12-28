@@ -551,8 +551,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
         if(!loading) _ProductRatingBreakdown(reviews:reviews),
         ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:const Text('Verified Customer'),subtitle:Text(r['review_text']?.toString()??''),trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
-      ])
-    ]
+      ]))
     ]),
     bottomNavigationBar:SafeArea(top:false,child:Padding(
       padding:const EdgeInsets.fromLTRB(16,8,16,8),
@@ -630,7 +629,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         if(mounted&&term==query)setState((){results=found;suggestions=names.take(8).toList();});
       }else{
         final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase())||
-          p.category.toLowerCase().contains(term.toLowerCase())||(p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
+          p.category.toLowerCase().contains(term.toLowerCase())||(p.description??'').toLowerCase().contains(term.toLowerCase())).toList()..sort(_compareProductRatings);
         if(mounted&&term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
       }
     }catch(_){
