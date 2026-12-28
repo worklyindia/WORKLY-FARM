@@ -5,6 +5,21 @@ const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"au
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const base="https://apiv2.shiprocket.in/v1/external";
 
+function etaHours(option: any): number {
+  const hours = Number(option?.etd_hours);
+  if (Number.isFinite(hours) && hours >= 0) return hours;
+  const etd = String(option?.etd ?? option?.estimated_delivery_days ?? "").trim().toLowerCase();
+  if (!etd) return Number.POSITIVE_INFINITY;
+  if (/\btoday\b|\bsame day\b/.test(etd)) return 0;
+  if (/\btomorrow\b/.test(etd)) return 24;
+  const match = etd.match(/(\d+(?:\.\d+)?)/);
+  if (match) return Number(match[1]) * (/hour|hr/.test(etd) ? 1 : 24);
+  const date = Date.parse(etd);
+  if (Number.isFinite(date)) return Math.max(0, (date - Date.now()) / 3600000);
+  return Number.POSITIVE_INFINITY;
+}
+
+
 async function token(){
  const email=Deno.env.get("SHIPROCKET_API_EMAIL"),password=Deno.env.get("SHIPROCKET_API_PASSWORD");
  if(!email||!password)throw new Error("Delivery rates are not configured yet.");
@@ -77,7 +92,7 @@ Deno.serve(async(req:Request)=>{
    const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
    const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rates.");
    const raw=rd.data?.available_courier_companies||rd.available_courier_companies||[];
-   const couriers=raw.map((x:any)=>({courier_company_id:x.courier_company_id||x.id||null,courier_name:x.courier_name||"Delivery Service",rate:Number(x.rate??x.freight_charge??NaN),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided"),chargeable_weight:x.chargeable_weight??x.chargeable_weight_in_kgs??null,rating:x.rating??null,cod_charges:x.cod_charges??null,other_charges:x.other_charges??null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
+   const couriers=raw.map((x:any)=>({courier_company_id:x.courier_company_id||x.id||null,courier_name:x.courier_name||"Delivery Service",rate:Number(x.rate??x.freight_charge??NaN),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided"),chargeable_weight:x.chargeable_weight??x.chargeable_weight_in_kgs??null,rating:x.rating??null,cod_charges:x.cod_charges??null,other_charges:x.other_charges??null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>etaHours(a)-etaHours(b)||a.rate-b.rate);
    return json({product_name:product.name,pickup_pincode:pickup,delivery_pincode:pin,package_type:product.shipping_package_type||"separate_packages",weight_kg:weight,couriers});
   }
   const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,seller_id)").eq("user_id",who.user.id);
@@ -102,8 +117,8 @@ Deno.serve(async(req:Request)=>{
    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
    const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const selected=[...valid].sort((a:any,b:any)=>a.rate-b.rate)[0],payer="seller";
-   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,selection:"automatic_lowest_available",estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
+   const selected=[...valid].sort((a:any,b:any)=>etaHours(a)-etaHours(b)||a.rate-b.rate)[0],payer="seller";
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,selection:"automatic_fastest_available",estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:selected.etd_hours,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
   }
   const customerFee=0;
   const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
