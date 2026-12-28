@@ -867,7 +867,7 @@ class _AdminOrderCancellationsPageState extends State<AdminOrderCancellationsPag
     setState(() { loading=true; error=null; options=[]; summary=null; });
     try{
       final session=Supabase.instance.client.auth.currentSession;if(session==null)throw Exception('Sign in again to calculate delivery charges.');
-      final response=await Supabase.instance.client.functions.invoke('shiprocket-rate-quote',body:{'action':'seller_product_quote','product_id':widget.productId,'delivery_pincode':pin.text.trim(),'payment_method':'prepaid','weight_kg':widget.weight,'length_cm':widget.length,'breadth_cm':widget.breadth,'height_cm':widget.height,'package_type':widget.packageType});
+      final response=await Supabase.instance.client.functions.invoke('shiprocket-rate-quote',body:{'action':'seller_product_quote','product_id':widget.productId,'delivery_pincode':pin.text.trim(),'payment_method':'razorpay','weight_kg':widget.weight,'length_cm':widget.length,'breadth_cm':widget.breadth,'height_cm':widget.height,'package_type':widget.packageType});
       final data=response.data is Map?Map<String,dynamic>.from(response.data as Map):<String,dynamic>{};
       if(response.status<200||response.status>=300||data['error']!=null)throw Exception(data['error']?.toString()??'Could not calculate delivery rates.');
       options=(data['couriers'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
