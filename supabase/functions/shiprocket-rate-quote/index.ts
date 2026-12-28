@@ -93,9 +93,9 @@ Deno.serve(async(req:Request)=>{
    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
    const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const preferences=[...new Set(rows.map((r:any)=>String(r.products?.shipping_speed_preference||"standard")))];
-   if(preferences.length>1)throw new Error("Your cart contains products with different delivery speed preferences from the same seller. Please place separate orders.");
-   const speedPreference=preferences[0]||"standard";
+   const speedRank:Record<string,number>={same_day:0,next_day:1,express:2,standard:3,economy:4};
+   const preferences=rows.map((r:any)=>String(r.products?.shipping_speed_preference||"standard"));
+   const speedPreference=preferences.sort((a:string,b:string)=>(speedRank[a]??3)-(speedRank[b]??3))[0]||"standard";
    const eligible=valid.filter((x:any)=>meetsSpeed(x,speedPreference));
    if(!eligible.length)throw new Error("The selected "+speedPreference.replace("_"," ")+" delivery option is not available for this seller-to-customer PIN-code route. Choose another delivery speed or PIN code.");
    const selected=[...eligible].sort((a:any,b:any)=>a.rate-b.rate)[0],payer="seller";
