@@ -1,6 +1,10 @@
 alter table public.shiprocket_shipments
   add column if not exists ndr_classification text not null default 'unknown'
     check (ndr_classification in ('customer_fault_candidate','courier_fault_candidate','seller_fault_candidate','address_issue_candidate','unknown')),
+  add column if not exists ndr_reason text,
+  add column if not exists ndr_payload jsonb not null default '{}'::jsonb,
+  add column if not exists ndr_review_status text not null default 'pending',
+  add column if not exists ndr_last_synced_at timestamptz,
   add column if not exists ndr_buyer_response text,
   add column if not exists ndr_proof_reference text,
   add column if not exists ndr_evidence_source text;
