@@ -210,11 +210,12 @@ Deno.serve(async(req)=>{
     }else if(row.event_type.startsWith("refund.")){
      const entity=payload?.refund?.entity;if(entity?.status==="failed")continue;
      const id=String(entity?.id||row.entity_id||row.event_id||row.id);
-     refunds.set(id,Math.max(refunds.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+     if(row.event_type==="refund.failed"||entity?.status==="failed")refunds.delete(id);
+     else refunds.set(id,Number(row.amount_paise??entity?.amount??0));
     }else if(row.event_type.startsWith("payment.dispute.")){
      const entity=payload?.dispute?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
      const amount=Number(row.amount_paise??entity?.amount??0);
-     disputes.set(id,Math.max(disputes.get(id)||0,(row.event_type==="payment.dispute.won"||row.event_type==="payment.dispute.closed")?-amount:amount));
+     disputes.set(id,(row.event_type==="payment.dispute.won"||row.event_type==="payment.dispute.closed")?-amount:amount);
     }else{
      const entity=payload?.settlement?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
      settlements.set(id,Math.max(settlements.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
