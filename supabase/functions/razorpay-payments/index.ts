@@ -72,11 +72,29 @@ Deno.serve(async(req)=>{
   const {data:profile}=await admin.from("profiles").select("role").eq("id",user.user.id).maybeSingle();
   if(profile?.role!=="admin")return json({error:"Admin access required"},403);
   let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
-  const returnId=String(input.return_request_id??""),amount=Number(input.amount);
-  if(!/^[0-9a-f-]{36}$/i.test(returnId)||!Number.isFinite(amount)||amount<=0)return json({error:"Valid return_request_id and amount required"},400);
-  const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
-  if(!rr||!["approved","received","refund_pending"].includes(rr.status))return json({error:"Return must be approved before refund"},409);
-  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",rr.order_id).eq("status","captured").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const returnId=String(input.return_request_id??""),orderRefundId=String(input.order_refund_request_id??""),cancellationId=String(input.cancellation_request_id??"");
+  const targetCount=[returnId,orderRefundId,cancellationId].filter(v=>v.length>0).length;
+  if(targetCount!==1)return json({error:"Provide exactly one approved return, order refund, or cancellation request ID"},400);
+  const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
+  if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
+  let orderId="",amount=0,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
+  if(returnId){
+   const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
+   if(!rr||!["approved","received","refund_pending"].includes(rr.status))return json({error:"Return must be approved before refund"},409);
+   orderId=rr.order_id;returnRequestId=rr.id;amount=Number(input.amount);
+  }else if(orderRefundId){
+   const {data:rr}=await admin.from("order_refund_requests").select("id,order_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
+   if(!rr||!["approved","refund_pending"].includes(rr.status))return json({error:"Order refund request must be approved before payment"},409);
+   orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
+  }else{
+   const {data:cr}=await admin.from("customer_order_cancellation_requests").select("id,order_id,status").eq("id",cancellationId).maybeSingle();
+   if(!cr||cr.status!=="approved")return json({error:"Cancellation request must be approved before refund"},409);
+   orderId=cr.order_id;cancelRequestId=cr.id;
+   const {data:o}=await admin.from("orders").select("total_amount,subtotal,delivery_fee").eq("id",orderId).maybeSingle();
+   amount=Number(o?.total_amount??(Number(o?.subtotal??0)+Number(o?.delivery_fee??0)));
+  }
+  if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
+  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).eq("status","captured").order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(!tx?.provider_payment_id)return json({error:"No captured Razorpay payment found"},409);
   const {data:prior}=await admin.from("refund_transactions").select("amount,status").eq("payment_transaction_id",tx.id).in("status",["pending","processed"]);
   const already=(prior??[]).reduce((sum:any,row:any)=>sum+Number(row.amount),0);
@@ -84,7 +102,7 @@ Deno.serve(async(req)=>{
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
   if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
   const {data:refundRow,error:insertError}=await admin.from("refund_transactions").insert({
-   return_request_id:returnId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
+   return_request_id:returnRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
   }).select("id").single();
   if(insertError)return json({error:"Could not create refund record"},500);
   const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
@@ -97,7 +115,9 @@ Deno.serve(async(req)=>{
    return json({error:"Razorpay refund failed"},502);
   }
   await admin.from("refund_transactions").update({provider_refund_id:gateway.id,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
-  await admin.from("return_requests").update({status:"refund_pending",updated_at:new Date().toISOString()}).eq("id",returnId);
+  if(returnRequestId)await admin.from("return_requests").update({status:"refund_pending",updated_at:new Date().toISOString()}).eq("id",returnRequestId);
+  if(orderRequestId)await admin.from("order_refund_requests").update({status:"refund_pending",admin_note:"Razorpay refund initiated",reviewed_at:new Date().toISOString()}).eq("id",orderRequestId);
+  if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated"}).eq("id",cancelRequestId);
   return json({refund_id:gateway.id,status:gateway.status??"pending"});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
