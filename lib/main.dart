@@ -1998,7 +1998,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       const SizedBox(height:12),
       _option(Icons.person_outline,'View / Edit profile',_openProfile),
       _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
-      _option(Icons.workspace_premium_outlined,'Customer Trust & Level',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
+      _option(Icons.insights_outlined,'Performance',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
