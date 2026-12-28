@@ -604,7 +604,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
  num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[];
  @override void initState(){super.initState();load();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
- String ist(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '—';final t=d.toLocal();return '${t.day.toString().padLeft(2,'0')}/${t.month.toString().padLeft(2,'0')}/${t.year} ${t.hour%12==0?12:t.hour%12}:${t.minute.toString().padLeft(2,'0')} ${t.hour>=12?'PM':'AM}';}
+ String ist(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '—';final t=d.toLocal();return '${t.day.toString().padLeft(2,'0')}/${t.month.toString().padLeft(2,'0')}/${t.year} ${t.hour%12==0?12:t.hour%12}:${t.minute.toString().padLeft(2,'0')} ${t.hour>=12?'PM':'AM'}';}
  Future<void> load()async{if(mounted)setState(()=>loading=true);error=null;try{
   final p=await db.from('seller_profiles').select('seller_code').eq('id',widget.sellerId).single();sellerCode=p['seller_code']?.toString();
   final w=await db.from('seller_wallets').select('balance,hold_balance').eq('seller_id',widget.sellerId).maybeSingle();balance=(w?['balance'] as num?)??0;holdBalance=(w?['hold_balance'] as num?)??0;
