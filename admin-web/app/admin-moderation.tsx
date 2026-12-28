@@ -1,179 +1,95 @@
 "use client";
+import {useCallback,useEffect,useMemo,useState} from "react";
+import type {SupabaseClient} from "@supabase/supabase-js";
+type Row=Record<string,any>;
+type RecordRow=Row&{id:string;kind:"event"|"ndr"};
+const CUSTOMER=[["customer_cod_refusal","Customer Refused COD Delivery"],["customer_unavailable","Customer Unavailable For COD Delivery"]] as const;
+const SELLER=[["seller_wrong_item","Seller Sent Wrong Item"],["seller_quality_failure","Verified Seller Product Quality Failure"],["seller_no_dispatch","Seller Failed To Dispatch"]] as const;
+const DATES=[["all","All Time"],["today","Today"],["7","7 Day"],["30","30 Day"],["6m","6 Month"],["1y","1 Year"]] as const;
+const short=(v:any)=>String(v||"").slice(0,8);
+const pretty=(v:any)=>String(v||"Unknown").replaceAll("_"," ").replaceAll("."," ").replace(/\b\w/g,c=>c.toUpperCase());
+const date=(v:any)=>v?new Date(v).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+const start=(p:string)=>{if(p==="all")return null;const d=new Date();d.setHours(0,0,0,0);if(p==="7"||p==="30")d.setDate(d.getDate()-Number(p)+1);if(p==="6m")d.setMonth(d.getMonth()-6);if(p==="1y")d.setFullYear(d.getFullYear()-1);return d.getTime();};
+const cell=(v:any)=>'"'+String(v??"").replaceAll('"','""')+'"';
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-type Row = Record<string, any>;
-const dateLabel = (value: any) => value ? new Date(value).toLocaleString("en-IN") : "—";
-const shortId = (value: any) => String(value || "").slice(0, 8);
-const customerEvents = [
-  ["customer_cod_refusal", "Customer Refused COD Delivery"],
-  ["customer_unavailable", "Customer Unavailable For COD Delivery"],
-] as const;
-const sellerEvents = [
-  ["seller_wrong_item", "Seller Sent Wrong Item"],
-  ["seller_quality_failure", "Verified Seller Product Quality Failure"],
-  ["seller_no_dispatch", "Seller Failed To Dispatch"],
-] as const;
-
-export default function AdminModeration({ db }: { db: SupabaseClient }) {
-  const [orders, setOrders] = useState<Row[]>([]);
-  const [history, setHistory] = useState<Row[]>([]);
-  const [orderId, setOrderId] = useState("");
-  const [subjectType, setSubjectType] = useState<"customer" | "seller">("customer");
-  const [sellerId, setSellerId] = useState("");
-  const [eventCode, setEventCode] = useState<string>(customerEvents[0][0]);
-  const [reason, setReason] = useState("");
-  const [evidence, setEvidence] = useState("");
-  const [search, setSearch] = useState("");
-  const [historyFilter, setHistoryFilter] = useState("all");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setMessage("");
-    try {
-      const [orderResult, historyResult] = await Promise.all([
-        db.from("orders")
-          .select("id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at,ndr_classification,ndr_buyer_response,ndr_proof_reference,ndr_evidence_source)")
-          .order("created_at", { ascending: false }).limit(150),
-        db.from("marketplace_trust_events").select("*").order("created_at", { ascending: false }).limit(500),
-      ]);
-      if (orderResult.error) throw orderResult.error;
-      if (historyResult.error) throw historyResult.error;
-      const nextOrders = (orderResult.data ?? []) as Row[];
-      setOrders(nextOrders);
-      setHistory((historyResult.data ?? []) as Row[]);
-      setOrderId((current) => nextOrders.some((row) => row.id === current) ? current : nextOrders[0]?.id ?? "");
-    } catch (error: any) {
-      setMessage(error?.message || "Could Not Load Moderation Data. Check Admin Access.");
-    } finally {
-      setLoading(false);
-    }
-  }, [db]);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const selectedOrder = orders.find((row) => row.id === orderId) ?? null;
-  const sellers = useMemo(() => {
-    const unique = new Map<string, string>();
-    for (const item of selectedOrder?.order_items ?? []) {
-      if (item?.seller_id) unique.set(item.seller_id, item.seller_profiles?.store_name || "Seller");
-    }
-    return Array.from(unique, ([id, name]) => ({ id, name }));
-  }, [selectedOrder]);
-  const shipments: Row[] = Array.isArray(selectedOrder?.shiprocket_shipments)
-    ? selectedOrder.shiprocket_shipments : selectedOrder?.shiprocket_shipments ? [selectedOrder.shiprocket_shipments] : [];
-  const availableOrders = orders.filter((row) =>
-    subjectType === "customer" ? row.payment_method === "cod" : (row.order_items ?? []).length > 0
-  );
-  const selectedEvents = subjectType === "customer" ? customerEvents : sellerEvents;
-  const filteredHistory = history.filter((row) => {
-    const matchesType = historyFilter === "all" || row.subject_type === historyFilter;
-    const haystack = [row.subject_id, row.event_code, row.order_id, row.reason, row.evidence_ref].join(" ").toLowerCase();
-    return matchesType && haystack.includes(search.trim().toLowerCase());
-  });
-  const ndrCount = orders.reduce((total, row) => total + (row.shiprocket_shipments ?? []).filter((s: Row) => !!s.ndr_reason || !!s.ndr_classification).length, 0);
-
-  function changeSubjectType(value: "customer" | "seller") {
-    setSubjectType(value);
-    setEventCode(value === "customer" ? customerEvents[0][0] : sellerEvents[0][0]);
-    setSellerId("");
-    const first = orders.find((row) => value === "customer" ? row.payment_method === "cod" : (row.order_items ?? []).length > 0);
-    setOrderId(first?.id ?? "");
-  }
-
-  async function save() {
-    if (!selectedOrder || reason.trim().length < 8 || evidence.trim().length < 3) {
-      setMessage("Select An Eligible Order And Enter A Detailed Reason And Evidence Reference.");
-      return;
-    }
-    const subjectId = subjectType === "customer" ? selectedOrder.customer_id : sellerId || sellers[0]?.id;
-    if (!subjectId) {
-      setMessage("Select The Seller Linked To This Order.");
-      return;
-    }
-    if (!window.confirm("Save This Verified Moderation Event? It Can Affect Automatic Account Protection Rules.")) return;
-    setSaving(true);
-    setMessage("");
-    try {
-      const { error } = await db.rpc("admin_record_marketplace_trust_event", {
-        p_subject_type: subjectType,
-        p_subject_id: subjectId,
-        p_order_id: selectedOrder.id,
-        p_event_code: eventCode,
-        p_reason: reason.trim(),
-        p_evidence_ref: evidence.trim(),
-      });
-      if (error) throw error;
-      setReason("");
-      setEvidence("");
-      setMessage("Verified Event Saved. Customer And Seller Protection Rules Recalculate Automatically For Future Checkouts.");
-      await load();
-    } catch (error: any) {
-      setMessage(error?.message || "Could Not Save Event. Check The Order, Evidence, And Duplicate Event Rule.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return <section className="panel moderation">
-    <div className="section-head">
-      <div><h2>Admin Moderation</h2><p>Review Carrier NDR Evidence, Record Verified Customer Or Seller Faults, And Audit Previous Decisions.</p></div>
-      <button className="light" onClick={() => void load()} disabled={loading || saving}>Refresh</button>
-    </div>
-    {message && <p className="notice">{message}</p>}
-    <div className="cards moderation-stats">
-      <article className="panel"><span>Orders Reviewed</span><strong>{orders.length}</strong></article>
-      <article className="panel"><span>Carrier NDR Cases</span><strong>{ndrCount}</strong></article>
-      <article className="panel"><span>Verified Events</span><strong>{history.length}</strong></article>
-    </div>
-    <div className="moderation-grid">
-      <div className="panel moderation-section">
-        <h3>Carrier NDR Evidence</h3>
-        <p>Carrier NDR Reasons Are Synced Automatically When An Undelivered Tracking Event Arrives. Review The Carrier Reason And Supporting Data Before Recording Any Customer Fault. An NDR Or RTO Status Alone Never Creates A Penalty.</p>
-        {loading ? <p>Loading Orders…</p> : !selectedOrder ? <p>No Orders Available.</p> : shipments.length === 0 ? <p>No Carrier Shipment Or NDR Data Is Available For This Order.</p> : shipments.map((shipment, index) => {
-          const payload = shipment.ndr_payload && typeof shipment.ndr_payload === "object" ? shipment.ndr_payload : {};
-          const entries = Array.isArray(payload.history) ? payload.history : [];
-          const latest = entries.length && typeof entries[entries.length - 1] === "object" ? entries[entries.length - 1] : {};
-          const buyerResponse = shipment.ndr_buyer_response || latest.sms_response || latest.customer_response;
-          const proof = shipment.ndr_proof_reference || latest.proof_recording || latest.proof_image;
-          return <article className="record ndr-record" key={shipment.awb_code || index}>
-            <div><b>AWB: {shipment.awb_code || "Not Available"}</b>
-              <p>Shipment Status: {shipment.current_status || "Unknown"} · NDR Reason: {shipment.ndr_reason || "Not Returned By Carrier"}</p>
-              <small>Triage: {String(shipment.ndr_classification || "Unknown").replaceAll("_", " ").toUpperCase()} · Review: {shipment.ndr_review_status || "Not Synced"}</small>
-              <small>Buyer Response: {buyerResponse || "Not Provided"} · Proof: {proof || "Not Provided"}</small>
-              <small>Evidence Source: {shipment.ndr_evidence_source || "Not Available"} · Last Synced: {dateLabel(shipment.ndr_last_synced_at)}</small>
-            </div>
-          </article>;
-        })}
-      </div>
-      <div className="panel moderation-section">
-        <h3>Record A Verified Event</h3>
-        <p>Only Confirmed Customer-Side COD Failures Or Confirmed Seller Faults. Valid Refunds, Returns, Courier Delays, Fake Delivery Attempts, And Courier Failures Must Not Be Recorded.</p>
-        <label>Account Type<select value={subjectType} onChange={(event) => changeSubjectType(event.target.value as "customer" | "seller")}><option value="customer">Customer</option><option value="seller">Seller</option></select></label>
-        <label>Order<select value={orderId} onChange={(event) => { setOrderId(event.target.value); setSellerId(""); }}><option value="">Select Order</option>{availableOrders.map((row) => <option key={row.id} value={row.id}>#{shortId(row.id)} · {String(row.payment_method || "").toUpperCase()} · {row.status} · {dateLabel(row.created_at)}</option>)}</select></label>
-        {subjectType === "seller" && <label>Seller<select value={sellerId || sellers[0]?.id || ""} onChange={(event) => setSellerId(event.target.value)}><option value="">Select Seller</option>{sellers.map((seller) => <option key={seller.id} value={seller.id}>{seller.name}</option>)}</select></label>}
-        <label>Verified Event<select value={eventCode} onChange={(event) => setEventCode(event.target.value)}>{selectedEvents.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>Reason And Verification Notes<textarea rows={3} maxLength={1000} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Describe the confirmed event and why it is attributable to this account."/></label>
-        <label>Evidence Reference<input value={evidence} maxLength={500} onChange={(event) => setEvidence(event.target.value)} placeholder="Carrier NDR / Proof / Support Case Reference"/></label>
-        <button onClick={() => void save()} disabled={saving || loading || !selectedOrder}>{saving ? "Saving…" : "Save Verified Event"}</button>
-        <small>Customer: 3 Verified COD Failures Within 90 Days Temporarily Disable COD; 3 Successful COD Deliveries Restore It. Seller: 3 Verified Seller-Fault Events Within 90 Days Pause New Order Intake; 5 Successful Deliveries Restore It.</small>
-      </div>
-    </div>
-    <div className="moderation-history">
-      <div className="section-head"><div><h3>Verified Event History</h3><p>Admin audit trail for all saved moderation decisions.</p></div>
-        <select value={historyFilter} onChange={(event) => setHistoryFilter(event.target.value)}><option value="all">All Accounts</option><option value="customer">Customers</option><option value="seller">Sellers</option></select>
-      </div>
-      <input placeholder="Search account, event, order or evidence…" value={search} onChange={(event) => setSearch(event.target.value)}/>
-      {loading ? <p>Loading Event History…</p> : filteredHistory.length === 0 ? <p>No Verified Events Match This Filter.</p> : filteredHistory.map((row) => <article className="record" key={row.id}>
-        <div><b>{String(row.subject_type).toUpperCase()} · {shortId(row.subject_id)} · {String(row.event_code).replaceAll("_", " ")}</b>
-          <p>Order #{shortId(row.order_id)} · {row.order_status || "Unknown Status"} · {dateLabel(row.created_at)}</p>
-          <small>{row.reason} · Evidence: {row.evidence_ref}</small>
-        </div><span>{String(row.subject_type).toUpperCase()}</span>
-      </article>)}
-    </div>
-  </section>;
+export default function AdminModeration({db}:{db:SupabaseClient}){
+ const [orders,setOrders]=useState<Row[]>([]),[history,setHistory]=useState<Row[]>([]);
+ const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
+ const [scope,setScope]=useState("all"),[period,setPeriod]=useState("all"),[eventFilter,setEventFilter]=useState("all"),[search,setSearch]=useState("");
+ const [selected,setSelected]=useState<RecordRow|null>(null),[detailTab,setDetailTab]=useState<"details"|"raw">("details"),[recordOpen,setRecordOpen]=useState(false);
+ const [subjectType,setSubjectType]=useState<"customer"|"seller">("customer"),[orderId,setOrderId]=useState(""),[sellerId,setSellerId]=useState("");
+ const [eventCode,setEventCode]=useState<string>(CUSTOMER[0][0]),[reason,setReason]=useState(""),[evidence,setEvidence]=useState("");
+ const load=useCallback(async()=>{
+  setLoading(true);setMessage("");
+  try{
+   const [o,h]=await Promise.all([
+    db.from("orders").select("id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(id,awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at,ndr_classification,ndr_buyer_response,ndr_proof_reference,ndr_evidence_source)").order("created_at",{ascending:false}).limit(300),
+    db.from("marketplace_trust_events").select("*").order("created_at",{ascending:false}).limit(500)
+   ]);
+   if(o.error)throw o.error;if(h.error)throw h.error;
+   setOrders(o.data??[]);setHistory(h.data??[]);
+   setOrderId(v=>(o.data??[]).some((x:any)=>x.id===v)?v:(o.data?.[0]?.id??""));
+  }catch(e:any){setMessage(e?.message||"Could Not Load Moderation Data. Check Admin Access And Database Migrations.");}
+  finally{setLoading(false);}
+ },[db]);
+ useEffect(()=>{void load();},[load]);
+ const ndr=useMemo<RecordRow[]>(()=>orders.flatMap(o=>{
+  const ss=Array.isArray(o.shiprocket_shipments)?o.shiprocket_shipments:o.shiprocket_shipments?[o.shiprocket_shipments]:[];
+  return ss.filter((s:Row)=>s.ndr_reason||s.ndr_classification||s.ndr_payload).map((s:Row)=>({...s,id:"ndr:"+s.id,kind:"ndr" as const,created_at:s.ndr_last_synced_at||o.created_at,order_id:o.id,customer_id:o.customer_id,order_status:o.status,subject_type:"carrier",subject_id:o.customer_id,event_code:"carrier_ndr",reason:s.ndr_reason||s.ndr_classification||"Carrier NDR",evidence_ref:s.ndr_proof_reference||s.awb_code||"Carrier Record"}));
+ }),[orders]);
+ const records=useMemo<RecordRow[]>(()=>[...history.map(x=>({...x,kind:"event" as const})),...ndr].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[history,ndr]);
+ const visible=useMemo(()=>{const q=search.trim().toLowerCase(),since=start(period);return records.filter(r=>{
+  if(scope==="customer"&&r.subject_type!=="customer")return false;
+  if(scope==="seller"&&r.subject_type!=="seller")return false;
+  if(scope==="ndr"&&r.kind!=="ndr")return false;
+  if(eventFilter!=="all"&&r.event_code!==eventFilter)return false;
+  if(since!==null&&new Date(r.created_at).getTime()<since)return false;
+  return [r.subject_id,r.subject_type,r.event_code,r.order_id,r.reason,r.evidence_ref,r.awb_code,r.current_status].join(" ").toLowerCase().includes(q);
+ });},[records,scope,period,eventFilter,search]);
+ const order=orders.find(o=>o.id===orderId)||null;
+ const sellers=useMemo(()=>{const m=new Map<string,string>();for(const i of order?.order_items??[])if(i.seller_id)m.set(i.seller_id,i.seller_profiles?.store_name||"Seller");return Array.from(m,([id,name])=>({id,name}));},[order]);
+ const available=orders.filter(o=>subjectType==="customer"?o.payment_method==="cod":(o.order_items??[]).length>0);
+ const customerCount=history.filter(x=>x.subject_type==="customer").length,sellerCount=history.filter(x=>x.subject_type==="seller").length;
+ function changeType(v:"customer"|"seller"){setSubjectType(v);setEventCode(v==="customer"?CUSTOMER[0][0]:SELLER[0][0]);setSellerId("");const first=orders.find(o=>v==="customer"?o.payment_method==="cod":(o.order_items??[]).length>0);setOrderId(first?.id??"");}
+ async function save(){
+  if(!order||reason.trim().length<8||evidence.trim().length<3){setMessage("Select An Eligible Order And Enter A Detailed Reason And Evidence Reference.");return;}
+  const sid=subjectType==="customer"?order.customer_id:(sellerId||sellers[0]?.id);if(!sid){setMessage("Select The Seller Linked To This Order.");return;}
+  if(!window.confirm("Save This Verified Moderation Event? This Can Affect Automatic Account Protection Rules."))return;
+  setSaving(true);setMessage("");
+  try{const {error}=await db.rpc("admin_record_marketplace_trust_event",{p_subject_type:subjectType,p_subject_id:sid,p_order_id:order.id,p_event_code:eventCode,p_reason:reason.trim(),p_evidence_ref:evidence.trim()});if(error)throw error;setRecordOpen(false);setReason("");setEvidence("");setMessage("Verified Event Saved. Trust Protection Rules Will Apply Automatically.");await load();}
+  catch(e:any){setMessage(e?.message||"Could Not Save Event. Check Evidence And Duplicate Event Rules.");}finally{setSaving(false);}
+ }
+ function exportCsv(){const rows=[["Record Type","Account Type","Account ID","Order ID","Event","Reason","Evidence","Status","Date"],...visible.map(r=>[r.kind,r.subject_type,r.subject_id,r.order_id,r.event_code,r.reason,r.evidence_ref,r.ndr_review_status||r.order_status,r.created_at])];const csv=rows.map(row=>row.map(cell).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="workly-farm-moderation-history.csv";a.click();URL.revokeObjectURL(u);}
+ return <div className="am-root">
+  <header className="am-header"><button className="am-icon-btn" aria-label="Back to Admin Dashboard" onClick={()=>{setSelected(null);setRecordOpen(false);}}>‹</button><div className="am-heading"><h1>Admin Moderation</h1><p>Marketplace Trust & Safety</p></div><button className="am-icon-btn" onClick={()=>void load()} disabled={loading} aria-label="Refresh"><span className={loading?"am-spin":""}>↻</span></button><button className="am-icon-btn" onClick={exportCsv} aria-label="Export CSV">⇩</button></header>
+  <nav className="am-groups">{[["all","All",records.length],["customer","Customers",customerCount],["seller","Sellers",sellerCount],["ndr","Carrier NDR",ndr.length]].map(([k,l,n])=><button key={String(k)} className={scope===k?"active":""} onClick={()=>{setScope(String(k));setEventFilter("all");}}>{l}<span>{n}</span></button>)}</nav>
+  <main className="am-main"><section className="am-scroll">
+   <div className="am-stats">{[["Total Records",records.length],["Verified Events",history.length],["Customer Events",customerCount],["Carrier NDR Cases",ndr.length]].map(([l,n])=><div key={String(l)}><strong>{loading?"—":Number(n).toLocaleString("en-IN")}</strong><span>{l}</span></div>)}</div>
+   <div className="am-tools"><input placeholder="Search account, order, AWB, event or evidence…" value={search} onChange={e=>setSearch(e.target.value)}/><select value={eventFilter} onChange={e=>setEventFilter(e.target.value)}><option value="all">All Event Names</option>{[...CUSTOMER,...SELLER].map(([v,l])=><option key={v} value={v}>{l}</option>)}<option value="carrier_ndr">Carrier NDR</option></select></div>
+   <nav className="am-dates">{DATES.map(([v,l])=><button key={v} className={period===v?"active":""} onClick={()=>setPeriod(v)}>{l}</button>)}</nav>
+   {message&&<div className="am-notice">{message}</div>}
+   <div className="am-list">{loading?<div className="am-empty">Loading Moderation Records…</div>:visible.length===0?<div className="am-empty"><strong>No Moderation Records</strong><span>Verified events and carrier NDR evidence will appear here.</span></div>:visible.map(r=><button type="button" className="am-record" key={r.id} onClick={()=>{setSelected(r);setDetailTab("details");}}>
+    <div className="am-record-top"><span className={"am-pill "+(r.kind==="ndr"?"am-pill-warn":r.subject_type==="seller"?"am-pill-info":"am-pill-good")}>{r.kind==="ndr"?"Carrier NDR":pretty(r.event_code)}</span><b>{r.kind==="ndr"?"Review Required":"Verified"}</b></div>
+    <div className="am-record-id">{r.kind==="ndr"?"AWB "+(r.awb_code||"Not Available"):pretty(r.subject_type)+" · "+short(r.subject_id)}</div><p>{r.reason||pretty(r.event_code)} · Order #{short(r.order_id)}</p>
+    <div className="am-meta"><time>{date(r.created_at)}</time><span>{r.kind==="ndr"?pretty(r.current_status):pretty(r.order_status)}</span><span>{r.evidence_ref||"Evidence Not Linked"}</span></div>
+   </button>)}</div>
+  </section></main>
+  <button className="am-fab" onClick={()=>{setRecordOpen(true);setMessage("");}}>＋ <span>Record Verified Event</span></button>
+  {selected&&<section className="am-detail"><header className="am-detail-head"><button className="am-icon-btn" onClick={()=>setSelected(null)} aria-label="Back">‹</button><div className="am-heading"><h1>Event Details</h1><p>{selected.kind==="ndr"?"Carrier NDR Evidence":pretty(selected.event_code)}</p></div><button className="am-icon-btn" onClick={()=>navigator.clipboard?.writeText(JSON.stringify(selected,null,2))} aria-label="Copy details">⧉</button></header>
+   <div className="am-detail-tabs"><button className={detailTab==="details"?"active":""} onClick={()=>setDetailTab("details")}>Details</button><button className={detailTab==="raw"?"active":""} onClick={()=>setDetailTab("raw")}>Raw</button></div>
+   {detailTab==="details"?<div className="am-detail-scroll">{[["Record Type",selected.kind==="ndr"?"Carrier NDR":"Verified Moderation Event"],["Account Type",pretty(selected.subject_type)],["Account ID",selected.subject_id],["Order ID",selected.order_id],["Order Status",selected.order_status],["Event",pretty(selected.event_code)],["Reason",selected.reason],["Evidence Reference",selected.evidence_ref],["AWB",selected.awb_code],["Shipment Status",selected.current_status],["NDR Classification",pretty(selected.ndr_classification)],["NDR Review Status",pretty(selected.ndr_review_status)],["Buyer Response",selected.ndr_buyer_response],["Proof Reference",selected.ndr_proof_reference],["Evidence Source",selected.ndr_evidence_source],["Created At",date(selected.created_at)],["Last Synced",date(selected.ndr_last_synced_at)]].filter(([,v])=>v!==undefined&&v!==null&&v!=="").map(([k,v])=><div className="am-detail-row" key={String(k)}><span>{k}</span><strong>{String(v)}</strong></div>)}</div>:<pre className="am-raw">{JSON.stringify(selected.kind==="ndr"?selected.ndr_payload:selected,null,2)}</pre>}
+   {selected.kind==="ndr"&&<div className="am-detail-note">NDR And RTO Events Are Evidence Only. They Do Not Automatically Create A Customer Or Seller Penalty.</div>}
+  </section>}
+  {recordOpen&&<section className="am-detail"><header className="am-detail-head"><button className="am-icon-btn" onClick={()=>setRecordOpen(false)} aria-label="Close">‹</button><div className="am-heading"><h1>Record Verified Event</h1><p>Customer / Seller Account Review</p></div></header>
+   <div className="am-form-scroll"><p className="am-form-note">Only Record Confirmed Faults With Supporting Evidence. Courier Delays, Valid Refunds, Approved Returns And False Delivery Attempts Must Not Be Penalised.</p>
+    <label>Account Type<select value={subjectType} onChange={e=>changeType(e.target.value as "customer"|"seller")}><option value="customer">Customer</option><option value="seller">Seller</option></select></label>
+    <label>Order<select value={orderId} onChange={e=>{setOrderId(e.target.value);setSellerId("");}}><option value="">Select Order</option>{available.map(o=><option key={o.id} value={o.id}>#{short(o.id)} · {String(o.payment_method||"").toUpperCase()} · {pretty(o.status)} · {date(o.created_at)}</option>)}</select></label>
+    {subjectType==="seller"&&<label>Seller<select value={sellerId||sellers[0]?.id||""} onChange={e=>setSellerId(e.target.value)}><option value="">Select Seller</option>{sellers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+    <label>Verified Event<select value={eventCode} onChange={e=>setEventCode(e.target.value)}>{(subjectType==="customer"?CUSTOMER:SELLER).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+    <label>Reason And Verification Notes<textarea rows={4} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Describe the confirmed event and why it is attributable to this account."/></label>
+    <label>Evidence Reference<input maxLength={500} value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="Carrier NDR / Proof / Support Case Reference"/></label>
+    <p className="am-form-note">Customer: 3 Verified COD Failures Within 90 Days Temporarily Disable COD; 3 Successful COD Deliveries Restore It. Seller: 3 Verified Seller-Fault Events Within 90 Days Pause New Order Intake; 5 Successful Deliveries Restore It.</p>
+   </div><footer className="am-form-actions"><button className="am-secondary" onClick={()=>setRecordOpen(false)}>Cancel</button><button onClick={()=>void save()} disabled={saving||loading}>{saving?"Saving…":"Save Verified Event"}</button></footer>
+  </section>}
+ </div>;
 }
