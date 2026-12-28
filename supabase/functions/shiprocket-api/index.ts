@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     };
 
     const { data: order, error: orderError } = await db.from("orders")
-      .select("id,customer_id,subtotal,delivery_address,payment_method,created_at")
+      .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
 
@@ -183,6 +183,16 @@ Deno.serve(async (req: Request) => {
           payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
           sub_total: Math.round(sellerItems.reduce((sum: number, item: any) =>
             sum + Number(item.unit_price) * Number(item.quantity), 0)),
+          shipping_charges: Number(((order.delivery_quote?.rates || []).filter((r: any) =>
+            r.seller_id === sellerId && r.delivery_payer === "customer")
+            .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2)),
+          cod_amount: order.payment_method === "cod"
+            ? Number((sellerItems.reduce((sum: number, item: any) =>
+                sum + Number(item.unit_price) * Number(item.quantity), 0) +
+                (order.delivery_quote?.rates || []).filter((r: any) =>
+                  r.seller_id === sellerId && r.delivery_payer === "customer")
+                  .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2))
+            : 0,
           length: packageLength,
           breadth: packageBreadth,
           height: packageHeight,
