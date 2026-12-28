@@ -21,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,units_per_parcel,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -235,6 +235,7 @@ class _SellerParcelCard extends StatelessWidget {
       Text('AWB: ${parcel['awb_code'] ?? 'Pending'}'),
       Text('Courier: ${parcel['courier_name'] ?? 'Assigned By Delivery Service'}'),
       Text('Status: ${parcel['current_status'] ?? 'Shipment Created'}'),
+      if ((parcel['units_per_parcel'] as num? ?? 1) > 1) Text('Units In This Parcel: ${parcel['units_per_parcel']}'),
       Text('Pickup: ${parcel['pickup_status'] == 'scheduled' ? 'Scheduled' : (parcel['pickup_status'] == 'failed' ? 'Needs Retry' : 'Pending')}'),
       if (parcel['pickup_error'] != null) Text('Pickup Issue: ${parcel['pickup_error']}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
       if (parcel['delivery_charge'] != null) Text('Estimated Delivery Charge: ₹${(parcel['delivery_charge'] as num).toStringAsFixed(2)}'),
