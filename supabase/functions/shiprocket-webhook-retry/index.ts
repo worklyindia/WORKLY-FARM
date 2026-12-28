@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
   if(event.event_status!=="failed")return json({error:"Only failed webhook events can be retried."},409);
   const token=Deno.env.get("SHIPROCKET_WEBHOOK_TOKEN");if(!token)return json({error:"Shiprocket webhook token is not configured."},503);
   const endpoint=url+"/functions/v1/shiprocket-webhook";
-  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-api-key":token},body:JSON.stringify(event.payload||{})});
+  const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json","x-api-key":token,"x-workly-retry":"true"},body:JSON.stringify(event.payload||{})});
   const result=await response.json().catch(()=>({}));
   await db.from("shiprocket_webhook_events").update({retry_count:Number(event.retry_count||0)+1}).eq("id",eventId);
   if(!response.ok)return json({success:false,error:result.error||"Webhook retry failed",retry_count:Number(event.retry_count||0)+1},502);
