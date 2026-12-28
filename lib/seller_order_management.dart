@@ -21,7 +21,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)),shiprocket_shipments(id,order_item_id,unit_index,parcel_label,shipment_id,awb_code,courier_name,current_status,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
@@ -91,12 +91,12 @@ class SellerOrderDetailsPage extends StatefulWidget {
 class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
   final db = Supabase.instance.client;
   bool busy = false;
-  Map<String, dynamic> shipment = {};
+  List<Map<String, dynamic>> shipments = [];
   @override void initState() {
     super.initState();
     final order = _map(widget.fulfilment['orders']);
     final raw = order['shiprocket_shipments'];
-    shipment = raw is List ? (raw.isNotEmpty ? _map(raw.first) : <String, dynamic>{}) : _map(raw);
+    shipments = raw is List ? raw.map((x) => _map(x)).toList() : (_map(raw).isEmpty ? <Map<String, dynamic>>[] : [_map(raw)]);
   }
 
   Future<void> _openDocument(String? url, String label) async {
@@ -122,7 +122,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       final data = _map(response.data);
       final rows = data['shipments'] is List ? data['shipments'] as List : [];
       if (rows.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
-      if (mounted) setState(() => shipment = _map(rows.first));
+      if (mounted) setState(() => shipments = rows.map((x) => _map(x)).toList());
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery Booking Created.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery Booking Failed: $e')));
@@ -141,10 +141,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       final data = _map(response.data);
       final rows = data['shipments'] is List ? data['shipments'] as List : [];
       if (rows.isEmpty || _map(rows.first)['error'] != null) throw Exception(rows.isEmpty ? 'Shipment Is Not Ready Yet.' : _map(rows.first)['error']);
-      if (mounted) setState(() {
-        final updated = _map(rows.first);
-        shipment = {...shipment, ...updated};
-      });
+      if (mounted) setState(() => shipments = rows.map((x) => _map(x)).toList());
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup Request Submitted.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pickup Request Failed: $e')));
@@ -154,11 +151,15 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
   @override Widget build(BuildContext context) {
     final o = _map(widget.fulfilment['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
     final items = o['order_items'] is List ? o['order_items'] as List : [];
-    final rawTracking = _map(shipment['raw_tracking']);
-    final package = _map(rawTracking['package_details']);
-    final invoice = _map(rawTracking['invoice']);
-    final invoiceUrl = invoice['invoice_url']?.toString() ?? invoice['url']?.toString();
-    final booked = (shipment['shipment_id'] != null && shipment['shipment_id'].toString().isNotEmpty) || (shipment['awb_code'] != null && shipment['awb_code'].toString().isNotEmpty);
+    final expectedParcels = items.fold<int>(0, (sum, raw) {
+      final item = _map(raw);
+      final quantity = (item['quantity'] as num?)?.toInt() ?? 0;
+      return sum + (quantity > 0 ? quantity : 0);
+    });
+    final bookedParcels = shipments.where((x) =>
+      (x['shipment_id'] != null && x['shipment_id'].toString().isNotEmpty) ||
+      (x['awb_code'] != null && x['awb_code'].toString().isNotEmpty)).length;
+    final allBooked = expectedParcels > 0 && bookedParcels >= expectedParcels;
     final id = widget.fulfilment['order_id'].toString();
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -178,28 +179,24 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       ]))),
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
-      if (!booked) Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Packing And Pickup Preparation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        const Text('Delivery booking is created automatically from the shipping details saved in the product listings. Check the products, pack and seal the parcel, then confirm it is ready for courier pickup.'),
-        const SizedBox(height: 10),
-        for (final label in ['Check Product And Quantity', 'Check Product Quality', 'Pack And Seal The Parcel']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
-        const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : (booked ? _requestPickup : _retryBooking), icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Please Wait...' : (booked ? 'Ready For Pickup' : 'Retry Delivery Booking')))),
-      ]))),
-      if (booked) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Shipment And Pickup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-        Text('AWB: ${shipment['awb_code'] ?? 'Pending'}'), Text('Courier: ${shipment['courier_name'] ?? 'Assigned By Delivery Service'}'), Text('Status: ${shipment['current_status'] ?? 'Shipment Created'}'),
-        if (package.isNotEmpty) Text('Packed Parcel: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
-        if (shipment['etd'] != null) Text('Estimated Delivery: ${shipment['etd']}'),
+      Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Separate Parcel Packing', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        Text('Each ordered unit is booked as its own parcel. Keep every product unit packed separately. Parcels Booked: $bookedParcels / $expectedParcels'),
         const SizedBox(height: 8),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          if (shipment['label_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['label_url']?.toString(), 'Shipping Label'), icon: const Icon(Icons.print_outlined), label: const Text('Shipping Label')),
-          if (shipment['manifest_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['manifest_url']?.toString(), 'Pickup Manifest'), icon: const Icon(Icons.description_outlined), label: const Text('Pickup Manifest')),
-          OutlinedButton.icon(onPressed: () => _openDocument(invoiceUrl, 'Invoice'), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Invoice')),
-          if (shipment['tracking_url'] != null) OutlinedButton.icon(onPressed: () => _openDocument(shipment['tracking_url']?.toString(), 'Tracking'), icon: const Icon(Icons.track_changes), label: const Text('Track Shipment')),
-        ]),
-        if (invoiceUrl == null) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Invoice Link Is Not Returned By The Delivery Provider. Use The Marketplace Order Invoice Until Invoice Generation Is Available.', style: TextStyle(fontSize: 12))),
+        for (final label in ['Check Each Product Unit', 'Pack And Seal Every Unit Separately', 'Match Each Parcel With Its Own Label']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
+        const SizedBox(height: 10),
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: busy ? null : (allBooked ? _requestPickup : _retryBooking),
+          icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined),
+          label: Text(busy ? 'Please Wait...' : (allBooked ? 'Confirm All Parcels Ready For Pickup' : 'Retry Missing Parcel Bookings')),
+        )),
       ]))),
+      if (shipments.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        const Text('Individual Parcels And Tracking', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        for (final parcel in shipments) _SellerParcelCard(parcel: parcel, onOpen: _openDocument),
+      ],
+
     ]));
   }
 }
