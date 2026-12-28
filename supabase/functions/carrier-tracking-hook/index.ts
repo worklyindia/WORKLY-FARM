@@ -39,7 +39,8 @@ Deno.serve(async(req:Request)=>{
   const deliveryCharge:number|null=null;
   const {error:updateError}=await db.from("shiprocket_shipments").update({current_status:status,current_status_id:statusId,raw_tracking:payload,etd:payload.etd&&!Number.isNaN(Date.parse(payload.etd))?new Date(payload.etd).toISOString():null,...(deliveryCharge===null?{}:{delivery_charge:deliveryCharge}),updated_at:new Date().toISOString()}).eq("id",shipment.id);if(updateError)throw updateError;
   const norm=status.toLowerCase();
-  if(norm.includes("undelivered")||norm==="ndr"||norm.includes("non delivery"))await syncNdr(awb,db,shipment.id);
+  const scanText=Array.isArray(payload.scans)?payload.scans.map((scan:any)=>String(scan.activity||scan["sr-status-label"]||scan.status||"")).join(" ").toLowerCase():"";
+  if(norm.includes("undelivered")||norm==="ndr"||norm.includes("non delivery")||scanText.includes("undelivered")||scanText.includes("non delivery")||scanText.includes("ndr"))await syncNdr(awb,db,shipment.id);
   if(["delivered","delivery completed","successfully delivered"].includes(norm)){
    const {data:settlement,error:settlementError}=await db.rpc("settle_seller_wallet_for_shipment",{p_shipment_id:shipment.id,p_delivery_charge:null});
    if(settlementError)throw settlementError;
