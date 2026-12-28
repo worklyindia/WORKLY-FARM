@@ -32,9 +32,17 @@ class AdminRazorpayEventsPage extends StatefulWidget {
 }
 class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
  final db=Supabase.instance.client;final searchCtrl=TextEditingController();
- List<Map<String,dynamic>> rows=[];bool loading=true,loadingMore=false,more=false;
+ List<Map<String,dynamic>> rows=[];bool loading=true,loadingMore=false,more=false,balanceLoading=true;Map<String,dynamic>? walletBalance;String? balanceError;
  String group='all',eventType='all',period='all',search='';String? error;int offset=0;
- @override void initState(){super.initState();load();}
+ @override void initState(){super.initState();load();loadBalance();}
+ Future<void> loadBalance()async{
+  setState(()=>balanceLoading=true);
+  try{final res=await db.functions.invoke('razorpay-payments',body:{'action':'owner-wallet-balance'});final d=res.data;
+   if(res.status<200||res.status>=300||d is! Map||d['error']!=null)throw Exception(d is Map?(d['error']??'Wallet Balance Unavailable'):'Wallet Balance Unavailable');
+   if(mounted)setState(()=>walletBalance=Map<String,dynamic>.from(d));balanceError=null;
+  }catch(e){balanceError=e.toString();}
+  if(mounted)setState(()=>balanceLoading=false);
+ }
  @override void dispose(){searchCtrl.dispose();super.dispose();}
  Future<void> load({bool reset=true})async{
   if(reset){offset=0;setState(()=>loading=true);}else{setState(()=>loadingMore=true);}
@@ -71,12 +79,13 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
   final refunded=rows.where((r)=>r['event_type']=='refund.processed').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
   return Scaffold(appBar:AppBar(title:const Text('Razorpay Payment Events'),actions:[
    IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
-   IconButton(tooltip:'Refresh',onPressed:loading?null:()=>load(),icon:const Icon(Icons.refresh)),
+   IconButton(tooltip:'Refresh',onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh)),
   ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
    SizedBox(height:50,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:[
     _groupChip('all','All',Icons.grid_view_rounded),
     for(final e in _rpEventGroups.entries)_groupChip(e.key,e.key.replaceAll('_',' ').toUpperCase(),_rpGroupIcons[e.key]??Icons.circle_outlined),
    ])),const Divider(height:1),
+   Card(margin:const EdgeInsets.fromLTRB(16,10,16,4),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,size:27),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(balanceLoading?'Loading Balance':walletBalance==null?'Balance Unavailable':_evMoney(((walletBalance?['balance_paise'] as num?)??0)/100),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const Text('Razorpay Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),const Text('Calculated From Verified Payment, Refund And Settlement Events',style:TextStyle(fontSize:10,color:Colors.grey)),if(balanceError!=null)Text(balanceError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.red,fontSize:10))]))]))),
    Row(children:[
     Expanded(child:_metric('Events',rows.length.toString())),
     Expanded(child:_metric('Captured',_evMoney(captured/100))),
