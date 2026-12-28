@@ -126,3 +126,24 @@ grant execute on function public.finalize_razorpay_customer_refund(uuid) to serv
 -- Retire the legacy customer-wallet refund credit entry point.
 revoke all on function public.admin_credit_customer_return_refund(uuid,numeric,text) from public,anon,authenticated;
 revoke all on function public.request_customer_wallet_withdrawal(uuid,numeric) from public,anon,authenticated;
+
+
+-- A product refund can be approved only after the Shiprocket reverse shipment is delivered.
+create or replace function public.admin_review_order_refund(
+ p_refund_id uuid,p_status text,p_note text default ''
+) returns jsonb
+language plpgsql security definer set search_path=''
+as $$
+declare v_admin uuid:=auth.uid(); v_req public.order_refund_requests%rowtype;
+begin
+ if v_admin is null or not exists(select 1 from public.profiles where id=v_admin and role='admin') then raise exception 'Admin access required'; end if;
+ if p_status not in ('approved','rejected') then raise exception 'Unsupported refund decision'; end if;
+ select * into v_req from public.order_refund_requests where id=p_refund_id for update;
+ if not found then raise exception 'Refund request not found'; end if;
+ if v_req.status<>'received' then raise exception 'Product must be received through Shiprocket reverse pickup before refund review'; end if;
+ update public.order_refund_requests set status=case when p_status='approved' then 'refund_pending' else 'rejected' end,
+  admin_note=nullif(btrim(p_note),''),reviewed_by=v_admin,reviewed_at=now() where id=p_refund_id;
+ return jsonb_build_object('status',case when p_status='approved' then 'refund_pending' else 'rejected' end,'payment_provider','razorpay');
+end $$;
+revoke all on function public.admin_review_order_refund(uuid,text,text) from public,anon;
+grant execute on function public.admin_review_order_refund(uuid,text,text) to authenticated;
