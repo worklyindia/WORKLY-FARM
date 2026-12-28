@@ -1,0 +1,58 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+const base="https://apiv2.shiprocket.in/v1/external";
+
+async function token(){
+ const email=Deno.env.get("SHIPROCKET_API_EMAIL"),password=Deno.env.get("SHIPROCKET_API_PASSWORD");
+ if(!email||!password)throw new Error("Delivery rates are not configured yet.");
+ const r=await fetch(base+"/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+ const d=await r.json();if(!r.ok||!d.token)throw new Error(d.message||"Delivery rate authentication failed.");return d.token as string;
+}
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ try{
+  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const auth=req.headers.get("Authorization");if(!auth)return json({error:"Sign in required"},401);
+  const caller=createClient(url,anon,{global:{headers:{Authorization:auth}},auth:{persistSession:false}});
+  const {data:who,error:authError}=await caller.auth.getUser();if(authError||!who.user)return json({error:"Invalid session"},401);
+  const body=await req.json(),pin=String(body.delivery_pincode||"").trim(),payment=String(body.payment_method||"cod");
+  if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
+  if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
+  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_id)").eq("user_id",who.user.id);
+  if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
+  const groups=new Map<string,any[]>();
+  for(const row of cart){const p=row.products;if(!p?.seller_id)throw new Error("A product is missing its seller.");groups.set(p.seller_id,[...(groups.get(p.seller_id)||[]),row]);}
+  const {data:sellers,error:sellerError}=await db.from("seller_profiles").select("id,store_name,pickup_pincode,delivery_charge_payer").in("id",[...groups.keys()]);
+  if(sellerError)throw sellerError;
+  const t=await token();
+  const rates:any[]=[];
+  for(const [sellerId,rows] of groups){
+   const seller=sellers?.find((s:any)=>s.id===sellerId);if(!seller)throw new Error("Seller pickup profile not found.");
+   const pickup=String(seller.pickup_pincode||"");if(!/^\d{6}$/.test(pickup))throw new Error("Seller pickup PIN code is incomplete. Ask the seller to update pickup details.");
+   const packs=rows.map((r:any)=>({q:Number(r.quantity),w:Number(r.products?.shipping_weight_kg),l:Number(r.products?.shipping_length_cm),b:Number(r.products?.shipping_breadth_cm),h:Number(r.products?.shipping_height_cm)}));
+   if(packs.some(p=>![p.q,p.w,p.l,p.b,p.h].every(Number.isFinite)||p.q<=0||p.w<=0||p.l<=0||p.b<=0||p.h<=0))throw new Error("A product is missing packed weight or dimensions. Ask the seller to update its shipping details.");
+   const weight=Number(packs.reduce((s,p)=>s+p.q*p.w,0).toFixed(3));
+   const length=Math.max(...packs.map(p=>p.l)),breadth=Math.max(...packs.map(p=>p.b)),height=Math.max(...packs.map(p=>p.h));
+   const declared=rows.reduce((s:number,r:any)=>s+Number(r.products.price)*Number(r.quantity),0);
+   const qs=new URLSearchParams({pickup_postcode:pickup,delivery_postcode:pin,weight:String(weight),cod:payment==="cod"?"1":"0",declared_value:String(declared),length:String(length),breadth:String(breadth),height:String(height)});
+   const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
+   const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rate.");
+   const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
+   const valid=options.map((x:any)=>({rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
+   if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
+   const cheapest=valid[0],payer=seller.delivery_charge_payer==="customer"?"customer":"seller";
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,estimated_charge:Number(cheapest.rate.toFixed(2)),courier:cheapest.courier,estimated_delivery:cheapest.etd,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
+  }
+  const customerFee=Number(rates.filter(x=>x.delivery_payer==="customer").reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
+  const sellerFee=Number(rates.filter(x=>x.delivery_payer==="seller").reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
+  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,rates,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
+  const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
+  if(saveError)throw saveError;
+  return json({quote_id:saved.id,...quote,expires_at:saved.expires_at});
+ }catch(e){console.error("shiprocket-rate-quote",e);return json({error:e instanceof Error?e.message:"Could not calculate delivery rates."},500);}
+});
