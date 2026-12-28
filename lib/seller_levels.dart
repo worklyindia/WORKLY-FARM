@@ -143,17 +143,36 @@ class _SellerPerformanceContent extends StatelessWidget {
           Text(m.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
         ]))); }),
       const SizedBox(height: 12),
-      Card(child: ListTile(
-        leading: const Icon(Icons.star_outline, color: Color(0xFF65C995), size: 30),
-        title: const Text('Customer Rating', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(_n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5 • ${_n(stats['review_count'])} Reviews'),
-      )),
-      const SizedBox(height: 10),
-      Card(child: ListTile(
-        leading: const Icon(Icons.calendar_month_outlined),
-        title: const Text('Seller Since'),
-        subtitle: Text(since == null ? 'Not Available' : '${since.day.toString().padLeft(2,'0')}/${since.month.toString().padLeft(2,'0')}/${since.year}'),
-      )),
+      GridView.count(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 1.65,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.star_outline, color: Color(0xFF65C995)),
+              const SizedBox(height: 7),
+              Text(_n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              Text('Customer Rating', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ))),
+          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.calendar_month_outlined),
+              const SizedBox(height: 7),
+              Text(since == null ? 'Not Available' : '${since.day.toString().padLeft(2,'0')}/${since.month.toString().padLeft(2,'0')}/${since.year}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text('Seller Since', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ))),
+        ],
+      ),
       const SizedBox(height: 14),
     ]);
   }
