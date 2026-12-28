@@ -1386,7 +1386,7 @@ class _CartPageState extends State<_CartPage> {
           (row['products'] is Map ? (row['products'] as Map)['name'] : 'Product')?.toString() ?? 'Product')
           .toSet().join(', ');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Delivery Details Missing For: \${names}. Please Ask The Seller To Update Product Shipping Details Before Checkout.'),
+        content: Text('Delivery Details Missing For: ${names}. Please Ask The Seller To Update Product Shipping Details Before Checkout.'),
       ));
       return;
     }
@@ -1430,7 +1430,7 @@ class _CartPageState extends State<_CartPage> {
                   decoration: const InputDecoration(labelText: 'Saved Address'),
                   items: rows.map((row) => DropdownMenuItem(
                     value: row['id'].toString(),
-                    child: Text('\${row['label']} • \${row['recipient_name']} • \${row['pincode']}', overflow: TextOverflow.ellipsis),
+                    child: Text('${row['label']} • ${row['recipient_name']} • ${row['pincode']}', overflow: TextOverflow.ellipsis),
                   )).toList(),
                   onChanged: (value) => setDialogState(() => selectedId = value),
                 ),
@@ -1528,8 +1528,8 @@ class _CartPageState extends State<_CartPage> {
       final session = db.auth.currentSession;
       if (session == null) throw Exception('Sign In Again Before Checking Delivery Rates.');
       final rateResponse = await http.post(
-        Uri.parse('\$supabaseUrl/functions/v1/shiprocket-rate-quote'),
-        headers: {'Authorization': 'Bearer \${session.accessToken}', 'apikey': supabasePublishableKey, 'Content-Type': 'application/json'},
+        Uri.parse('$supabaseUrl/functions/v1/shiprocket-rate-quote'),
+        headers: {'Authorization': 'Bearer ${session.accessToken}', 'apikey': supabasePublishableKey, 'Content-Type': 'application/json'},
         body: jsonEncode({'delivery_pincode': snapshot['pincode'], 'delivery_country_code': 'IN', 'payment_method': result['payment']}),
       );
       final rateBody = jsonDecode(rateResponse.body) as Map<String, dynamic>;
@@ -1551,12 +1551,12 @@ class _CartPageState extends State<_CartPage> {
             children: [
               for (final item in rates) if (item is Map)
                 Padding(padding: const EdgeInsets.only(bottom: 9),
-                    child: Text('\${item['store_name'] ?? 'Seller'} • Free Delivery', style: const TextStyle(fontSize: 13))),
+                    child: Text('${item['store_name'] ?? 'Seller'} • Free Delivery', style: const TextStyle(fontSize: 13))),
               const Divider(),
-              Text('Items Subtotal: ₹\${subtotal.toStringAsFixed(2)}'),
+              Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
               const Text('Delivery Charge: FREE', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              Text('You Pay: ₹\${subtotal.toStringAsFixed(2)}',
+              Text('You Pay: ₹${subtotal.toStringAsFixed(2)}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               const Text('Delivery Charges Are Paid By The Seller.', style: TextStyle(fontSize: 11)),
@@ -1575,12 +1575,12 @@ class _CartPageState extends State<_CartPage> {
       _refresh();
       if (result['payment'] == 'cod') {
         await _autoBookDelivery(orderId.toString());
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('COD Order Placed: \$orderId')));
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('COD Order Placed: $orderId')));
       } else {
         await _startRazorpayPayment(orderId.toString(), addressData['phone'].toString());
       }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout Failed: \$error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout Failed: $error')));
     } finally {
       for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pin]) {
         controller.dispose();
