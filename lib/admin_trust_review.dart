@@ -10,6 +10,7 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
   List<Map<String,dynamic>> orders=[];
   String? orderId;
   String subjectType='customer';
+  String? sellerId;
   String eventCode='customer_cod_refusal';
   final reason=TextEditingController();
   final evidence=TextEditingController();
@@ -17,7 +18,8 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
   String? error;
 
   List<Map<String,dynamic>> get selectedSellers {
-    final order=orders.where((o)=>o['id'].toString()==orderId).firstOrNull;
+    Map<String,dynamic>? order;
+    for(final o in orders){if(o['id'].toString()==orderId){order=o;break;}}
     if(order==null || order['order_items'] is! List) return [];
     final unique=<String,Map<String,dynamic>>{};
     for(final item in order['order_items'] as List) {
@@ -45,6 +47,7 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
         .order('created_at',ascending:false).limit(100);
       orders=List<Map<String,dynamic>>.from(data);
       orderId=orders.isEmpty?null:orders.first['id'].toString();
+      sellerId=selectedSellers.isEmpty?null:selectedSellers.first['id'].toString();
       _resetEvent();
       error=null;
     } catch (_) { error='Could Not Load Recent Orders. Check Admin Access And Try Again.'; }
@@ -61,8 +64,7 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select An Order And Enter A Detailed Reason And Evidence Reference.')));
       return;
     }
-    final subjectId=subjectType=='customer' ? order['customer_id']?.toString() :
-      (selectedSellers.isEmpty?null:selectedSellers.first['id']?.toString());
+    final subjectId=subjectType=='customer' ? order['customer_id']?.toString() : sellerId;
     if(subjectId==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Selected Order Has No Matching Subject.')));return;}
     setState(()=>saving=true);
     try {
@@ -90,15 +92,15 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
         DropdownButtonFormField<String>(value:orderId,decoration:const InputDecoration(labelText:'Order',border:OutlineInputBorder()),items:orders.map((o){
           final id=o['id'].toString();
           return DropdownMenuItem(value:id,child:Text('${id.substring(0,8)} • ${(o['payment_method']??'').toString().toUpperCase()} • ${o['status']}',overflow:TextOverflow.ellipsis));
-        }).toList(),onChanged:(v)=>setState(()=>orderId=v)),
+        }).toList(),onChanged:(v)=>setState(() { orderId=v; sellerId=selectedSellers.isEmpty?null:selectedSellers.first['id'].toString(); })),
         const SizedBox(height:12),
         DropdownButtonFormField<String>(value:subjectType,decoration:const InputDecoration(labelText:'Account Type',border:OutlineInputBorder()),items:const [
           DropdownMenuItem(value:'customer',child:Text('Customer')),
           DropdownMenuItem(value:'seller',child:Text('Seller')),
-        ],onChanged:(v)=>setState(()=>{subjectType=v??'customer',_resetEvent()})),
+        ],onChanged:(v)=>setState(() { subjectType=v??'customer'; _resetEvent(); })),
         const SizedBox(height:12),
-        if(subjectType=='seller' && sellers.length>1)
-          const Text('This Order Has Multiple Sellers. The Event Will Be Applied To The First Seller Only. Use A Single-Seller Order For This Review.',style:TextStyle(color:Colors.orange)),
+        if(subjectType=='seller')
+          DropdownButtonFormField<String>(value:sellerId,decoration:const InputDecoration(labelText:'Seller',border:OutlineInputBorder()),items:sellers.map((s)=>DropdownMenuItem(value:s['id'].toString(),child:Text(s['name'].toString(),overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setState(()=>sellerId=v)),
         DropdownButtonFormField<String>(value:eventCode,decoration:const InputDecoration(labelText:'Verified Event',border:OutlineInputBorder()),items:(subjectType=='customer'?const [
           DropdownMenuItem(value:'customer_cod_refusal',child:Text('Customer Refused COD Delivery')),
           DropdownMenuItem(value:'customer_unavailable',child:Text('Customer Unavailable For COD Delivery')),
