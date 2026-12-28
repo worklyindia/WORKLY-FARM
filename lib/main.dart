@@ -1348,6 +1348,20 @@ class _CartPageState extends State<_CartPage> {
   }
   Future<void> _checkout() async {
     final db=Supabase.instance.client; final user=db.auth.currentUser; if(user==null)return;
+    final shippingRows=await db.from('cart_items')
+      .select('quantity,products(name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)')
+      .eq('user_id',user.id);
+    final missingShipping=shippingRows.where((row){
+      final product=row['products'] is Map ? Map<String,dynamic>.from(row['products'] as Map) : <String,dynamic>{};
+      final values=['shipping_weight_kg','shipping_length_cm','shipping_breadth_cm','shipping_height_cm']
+        .map((key)=>num.tryParse(product[key]?.toString()??'')??0).toList();
+      return values.any((value)=>value<=0);
+    }).toList();
+    if(missingShipping.isNotEmpty){
+      final names=missingShipping.map((row)=>(row['products'] is Map?(row['products'] as Map)['name']:'Product')?.toString()??'Product').toSet().join(', ');
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delivery Details Missing For: $names. Please Ask The Seller To Update Product Shipping Details Before Checkout.')));
+      return;
+    }
     final rows=List<Map<String,dynamic>>.from(await db.from('customer_addresses').select('*').eq('user_id',user.id).order('is_default',ascending:false).order('created_at',ascending:false));
     String? selectedId=rows.isEmpty?null:rows.first['id'].toString(); bool adding=rows.isEmpty; bool makeDefault=rows.isEmpty; var paymentMethod='cod';
     final label=TextEditingController(text:'Home'),name=TextEditingController(),phone=TextEditingController(),line1=TextEditingController(),line2=TextEditingController(),landmark=TextEditingController(),city=TextEditingController(),district=TextEditingController(),state=TextEditingController(),pin=TextEditingController();
