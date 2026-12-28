@@ -28,8 +28,13 @@ Deno.serve(async(req:Request)=>{
    if(!/^\\d{6}$/.test(pin)||!productId)return json({error:"A valid destination PIN code and product are required."},422);
    const {data:seller}=await db.from("seller_profiles").select("id,pickup_pincode").eq("user_id",who.user.id).maybeSingle();
    if(!seller)return json({error:"Seller profile not found."},403);
-   const {data:product,error:productError}=await db.from("products").select("id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type").eq("id",productId).eq("seller_id",seller.id).maybeSingle();
-   if(productError)throw productError;if(!product)return json({error:"Product not found for this seller."},404);
+   let product:any=null;
+   if(productId){
+    const {data,error:productError}=await db.from("products").select("id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type").eq("id",productId).eq("seller_id",seller.id).maybeSingle();
+    if(productError)throw productError;if(!product)return json({error:"Product not found for this seller."},404);
+   }else{
+    product={name:"New Product",price:0,shipping_weight_kg:body.weight_kg,shipping_length_cm:body.length_cm,shipping_breadth_cm:body.breadth_cm,shipping_height_cm:body.height_cm,shipping_package_type:body.package_type||"separate_packages"};
+   }
    const pickup=String(seller.pickup_pincode||"").trim();
    if(!/^\\d{6}$/.test(pickup))return json({error:"Complete your Delivery Pickup PIN code in Store Settings first."},422);
    const weight=Number(product.shipping_weight_kg),length=Number(product.shipping_length_cm),breadth=Number(product.shipping_breadth_cm),height=Number(product.shipping_height_cm);
