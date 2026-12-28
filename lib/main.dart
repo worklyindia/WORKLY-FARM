@@ -71,9 +71,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
     try{
       final db=Supabase.instance.client;
-      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
+      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
       final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
-      final freshProducts=rows.map((r)=>FarmProduct.fromMap(r)).toList();
+      final freshProducts=rows.map((r)=>FarmProduct.fromMap(r)).toList()..sort(_compareProductRatings);
       final freshCategories=List<Map<String,dynamic>>.from(cats);
       await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
@@ -103,7 +103,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart update failed: $e')));}
   }
   @override Widget build(BuildContext context){
-    final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
+    final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList()..sort(_compareProductRatings);
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),_OrdersPage(),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
       bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
@@ -258,7 +258,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                     const SizedBox(height: 4),
                     _ProductPriceBlock(product:p,compact:true),
                     const SizedBox(height: 6),
-                    _ProductCartButton(product:p),
+                    _ProductRatingInline(product:p),
                   ]),
                 ),
               ]),
@@ -351,7 +351,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url))')
+      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url),product_reviews(rating))')
       .eq('user_id',user.id).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>()
       .map((r)=>FarmProduct.fromMap(r)).where((p)=>(p.availableQuantity??0)>0).toList();
@@ -422,6 +422,17 @@ class _ProductVideoPlayerState extends State<_ProductVideoPlayer>{
  @override Widget build(BuildContext context)=>Container(color:Colors.black,child:player.value.isInitialized?Stack(alignment:Alignment.center,children:[AspectRatio(aspectRatio:player.value.aspectRatio,child:VideoPlayer(player)),IconButton(onPressed:(){setState(()=>player.value.isPlaying?player.pause():player.play());},icon:Icon(player.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]):const Center(child:CircularProgressIndicator()));
 }
 
+class _ProductRatingBreakdown extends StatelessWidget{
+ const _ProductRatingBreakdown({required this.reviews});final List<Map<String,dynamic>> reviews;
+ @override Widget build(BuildContext context){
+  final counts=List<int>.filled(5,0);for(final r in reviews){final n=(r['rating'] as num?)?.toInt()??0;if(n>0&&n<6)counts[n-1]++;}
+  final avg=reviews.isEmpty?0.0:reviews.fold<double>(0,(v,r)=>v+((r['rating'] as num?)?.toDouble()??0))/reviews.length;
+  return Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Row(children:[
+   SizedBox(width:116,child:Column(children:[Text(avg.toStringAsFixed(1),style:const TextStyle(fontSize:54,fontWeight:FontWeight.w800,height:1.05)),Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(i)=>Icon(i<avg.floor()?Icons.star:((avg-i)>=.5?Icons.star_half:Icons.star_border),size:18,color:const Color(0xFFFFC247)))),Text('${reviews.length} Reviews')])),
+   const SizedBox(width:16),Expanded(child:Column(children:List.generate(5,(i){final star=5-i;return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[SizedBox(width:13,child:Text('$star')),const Icon(Icons.star_rounded,size:14,color:Color(0xFFFFC247)),const SizedBox(width:8),Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:reviews.isEmpty?0:counts[star-1]/reviews.length,minHeight:10,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,color:const Color(0xFFAAC8FF))))]));}))),
+  ]));
+ }
+}
 class ProductDetailsPage extends StatefulWidget {
   const ProductDetailsPage({super.key,required this.product,required this.onAdd});
   final FarmProduct product;
@@ -429,13 +440,10 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,canReview=false;
+  bool favorite=false,loading=true;
   List<Map<String,dynamic>> reviews=[];
   List<Map<String,dynamic>> productOrders=[];
-  int rating=5;
-  final reviewText=TextEditingController();
   @override void initState(){super.initState();_load();}
-  @override void dispose(){reviewText.dispose();super.dispose();}
   Future<void> _load()async{
     if(!supabaseConfigured||widget.product.id==null){setState(()=>loading=false);return;}
     try{
@@ -452,7 +460,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         if(orderIds.isNotEmpty){
           final purchased=await Supabase.instance.client.from('order_items')
             .select('id,order_id').eq('product_id',widget.product.id!).inFilter('order_id',orderIds);
-          canReview=purchased.isNotEmpty;
           final purchasedIds=purchased.map((item)=>item['order_id'].toString()).toSet();
           productOrders=List<Map<String,dynamic>>.from(customerOrders
             .where((order)=>purchasedIds.contains(order['id'].toString())));
@@ -470,20 +477,6 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
-  }
-  Future<void> _submitReview()async{
-    final user=Supabase.instance.client.auth.currentUser;
-    if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to write a review.')));return;}
-    if(reviewText.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Write a short review first.')));return;}
-    setState(()=>saving=true);
-    try{
-      await Supabase.instance.client.from('product_reviews').upsert({
-        'product_id':widget.product.id,'customer_id':user.id,'rating':rating,'review_text':reviewText.text.trim()
-      },onConflict:'product_id,customer_id');
-      reviewText.clear();await _load();
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Review saved.')));
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Review could not be saved. Only customers who purchased this product can review it. $e')));}
-    finally{if(mounted)setState(()=>saving=false);}
   }
   @override Widget build(BuildContext context){
     final p=widget.product;
@@ -553,23 +546,13 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             ])));
           }),
         ],
-        const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
+        const Divider(height:32),
+        Row(children:[const Expanded(child:Text('Customer Reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text('${reviews.length} Reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
         if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
-        if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
-        ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),
-          title:const Text('Verified customer'),subtitle:Text(r['review_text']?.toString()??''),
-          trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
-        if(supabaseConfigured&&p.id!=null)...[
-          const Divider(height:30),
-          if(canReview)...[
-            const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-            const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
-              icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
-            TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
-            const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
-          ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
-        ]
-      ]))
+        if(!loading) _ProductRatingBreakdown(reviews:reviews),
+        ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),title:const Text('Verified Customer'),subtitle:Text(r['review_text']?.toString()??''),trailing:Text('★ '+r['rating'].toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFFB77900))))),
+      ])
+    ]
     ]),
     bottomNavigationBar:SafeArea(top:false,child:Padding(
       padding:const EdgeInsets.fromLTRB(16,8,16,8),
@@ -641,7 +624,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
           .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
           .eq('status','active').gt('available_quantity',0)
           .or('name.ilike.%$safe%,description.ilike.%$safe%').order('created_at',ascending:false).limit(60);
-        final found=rows.map((r)=>FarmProduct.fromMap(r)).toList();
+        final found=rows.map((r)=>FarmProduct.fromMap(r)).toList()..sort(_compareProductRatings);
         final names=<String>{};
         for(final p in found){if(p.name.toLowerCase().contains(term.toLowerCase()))names.add(p.name);}
         if(mounted&&term==query)setState((){results=found;suggestions=names.take(8).toList();});
@@ -888,7 +871,7 @@ class _MarketplaceProductCard extends StatelessWidget {
             const SizedBox(height:4),
             _ProductPriceBlock(product:product,compact:true),
             const SizedBox(height:6),
-            _ProductCartButton(product:product),
+            _ProductRatingInline(product:product),
           ])),
         ]),
       ),
@@ -896,6 +879,12 @@ class _MarketplaceProductCard extends StatelessWidget {
   }
 }
 
+double? _averageReviewRating(dynamic raw) { if(raw is! List||raw.isEmpty)return null; final v=raw.whereType<Map>().map((r)=>(r['rating'] as num?)?.toDouble()).whereType<double>().toList();return v.isEmpty?null:v.reduce((a,b)=>a+b)/v.length; }
+int _compareProductRatings(FarmProduct a,FarmProduct b){final r=b.ratingAverage.compareTo(a.ratingAverage);return r!=0?r:b.reviewCount.compareTo(a.reviewCount);}
+class _ProductRatingInline extends StatelessWidget{
+ const _ProductRatingInline({required this.product});final FarmProduct product;
+ @override Widget build(BuildContext context)=>Row(children:[const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:15),const SizedBox(width:3),Text(product.reviewCount==0?'No Reviews':'${product.ratingAverage.toStringAsFixed(1)} · ${product.reviewCount}',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.onSurfaceVariant))]);
+}
 class FarmProduct {
   const FarmProduct({
     required this.name,
@@ -915,6 +904,8 @@ class FarmProduct {
     this.sellerName,
     this.sellerDistrict,
     this.sellerLogoUrl,
+    this.ratingAverage = 0,
+    this.reviewCount = 0,
   });
 
   final String? id;
@@ -934,8 +925,10 @@ class FarmProduct {
   final String? sellerName;
   final String? sellerDistrict;
   final String? sellerLogoUrl;
+  final double ratingAverage;
+  final int reviewCount;
 
-  Map<String,dynamic> toCacheMap()=>{'id':id,'seller_id':sellerId,'discount_percent':discountPercent,'image_paths':imageUrls.isNotEmpty?imageUrls:(imageUrl==null?[]:[imageUrl]),'video_url':videoUrl,'name':name,'price':price,'unit':unit,'description':description,'available_quantity':availableQuantity,'categories':{'name':category},'seller_profiles':{'store_name':sellerName,'district':sellerDistrict,'logo_url':sellerLogoUrl}};
+  Map<String,dynamic> toCacheMap()=>{'id':id,'seller_id':sellerId,'discount_percent':discountPercent,'image_paths':imageUrls.isNotEmpty?imageUrls:(imageUrl==null?[]:[imageUrl]),'video_url':videoUrl,'name':name,'price':price,'unit':unit,'description':description,'available_quantity':availableQuantity,'categories':{'name':category},'seller_profiles':{'store_name':sellerName,'district':sellerDistrict,'logo_url':sellerLogoUrl},'rating_average':ratingAverage,'review_count':reviewCount};
 
   factory FarmProduct.fromMap(Map<String, dynamic> row) {
     final categoryName = (row['categories'] is Map)
@@ -959,6 +952,8 @@ class FarmProduct {
       sellerName: row['seller_profiles'] is Map ? row['seller_profiles']['store_name']?.toString() : null,
       sellerDistrict: row['seller_profiles'] is Map ? row['seller_profiles']['district']?.toString() : null,
       sellerLogoUrl: row['seller_profiles'] is Map ? row['seller_profiles']['logo_url']?.toString() : null,
+      ratingAverage: _averageReviewRating(row['product_reviews']) ?? (row['rating_average'] as num?)?.toDouble() ?? 0,
+      reviewCount: row['product_reviews'] is List ? (row['product_reviews'] as List).length : ((row['review_count'] as num?)?.toInt() ?? 0),
     );
   }
 }
@@ -1658,7 +1653,7 @@ class _OrdersPage extends StatelessWidget {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: Supabase.instance.client.from('orders').select(
         'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-        'order_items(id,seller_id,quantity,unit_price,products(name,unit,image_paths),seller_profiles(store_name)),'
+        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
         'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
@@ -1721,6 +1716,29 @@ class _OrdersPage extends StatelessWidget {
   }
 }
 
+class _OrderItemReview extends StatefulWidget{
+ const _OrderItemReview({required this.orderItem,required this.orderStatus});final Map<String,dynamic> orderItem;final String orderStatus;
+ @override State<_OrderItemReview> createState()=>_OrderItemReviewState();
+}
+class _OrderItemReviewState extends State<_OrderItemReview>{
+ final controller=TextEditingController();int rating=5;bool loading=true,saving=false,editing=false;Map<String,dynamic>? existing;
+ @override void initState(){super.initState();_load();}@override void dispose(){controller.dispose();super.dispose();}
+ Future<void> _load()async{final user=Supabase.instance.client.auth.currentUser;final id=widget.orderItem['id']?.toString();if(user==null||id==null||widget.orderStatus!='delivered'){if(mounted)setState(()=>loading=false);return;}
+  try{final row=await Supabase.instance.client.from('product_reviews').select('id,rating,review_text').eq('order_item_id',id).eq('customer_id',user.id).maybeSingle();if(mounted)setState((){existing=row;if(row!=null){rating=(row['rating'] as num).toInt();controller.text=row['review_text']?.toString()??'';}loading=false;});}catch(_){if(mounted)setState(()=>loading=false);}}
+ Future<void> _save()async{final user=Supabase.instance.client.auth.currentUser;final product=widget.orderItem['product_id']?.toString(),item=widget.orderItem['id']?.toString();if(user==null||product==null||item==null)return;if(controller.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Write A Short Review First.')));return;}setState(()=>saving=true);
+  try{await Supabase.instance.client.from('product_reviews').upsert({'order_item_id':item,'product_id':product,'customer_id':user.id,'rating':rating,'review_text':controller.text.trim()},onConflict:'order_item_id');await _load();if(mounted){setState(()=>editing=false);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Review Saved.')));}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Review Could Not Be Saved: $e')));}finally{if(mounted)setState(()=>saving=false);}}
+ @override Widget build(BuildContext context){final p=widget.orderItem['products'] is Map?widget.orderItem['products'] as Map:<String,dynamic>{};return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Text(p['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
+  if(loading)const LinearProgressIndicator() else if(existing!=null&&!editing)...[
+   Row(children:[...List.generate(5,(i)=>Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300),size:19)),const SizedBox(width:8),const Text('Your Review')]),Text(controller.text),
+   Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.edit_outlined,size:17),label:const Text('Edit Review'))),
+  ]else...[
+   const Text('Rate This Delivered Product'),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),visualDensity:VisualDensity.compact,icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
+   TextField(controller:controller,maxLines:3,decoration:const InputDecoration(hintText:'Share Your Experience',border:OutlineInputBorder())),
+   const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:saving?null:_save,child:Text(saving?'Saving...':existing==null?'Submit Review':'Save Changes'))),
+  ],
+ ])));}
+}
 class _OrderDetailsPage extends StatelessWidget {
   const _OrderDetailsPage({required this.order});
   final Map<String,dynamic> order;
@@ -1786,6 +1804,9 @@ class _OrderDetailsPage extends StatelessWidget {
             ])),Text('₹${(qty*price).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900)),
           ]));
         }),
+      ])),
+      if(order['status']=='delivered') _section(context,'Product Reviews',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        for(final raw in items) if(raw is Map) _OrderItemReview(orderItem:Map<String,dynamic>.from(raw),orderStatus:order['status']?.toString()??''),
       ])),
       _section(context,'Delivery Address',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _line(context,'Name',address['recipient_name']?.toString()??''),
