@@ -6,7 +6,8 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const base="https://apiv2.shiprocket.in/v1/external";
 
 function etaHours(option: any): number {
-  const hours = Number(option?.etd_hours);
+  const rawHours = option?.etd_hours;
+  const hours = rawHours === null || rawHours === undefined || rawHours === "" ? Number.NaN : Number(rawHours);
   if (Number.isFinite(hours) && hours >= 0) return hours;
   const etd = String(option?.etd ?? option?.estimated_delivery_days ?? "").trim().toLowerCase();
   if (!etd) return Number.POSITIVE_INFINITY;
