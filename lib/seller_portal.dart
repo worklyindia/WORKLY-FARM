@@ -698,15 +698,16 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
       Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),
       if(r['admin_note']!=null)Text('Admin Note: ${r['admin_note']}'),
       _AdminRefundAccountingPanel(orderId:r['order_id'].toString(),customerId:r['customer_id'].toString()),
-      if(r['status']=='pending')Row(children:[
+      if(r['status']=='received')Row(children:[
         Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),
-        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Refund'))),
-      ]),
+        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Verify Return And Refund Via Razorpay'))),
+      ]) else if(r['status']=='pending'||r['status']=='approved')const Text('Waiting For Shiprocket Reverse Pickup And Seller Receipt. No Refund Can Be Issued Yet.'),
+
     ]))],
   )),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
   if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
-  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Refund Via Razorpay')))]))),
+  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),if(r['status']=='received')SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Verify Return And Refund Via Razorpay')))else const Text('Waiting For Shiprocket Reverse Pickup And Seller Receipt. Refund Is Locked.')]))),
  ]));
 }
 
@@ -762,7 +763,7 @@ class _AdminOrderCancellationsPageState extends State<AdminOrderCancellationsPag
  Future<void> load()async{setState(()=>loading=true);try{rows=List<Map<String,dynamic>>.from(await db.from('customer_order_cancellation_requests').select('id,order_id,customer_id,reason,status,created_at,order:orders!customer_order_cancellation_requests_order_id_fkey(subtotal,delivery_fee,total_amount,payment_method,payment_status,status)').eq('status','pending').order('created_at'));error=null;}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> review(Map<String,dynamic> r,String status)async{
   final o=r['order'] as Map? ?? {};
-  final paid=['paid','captured','completed','success'].contains((o['payment_status']??'').toString().toLowerCase());
+  final method=(o['payment_method']??'').toString().toLowerCase();final paid=['paid','captured','completed','success'].contains((o['payment_status']??'').toString().toLowerCase())&&!method.contains('cod')&&!method.contains('cash on delivery');
   final amount=TextEditingController(text:paid?(o['total_amount']??o['subtotal']??0).toString():'0');final note=TextEditingController();
   try{
    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='approved'?'Approve Cancellation':'Reject Cancellation'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('Order #${r['order_id'].toString().substring(0,8)}'),Text('Payment: ${o['payment_method']??'—'} • ${o['payment_status']??'—'}'),if(status=='approved'&&paid)Text('Refund To Original Payment Method: ₹${amount.text}'),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note (Optional)'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='approved'?'Approve':'Reject'))]));
