@@ -110,7 +110,6 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
             Text('Automated Triage: ${(s['ndr_classification']??'unknown').toString().replaceAll('_',' ').toUpperCase()}'),
             Text('Buyer Response: ${response??'Not Provided'}'),
             Text('Proof Reference: ${proof.isEmpty?'Not Provided':proof}'),
-            Text('Proof Reference: ${proof.isEmpty?'Not Provided':proof}'),
             Text('Evidence Source: ${s['ndr_evidence_source']??'Not Available'}'),
             Text('Last Synced: ${s['ndr_last_synced_at']??'Not Available'}'),
             Text('Review Status: ${s['ndr_review_status']??'Not Synced'}'),
