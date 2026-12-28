@@ -643,13 +643,28 @@ class SellerWalletPage extends StatefulWidget {
  @override State<SellerWalletPage> createState()=>_SellerWalletPageState();
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
- final db=Supabase.instance.client; bool loading=true,busy=false; String? error,sellerCode;
+ final db=Supabase.instance.client; bool loading=true,busy=false; String? error;
  num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[];
  @override void initState(){super.initState();load();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
+ List<Widget> _combinedWalletHistory(){
+  final entries=<Map<String,dynamic>>[
+    ...withdrawals.map((w)=>{'kind':'withdrawal','row':w,'time':DateTime.tryParse(w['created_at']?.toString()??'')}),
+    ...transactions.map((tx)=>{'kind':'transaction','row':tx,'time':DateTime.tryParse(tx['created_at']?.toString()??'')}),
+  ]..sort((a,b)=>((b['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)).compareTo((a['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)));
+  return entries.map((entry){
+    final row=entry['row'] as Map<String,dynamic>;
+    if(entry['kind']=='withdrawal'){
+      final status=(row['status']??'pending').toString();
+      final color=status=='paid'?Colors.green:status=='rejected'?Colors.red:Colors.orange;
+      return Card(child:ListTile(leading:Icon(status=='paid'?Icons.check_circle:status=='rejected'?Icons.cancel:Icons.hourglass_top,color:color),title:Text('Withdrawal • ${money(row['amount'])} • ${status.toUpperCase()}'),subtitle:Text('${ist(row['created_at'])}${row['utr_reference']==null?'':'\\nUTR: ${row['utr_reference']}'}${row['admin_note']==null?'':'\\nNote: ${row['admin_note']}'}')));
+    }
+    final credit=row['transaction_type']=='credit';
+    return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(row['description']?.toString()??'Wallet Transaction'),subtitle:Text(ist(row['created_at'])),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));
+  }).toList();
+ }
  String ist(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '—';final t=d.toLocal();return '${t.day.toString().padLeft(2,'0')}/${t.month.toString().padLeft(2,'0')}/${t.year} ${t.hour%12==0?12:t.hour%12}:${t.minute.toString().padLeft(2,'0')} ${t.hour>=12?'PM':'AM'}';}
  Future<void> load()async{if(mounted)setState(()=>loading=true);error=null;try{
-  final p=await db.from('seller_profiles').select('seller_code').eq('id',widget.sellerId).single();sellerCode=p['seller_code']?.toString();
   final w=await db.from('seller_wallets').select('balance,hold_balance').eq('seller_id',widget.sellerId).maybeSingle();balance=(w?['balance'] as num?)??0;holdBalance=(w?['hold_balance'] as num?)??0;
   transactions=w==null?[]:List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('id,order_id,transaction_type,amount,description,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
@@ -660,23 +675,26 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   if(ok!=true)return;final code=i.text.trim().toUpperCase();if(h.text.trim().isEmpty||b.text.trim().isEmpty||n.text.trim().length<6||!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(code))throw Exception('Enter valid bank details and IFSC code.');
   setState(()=>busy=true);await db.from('seller_wallet_bank_accounts').insert({'seller_id':widget.sellerId,'account_holder':h.text.trim(),'bank_name':b.text.trim(),'account_number':n.text.trim(),'ifsc_code':code});await load();
  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Bank Account Save Failed: $e')));}finally{h.dispose();b.dispose();n.dispose();i.dispose();if(mounted)setState(()=>busy=false);}}
- Future<void> withdraw(Map<String,dynamic> b)async{final a=TextEditingController();try{
+ Future<void> withdraw(Map<String,dynamic> b)async{if(balance<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Withdrawal Is Available Only When Your Wallet Has Funds.')));return;}final a=TextEditingController();try{
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Withdraw To Bank'),content:TextField(controller:a,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Amount',prefixText:'₹ ')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Continue'))]));if(ok!=true)return;
-  final v=double.tryParse(a.text.trim());if(v==null||!v.isFinite||v<=0)throw Exception('Enter a valid amount greater than zero.');
+  final v=double.tryParse(a.text.trim());if(v==null||!v.isFinite||v<=0)throw Exception('Enter a valid amount greater than zero.');if(v>balance)throw Exception('Withdrawal Amount Cannot Exceed Available Balance.');
   final suffix=b['account_number'].toString();final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Confirm Withdrawal'),content:Text('Request ${money(v)} to ${b['bank_name']} account ending ${suffix.substring(suffix.length-4)}? This amount will be reserved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Back')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]));if(confirm!=true)return;
   setState(()=>busy=true);await db.rpc('request_seller_wallet_withdrawal',params:{'p_bank_account_id':b['id'],'p_amount':v});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Withdrawal Request Submitted.')));
  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Withdrawal Failed: $e')));}finally{a.dispose();if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Seller ID: ${sellerCode??'Not Assigned'}'),const SizedBox(height:8),const Text('Available Wallet Balance'),Text(money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900)),Text('Hold Balance: ${money(holdBalance)}',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.w800)),const Text('Only Available Balance Can Be Withdrawn. Hold Balance Is Locked Until Settlement.')] ))),
+  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Available Wallet Balance'),
+    Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+      Expanded(child:Text(money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900))),
+      FilledButton.icon(onPressed:busy||balance<=0||banks.isEmpty?null:()=>withdraw(banks.first),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Withdraw')),
+    ]),
+    Text('Hold Balance: ${money(holdBalance)}',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.w800)),
+    const Text('Only Available Balance Can Be Withdrawn. Hold Balance Is Locked Until Settlement.'),
+  ]))),
   const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
   if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
   for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true,trailing:FilledButton(onPressed:busy||balance<=0?null:()=>withdraw(b),child:const Text('Withdraw')))),
-  const SizedBox(height:16),const Text('Withdrawal History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  if(withdrawals.isEmpty)const Text('No Withdrawal Requests Yet.'),
-  for(final w in withdrawals)Card(child:ListTile(leading:Icon(w['status']=='paid'?Icons.check_circle:w['status']=='rejected'?Icons.cancel:Icons.hourglass_top,color:w['status']=='paid'?Colors.green:w['status']=='rejected'?Colors.red:Colors.orange),title:Text('${money(w['amount'])} • ${w['status'].toString().toUpperCase()}'),subtitle:Text('${ist(w['created_at'])}${w['utr_reference']==null?'':'\nUTR: ${w['utr_reference']}'}${w['admin_note']==null?'':'\nNote: ${w['admin_note']}'}'))),
-  const SizedBox(height:16),const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-  if(transactions.isEmpty)const Text('No Wallet Transactions Yet.'),
-  ...transactions.map((tx){final credit=tx['transaction_type']=='credit';return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(tx['description']?.toString()??'Wallet Transaction'),subtitle:Text('${ist(tx['created_at'])}'),trailing:Text('${credit?'+':'−'}${money(tx['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));}),
+  ..._combinedWalletHistory(),
 ])));
 }
 class AdminSellerWalletWithdrawalsPage extends StatefulWidget{const AdminSellerWalletWithdrawalsPage({super.key});@override State<AdminSellerWalletWithdrawalsPage> createState()=>_AdminSellerWalletWithdrawalsPageState();}
