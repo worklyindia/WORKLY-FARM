@@ -35,8 +35,41 @@ class WorklyFarmApp extends StatelessWidget {
         title: 'Workly Farm',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.system,
-        theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
-        darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark), scaffoldBackgroundColor: const Color(0xFF101512), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0), cardColor: const Color(0xFF1B241E)),
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light),
+          scaffoldBackgroundColor: const Color(0xFFF6F8F5),
+          appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF6F8F5), elevation: 0, scrolledUnderElevation: 0, centerTitle: false),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true, fillColor: const Color(0xFFF1F4F0),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE3E9E2))),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: green, width: 1.5)),
+          ),
+          filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
+          outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 0, indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+          snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        ),
+        darkTheme: ThemeData(
+          useMaterial3: true, brightness: Brightness.dark,
+          colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark),
+          scaffoldBackgroundColor: const Color(0xFF101512),
+          appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0, scrolledUnderElevation: 0, centerTitle: false),
+          cardColor: const Color(0xFF1B241E),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true, fillColor: const Color(0xFF1B241E),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF2A382F))),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF79C98D), width: 1.5)),
+          ),
+          filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
+          outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
+          navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 0, indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+          snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+        ),
         home: const RevosHomePage(),
     );
   }
@@ -170,7 +203,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       SizedBox(
-        width:72,height:72,
+        width:58,height:58,
         child:Image.network(
           'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png',
           fit:BoxFit.contain,
@@ -274,7 +307,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Theme.of(context).dividerColor),
+                border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: .65)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? .12 : .045), blurRadius: 14, offset: const Offset(0, 5))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
@@ -321,7 +355,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
           );
         }, childCount: list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
+          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .68,
         ),
       ),
     ),
