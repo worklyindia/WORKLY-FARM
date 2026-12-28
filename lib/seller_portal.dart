@@ -440,6 +440,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
         ]),
         AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
         const AdminAuthUsersPage(),
+        const AdminCustomerRefundsPage(),
       ]);
     }),
   );
@@ -659,6 +660,8 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
           ],
         ),
       ]))),
+      const SizedBox(height:10),
+      Text('Hold Balance: ${_money(holdBalance)}',style:const TextStyle(fontWeight:FontWeight.w800,color:Colors.orange)),
       const SizedBox(height:18),
       const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
