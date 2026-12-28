@@ -19,7 +19,7 @@ begin
  where id=(p_delivery_quote->>'quote_id')::uuid and customer_id=v_user and used_at is null and expires_at>now()
  for update;
  if not found then raise exception 'Delivery quote expired or invalid. Refresh delivery rates.'; end if;
- if v_quote.quote is distinct from (p_delivery_quote-'quote_id') then
+ if v_quote.quote is distinct from (p_delivery_quote-'quote_id'-'expires_at') then
    raise exception 'Delivery quote details do not match the verified quote.';
  end if;
  if v_quote.quote->>'delivery_pincode' is distinct from p_delivery_address->>'pincode'
