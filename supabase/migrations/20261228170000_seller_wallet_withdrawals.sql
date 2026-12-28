@@ -88,10 +88,12 @@ begin
  select * into v_wallet from public.seller_wallets where seller_id=v_req.seller_id for update;
  if not found then raise exception 'Seller wallet not found'; end if;
  if p_status='rejected' then
-   update public.seller_wallets set balance=balance+v_req.amount,updated_at=now() where id=v_wallet.id;
    insert into public.seller_wallet_transactions(seller_id,wallet_id,transaction_type,amount,description,reference_key)
    values(v_req.seller_id,v_wallet.id,'credit',v_req.amount,'Rejected Withdrawal Reversal','seller-withdrawal-reversal:'||v_req.id::text)
    on conflict(reference_key) do nothing;
+   if found then
+     update public.seller_wallets set balance=balance+v_req.amount,updated_at=now() where id=v_wallet.id;
+   end if;
  end if;
  update public.seller_wallet_withdrawals set status=p_status,utr_reference=case when p_status='paid' then btrim(p_utr_reference) else null end,admin_note=nullif(btrim(p_admin_note),''),reviewed_at=now() where id=p_withdrawal_id;
 end;
