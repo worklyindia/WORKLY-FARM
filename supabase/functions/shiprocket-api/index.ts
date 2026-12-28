@@ -49,7 +49,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
-    if (!["create_shipment", "refresh_tracking", "request_pickup"].includes(action) || !orderId) {
+    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) {
       return json({ error: "Unsupported action or missing order_id" }, 400);
     }
     if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
