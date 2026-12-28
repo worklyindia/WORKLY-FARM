@@ -29,7 +29,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
       var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
       if(s!=null && s['verification_status']=='approved' && s['is_suspended']!=true){
-        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm').eq('seller_id',s['id']).order('created_at',ascending:false));
+        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type').eq('seller_id',s['id']).order('created_at',ascending:false));
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
       if(mounted)setState(() { seller=s; products=p; orders=o; loading=false; failure=null; });
@@ -144,11 +144,12 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   List<Map<String,dynamic>> categories=[];
   String? categoryId;
   String unit='kg';
+  String packageType='separate_packages';
   final List<_SellerPhoto> photos=[];
   XFile? newVideo;
   bool removeVideo=false,loading=true,saving=false,pickingMedia=false;
   String? get oldVideoUrl => widget.product?['video_url']?.toString();
-  @override void initState(){super.initState();for(final url in List<String>.from(widget.product?['image_paths']??[])){photos.add(_SellerPhoto(url:url));}categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';load();_recoverLostMedia();}
+  @override void initState(){super.initState();for(final url in List<String>.from(widget.product?['image_paths']??[])){photos.add(_SellerPhoto(url:url));}categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';packageType=widget.product?['shipping_package_type']?.toString()??'separate_packages';load();_recoverLostMedia();}
   Future<void> _recoverLostMedia()async{
     try{
       final response=await ImagePicker().retrieveLostData();
@@ -259,7 +260,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         await db.storage.from('product-videos').upload(path,File(newVideo!.path),fileOptions:FileOptions(contentType:mime));
         videoUrl=db.storage.from('product-videos').getPublicUrl(path);
       }
-      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh};
+      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType};
       if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'status':'pending_review'});}
       else{await db.from('products').update({...values,'status':'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
       final retained=images.toSet();
@@ -305,7 +306,10 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     Builder(builder:(context){final mrp=num.tryParse(price.text.trim())??0;final off=(num.tryParse(discount.text.trim())??0).clamp(0,90);final sale=mrp*(1-off/100);final saved=mrp-sale;return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Customer Price Preview',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Row(children:[Text('₹${sale.toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(width:8),Text('₹${mrp.toStringAsFixed(2)}',style:const TextStyle(decoration:TextDecoration.lineThrough,color:Colors.grey)),const Spacer(),if(off>0)Text('${off.toStringAsFixed(0)}% OFF',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.w900))]),Text('You Save ₹${saved.toStringAsFixed(2)}',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.w700))])));}),
     const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
     const SizedBox(height:20),const Text('Shipping Package Details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-    const Text('Enter the packed parcel measurements for one product unit. Use actual weight and outer package dimensions, not the unpacked product size. These details are used for delivery charge estimates and shipment booking.',style:TextStyle(fontSize:12)),
+    const SizedBox(height:8),const Text('How Will You Pack Multiple Ordered Quantities?',style:TextStyle(fontWeight:FontWeight.w800)),
+    RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'single_package',groupValue:packageType,onChanged:(v)=>setState(()=>packageType=v!),title:const Text('Single Package'),subtitle:const Text('Pack the full ordered quantity together in one parcel.')),
+    RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'separate_packages',groupValue:packageType,onChanged:(v)=>setState(()=>packageType=v!),title:const Text('Separate Packages'),subtitle:const Text('Pack each unit separately. Quantity 3 = 3 parcels.')),
+    const Text('Enter actual packed weight for one unit and the outer parcel dimensions. For Single Package, weight is multiplied by ordered quantity and these dimensions are used for the combined parcel. For Separate Packages, each unit uses these measurements.',style:TextStyle(fontSize:12)),
     const SizedBox(height:10),TextField(controller:shippingWeight,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Packed Weight (Kg)',hintText:'Example: 1.250',border:OutlineInputBorder())),
     const SizedBox(height:10),Row(children:[Expanded(child:TextField(controller:shippingLength,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Length (Cm)',border:OutlineInputBorder()))),const SizedBox(width:8),Expanded(child:TextField(controller:shippingBreadth,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Width (Cm)',border:OutlineInputBorder()))),const SizedBox(width:8),Expanded(child:TextField(controller:shippingHeight,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Height (Cm)',border:OutlineInputBorder())))]),
     const SizedBox(height:12),FilledButton.icon(onPressed:saving?null:save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving...':'Save product')),
