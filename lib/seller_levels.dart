@@ -98,7 +98,6 @@ class _SellerPerformanceContent extends StatelessWidget {
       ('Customer Rating', _n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', Icons.star_outline),
       ('Total Reviews', _n(stats['review_count']).toString(), Icons.rate_review_outlined),
       ('Listed Products', _n(stats['product_count']).toString(), Icons.inventory_2_outlined),
-      ('Seller Since', since == null ? 'Not Available' : '${since.day.toString().padLeft(2,'0')}/${since.month.toString().padLeft(2,'0')}/${since.year}', Icons.calendar_month_outlined),
     ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
@@ -115,7 +114,25 @@ class _SellerPerformanceContent extends StatelessWidget {
         Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Maintain Verified Service Quality And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
       ]))),
       const SizedBox(height: 12),
-      Builder(builder: (context) { final restricted = protection?['new_order_intake_restricted'] == true; final unavailable = protection == null; final color = unavailable ? Colors.blueGrey : restricted ? Colors.red : Colors.green; final remaining = protection == null ? 0 : ((protection!['recovery_deliveries_required'] as num? ?? 5).toInt() - (protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,5); return Card(color: color.withValues(alpha: 0.10), child: ListTile(isThreeLine: true, leading: Icon(unavailable ? Icons.help_outline : restricted ? Icons.gpp_bad_outlined : Icons.verified_user_outlined, color: color, size: 30), title: Text(unavailable ? 'Status Unavailable' : restricted ? 'Status: Restricted' : 'Status: Normal', style: TextStyle(fontWeight: FontWeight.w800, color: color)), subtitle: Text(unavailable ? 'Seller protection status could not be loaded. Refresh to try again.' : restricted ? 'New order intake is limited after ${_n(protection!['verified_events_90d'])} verified issues in 90 days. Complete $remaining successful deliveries to restore it. Tip: Dispatch on time, send the correct item, and maintain product quality.' : 'No Active Restriction. Tip: Dispatch on time and keep product quality consistent.'),)); })),
+      Builder(builder: (context) {
+        final restricted = protection?['new_order_intake_restricted'] == true;
+        final unavailable = protection == null;
+        final color = unavailable ? Colors.blueGrey : restricted ? Colors.red : Colors.green;
+        final remaining = protection == null ? 0 : ((protection!['recovery_deliveries_required'] as num? ?? 5).toInt() - (protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0, 5);
+        final message = unavailable
+            ? 'Protection Status Could Not Be Loaded. Refresh To Try Again.'
+            : restricted
+                ? 'Reason: ${_n(protection!['verified_events_90d'])} Verified Issues In 90 Days. Fix: Complete $remaining Successful Deliveries, Dispatch On Time, And Send Correct Products.'
+                : 'No Active Restriction. Keep Dispatch And Product Quality Consistent.';
+        return Card(
+          color: color.withValues(alpha: 0.10),
+          child: ListTile(
+            leading: Icon(unavailable ? Icons.help_outline : restricted ? Icons.gpp_bad_outlined : Icons.verified_user_outlined, color: color, size: 30),
+            title: Text(unavailable ? 'Status Unavailable' : restricted ? 'Status: Restricted' : 'Status: Normal', style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+            subtitle: Text(message),
+          ),
+        );
+      }),
       const SizedBox(height: 10),
       const Text('Performance Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 10),
@@ -126,6 +143,12 @@ class _SellerPerformanceContent extends StatelessWidget {
           Text(m.$2, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           Text(m.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
         ]))); }),
+      const SizedBox(height: 12),
+      Card(child: ListTile(
+        leading: const Icon(Icons.calendar_month_outlined),
+        title: const Text('Seller Since'),
+        subtitle: Text(since == null ? 'Not Available' : '${since.day.toString().padLeft(2,'0')}/${since.month.toString().padLeft(2,'0')}/${since.year}'),
+      )),
       const SizedBox(height: 14),
     ]);
   }
