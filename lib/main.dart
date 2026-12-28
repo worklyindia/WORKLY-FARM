@@ -1341,6 +1341,25 @@ class _CartPageState extends State<_CartPage> {
     }
   }
 
+  void _refresh() {
+    if (mounted) setState(() => cartFuture = _loadCart());
+  }
+
+  Future<void> _changeQuantity(String id, num quantity) async {
+    try {
+      if (quantity <= 0) {
+        await Supabase.instance.client.from('cart_items').delete().eq('id', id);
+      } else {
+        await Supabase.instance.client.from('cart_items').update({'quantity': quantity}).eq('id', id);
+      }
+      _refresh();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cart Update Failed: $e')),
+      );
+    }
+  }
+
   Future<void> _checkout() async {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
