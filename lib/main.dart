@@ -1771,7 +1771,7 @@ class _OrderDetailsPage extends StatelessWidget {
       ])),
       _section(context,'Price Details',Column(children:[
         _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),
-        _line(context,'Delivery Charge','FREE'),const Divider(),
+        _line(context,'Delivery Charge',((order['delivery_fee'] as num?)??0)<=0?'FREE':'₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
