@@ -34,7 +34,17 @@ Deno.serve(async(req:Request)=>{
   const expected=Deno.env.get("SHIPROCKET_WEBHOOK_TOKEN"),supplied=req.headers.get("x-api-key");if(!expected||!supplied||supplied!==expected)return json({error:"Unauthorized"},401);
   const payload=await req.json(),awb=String(payload.awb||payload.awb_code||"").trim(),status=String(payload.current_status||payload.shipment_status||payload.status||"").trim();if(!awb||!status)return json({error:"awb and status are required"},422);
   const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:shipment,error:lookup}=await db.from("shiprocket_shipments").select("id,order_id,shipment_id,delivery_charge").eq("awb_code",awb).maybeSingle();if(lookup)throw lookup;if(!shipment)return json({received:true,matched:false});
+  const {data:shipment,error:lookup}=await db.from("shiprocket_shipments").select("id,order_id,shipment_id,delivery_charge").eq("awb_code",awb).maybeSingle();if(lookup)throw lookup;
+  if(!shipment){
+   const {data:returnShipment,error:returnLookup}=await db.from("shiprocket_returns").select("id").eq("awb_code",awb).maybeSingle();
+   if(returnLookup)throw returnLookup;
+   if(!returnShipment)return json({received:true,matched:false});
+   const {error:returnUpdate}=await db.from("shiprocket_returns").update({
+    current_status:status,raw_tracking:payload,updated_at:new Date().toISOString()
+   }).eq("id",returnShipment.id);
+   if(returnUpdate)throw returnUpdate;
+   return json({received:true,matched:true,reverse_pickup:true});
+  }
   const timeText=payload.current_timestamp||payload.event_time||null,eventTime=timeText&&!Number.isNaN(Date.parse(timeText))?new Date(timeText).toISOString():null,location=String(payload.location||payload.current_location||"").trim()||null,remarks=String(payload.remarks||payload.activity||"").trim()||null,statusId=Number(payload.shipment_status_id||payload.current_status_id||0)||null;
   const {error:eventError}=await db.from("shiprocket_tracking_events").upsert({shipment_id:shipment.id,awb_code:awb,status,status_id:statusId,event_time:eventTime,location,remarks,payload},{onConflict:"awb_code,status,event_time,location",ignoreDuplicates:true});if(eventError)throw eventError;
   const deliveryCharge:number|null=null;
