@@ -12,12 +12,13 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
   Future<void> load()async{
     setState(()=>loading=true); error=null;
     try{
-      final uid=Supabase.instance.client.auth.currentUser?.id;
+      final currentUser=Supabase.instance.client.auth.currentUser;
+      final uid=currentUser?.id;
       if(uid==null)throw Exception('Sign in to view your customer level.');
       final result=await Supabase.instance.client.rpc('get_customer_trust_stats',params:{'p_customer_id':uid});
       Map<String,dynamic>? protectionResult;
       try { final p=await Supabase.instance.client.rpc('get_customer_protection_status',params:{'p_customer_id':uid}); if(p is Map) protectionResult=Map<String,dynamic>.from(p); } catch (_) { }
-      if(mounted)setState(() { stats=result is Map?Map<String,dynamic>.from(result):null; protection=protectionResult; });
+      if(mounted)setState(() { stats=result is Map?Map<String,dynamic>.from(result):null; stats?['customer_since']=currentUser?.createdAt; protection=protectionResult; });
     }catch(e){if(mounted)setState(()=>error='Customer Performance Is Temporarily Unavailable.');}
     finally{if(mounted)setState(()=>loading=false);}
   }
