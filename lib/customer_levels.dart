@@ -31,11 +31,11 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ('Total Orders',n('total_orders').toString(),Icons.shopping_bag_outlined),
       ('Delivered Orders',n('delivered_orders').toString(),Icons.task_alt),
       ('Cancelled Orders',n('cancelled_orders').toString(),Icons.cancel_outlined),
-      ('Tracked Deliveries',n('tracked_deliveries').toString(),Icons.local_shipping_outlined),
-      ('On-Time Deliveries',n('on_time_deliveries').toString(),Icons.local_shipping_outlined),
+      ('Deliveries',n('tracked_deliveries').toString(),Icons.local_shipping_outlined),
+      ('On-Time',n('on_time_deliveries').toString(),Icons.local_shipping_outlined),
       ('On-Time Rate',stats?['tracking_data_available']==true?'${d('on_time_delivery_rate').toStringAsFixed(1)}%':'Not Available',Icons.schedule),
-      ('Cancellation Requests',n('cancellation_requests').toString(),Icons.event_busy_outlined),
-      ('Refund / Return Requests',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
+      ('Cancellations',n('cancellation_requests').toString(),Icons.event_busy_outlined),
+      ('Refunds & Returns',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
       ('Completion Rate','${d('order_completion_rate').toStringAsFixed(1)}%',Icons.verified_outlined),
     ];
     return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
@@ -52,7 +52,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
         const SizedBox(height:12),
         Builder(builder:(context){final restricted=protection?['cod_restricted']==true;final unavailable=protection==null;final color=unavailable?Colors.blueGrey:restricted?Colors.red:Colors.green;final remaining=protection==null?0:((protection!['recovery_deliveries_required'] as num? ?? 3).toInt()-(protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0,3);return Card(color:color.withValues(alpha:0.10),child:ListTile(isThreeLine:true,leading:Icon(unavailable?Icons.help_outline:restricted?Icons.gpp_bad_outlined:Icons.verified_user_outlined,color:color,size:30),title:Text(unavailable?'Status Unavailable':restricted?'Status: Restricted':'Status: Normal',style:TextStyle(fontWeight:FontWeight.w800,color:color)),subtitle:Text(unavailable?'Account protection status could not be loaded. Refresh to try again.':restricted?'Cash On Delivery is limited after ${(protection!['verified_failures_90d'] as num? ?? 0).toInt()} verified delivery failures in 90 days. Complete $remaining successful COD deliveries to restore it. Tip: Accept COD orders only when you can receive them and keep your delivery address and phone reachable.':'No Active Restriction. Valid refunds and courier issues do not restrict COD.')));})),
         const SizedBox(height:14),const Text('Your Order History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-        const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,style:Theme.of(context).textTheme.bodySmall)])));}),
+        const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)])));}),
       ]));
   }
   Widget _tier(String title,String rule)=>Card(child:ListTile(leading:const Icon(Icons.workspace_premium_outlined),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(rule)));
