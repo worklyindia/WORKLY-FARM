@@ -110,19 +110,46 @@ Deno.serve(async(req:Request)=>{
   for(const [sellerId,rows] of groups){
    const seller=sellers?.find((s:any)=>s.id===sellerId);if(!seller)throw new Error("Seller pickup profile not found.");
    const pickup=String(seller.pickup_pincode||"");if(!/^\d{6}$/.test(pickup))throw new Error("Seller pickup PIN code is incomplete. Ask the seller to update pickup details.");
-   const packs=rows.map((r:any)=>({q:Number(r.quantity),w:Number(r.products?.shipping_weight_kg),l:Number(r.products?.shipping_length_cm),b:Number(r.products?.shipping_breadth_cm),h:Number(r.products?.shipping_height_cm)}));
-   if(packs.some(p=>![p.q,p.w,p.l,p.b,p.h].every(Number.isFinite)||p.q<=0||p.w<=0||p.l<=0||p.b<=0||p.h<=0))throw new Error("A product is missing packed weight or dimensions. Ask the seller to update its shipping details.");
-   const weight=Number(packs.reduce((s,p)=>s+p.q*p.w,0).toFixed(3));
-   const length=Math.max(...packs.map(p=>p.l)),breadth=Math.max(...packs.map(p=>p.b)),height=Math.max(...packs.map(p=>p.h));
-   const declared=rows.reduce((s:number,r:any)=>s+Number(r.products.price)*Number(r.quantity),0);
-   const qs=new URLSearchParams({pickup_postcode:pickup,delivery_postcode:pin,weight:String(weight),cod:payment==="cod"?"1":"0",declared_value:String(declared),length:String(length),breadth:String(breadth),height:String(height)});
-   const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
-   const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rate.");
-   const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
-   const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
-   if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const selected=[...valid].sort((a:any,b:any)=>etaHours(a)-etaHours(b)||a.rate-b.rate)[0],payer="seller";
-   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,selection:"automatic_fastest_available",estimated_charge:Number(selected.rate.toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:selected.etd_hours,delivery_mode:selected.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
+   const parcelSpecs:any[]=[];
+   for(const row of rows){
+    const quantity=Number(row.quantity),product=row.products;
+    const unitWeight=Number(product?.shipping_weight_kg),length=Number(product?.shipping_length_cm),breadth=Number(product?.shipping_breadth_cm),height=Number(product?.shipping_height_cm);
+    if(![quantity,unitWeight,length,breadth,height].every(Number.isFinite)||quantity<=0||unitWeight<=0||length<=0||breadth<=0||height<=0)throw new Error("A product is missing packed weight or dimensions. Ask the seller to update its shipping details.");
+    const packageType=String(product?.shipping_package_type||"separate_packages");
+    if(!["single_package","separate_packages"].includes(packageType))throw new Error("A product has an invalid packaging choice. Ask the seller to update its shipping details.");
+    const parcelCount=packageType==="single_package"?1:quantity;
+    const unitsPerParcel=packageType==="single_package"?quantity:1;
+    const parcelWeight=Number((unitWeight*unitsPerParcel).toFixed(3));
+    const declaredValue=Number((Number(product.price||0)*unitsPerParcel).toFixed(2));
+    const key=[parcelWeight,length,breadth,height,declaredValue].join("|");
+    const existing=parcelSpecs.find((p:any)=>p.key===key);
+    if(existing)existing.count+=parcelCount;
+    else parcelSpecs.push({key,weight:parcelWeight,length,breadth,height,declared_value:declaredValue,count:parcelCount,package_type:packageType,units_per_parcel:unitsPerParcel});
+   }
+   const parcelRates:any[]=[];
+   for(let index=0;index<parcelSpecs.length;index++){
+    const parcel=parcelSpecs[index];
+    const qs=new URLSearchParams({pickup_postcode:pickup,delivery_postcode:pin,weight:String(parcel.weight),cod:payment==="cod"?"1":"0",declared_value:String(parcel.declared_value),length:String(parcel.length),breadth:String(parcel.breadth),height:String(parcel.height)});
+    const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
+    const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rate.");
+    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
+    const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
+    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+" (parcel group "+(index+1)+").");
+    const selected=[...valid].sort((a:any,b:any)=>etaHours(a)-etaHours(b)||a.rate-b.rate)[0];
+    const unitRate=Number(selected.rate.toFixed(2));
+    parcelRates.push({parcel_group:index+1,parcel_count:parcel.count,package_type:parcel.package_type,units_per_parcel:parcel.units_per_parcel,weight_kg:parcel.weight,length_cm:parcel.length,breadth_cm:parcel.breadth,height_cm:parcel.height,estimated_charge_per_parcel:unitRate,estimated_charge:Number((unitRate*parcel.count).toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:Number.isFinite(etaHours(selected))?etaHours(selected):null,delivery_mode:selected.mode});
+   }
+   const estimatedCharge=Number(parcelRates.reduce((sum:number,p:any)=>sum+p.estimated_charge,0).toFixed(2));
+   const parcelCount=parcelSpecs.reduce((sum:number,p:any)=>sum+p.count,0);
+   const totalWeight=Number(parcelSpecs.reduce((sum:number,p:any)=>sum+p.weight*p.count,0).toFixed(3));
+   const length=Math.max(...parcelSpecs.map((p:any)=>p.length)),breadth=Math.max(...parcelSpecs.map((p:any)=>p.breadth)),height=Math.max(...parcelSpecs.map((p:any)=>p.height));
+   const uniqueCouriers=[...new Set(parcelRates.map((p:any)=>p.courier))];
+   const uniqueCourierIds=[...new Set(parcelRates.map((p:any)=>p.courier_id))];
+   const uniqueEtas=[...new Set(parcelRates.map((p:any)=>p.estimated_delivery).filter(Boolean))];
+   const uniqueModes=[...new Set(parcelRates.map((p:any)=>p.delivery_mode))];
+   const etaValues=parcelRates.map((p:any)=>p.estimated_delivery_hours).filter((v:any)=>v!==null);
+   const maxEta=etaValues.length?Math.max(...etaValues):null;
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:"seller",selection:"automatic_fastest_available_per_parcel",estimated_charge:estimatedCharge,courier:uniqueCouriers.length===1?uniqueCouriers[0]:"Multiple Couriers",courier_id:uniqueCourierIds.length===1?uniqueCourierIds[0]:null,estimated_delivery:uniqueEtas.length===1?uniqueEtas[0]:uniqueEtas.join(" / "),estimated_delivery_hours:maxEta,delivery_mode:uniqueModes.length===1?uniqueModes[0]:"Multiple",weight_kg:totalWeight,length_cm:length,breadth_cm:breadth,height_cm:height,parcel_count:parcelCount,parcels:parcelRates});
   }
   const customerFee=0;
   const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
