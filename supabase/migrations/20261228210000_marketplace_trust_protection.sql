@@ -21,6 +21,9 @@ create table if not exists public.marketplace_trust_events (
   )
 );
 
+create index if not exists marketplace_trust_events_subject_recent_idx
+  on public.marketplace_trust_events(subject_type,subject_id,created_at desc);
+
 alter table public.marketplace_trust_events enable row level security;
 revoke all on public.marketplace_trust_events from anon, authenticated;
 
