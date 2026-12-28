@@ -59,8 +59,21 @@ create or replace function public.release_expired_seller_wallet_holds()
 returns integer language plpgsql security definer set search_path = '' as $$
 declare h record;v_wallet public.seller_wallets%rowtype;v_net numeric(12,2);v_count integer:=0;
 begin
- for h in select * from public.seller_wallet_holds where status='held' and release_at<=now() and delivery_charge is not null
-   order by release_at for update skip locked
+ for h in
+   select h.*
+   from public.seller_wallet_holds h
+   join public.orders o on o.id=h.order_id and o.status='delivered'
+   cross join lateral (
+     select max(s.delivered_at) as last_delivered_at
+     from public.shiprocket_shipments s
+     where s.order_id=h.order_id
+   ) d
+   where h.status='held'
+     and h.delivery_charge is not null
+     and d.last_delivered_at is not null
+     and d.last_delivered_at + interval '24 hours' <= now()
+   order by d.last_delivered_at,h.id
+   for update of h skip locked
  loop
    insert into public.seller_wallets(seller_id) values(h.seller_id) on conflict(seller_id) do nothing;
    select * into v_wallet from public.seller_wallets where seller_id=h.seller_id for update;
