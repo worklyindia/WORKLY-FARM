@@ -1367,6 +1367,13 @@ class _CartPageState extends State<_CartPage> {
     String? selectedId=rows.isEmpty?null:rows.first['id'].toString(); bool adding=rows.isEmpty; bool makeDefault=rows.isEmpty; var paymentMethod='cod';
     final label=TextEditingController(text:'Home'),name=TextEditingController(),phone=TextEditingController(),line1=TextEditingController(),line2=TextEditingController(),landmark=TextEditingController(),city=TextEditingController(),district=TextEditingController(),state=TextEditingController(),pin=TextEditingController();
     String checkoutCountry='India',checkoutCountryCode='IN',checkoutPhoneCode='91';
+    if(rows.isNotEmpty){
+      final firstAddress=rows.first;
+      checkoutCountry=(firstAddress['country_name']??'India').toString();
+      checkoutCountryCode=(firstAddress['country_code']??'IN').toString();
+      checkoutPhoneCode=(firstAddress['phone_country_code']??'91').toString();
+      if(checkoutCountryCode!='IN')paymentMethod='razorpay';
+    }
     final profile=await db.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle(); name.text=(profile?['full_name']??'').toString(); phone.text=(profile?['phone']??'').toString();
     try{
       final result=await showDialog<Map<String,dynamic>>(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
