@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'revos_seller_tools.dart';
 import 'seller_levels.dart';
 import 'admin_payment_events.dart';
+import 'seller_order_management.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
@@ -89,7 +90,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         const SizedBox(height:18),
         _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
         _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
-        _tile(Icons.receipt_long_outlined,'Orders','View customer orders and delivery tracking',()=>open(SellerOrdersPage(orders:orders))),
+        _tile(Icons.receipt_long_outlined,'Orders & Refunds','Manage orders, packing details, delivery and refunds',()=>open(SellerOrderManagementPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.account_balance_wallet_outlined,'Wallet','Available Balance, Sale Credits And Delivery Charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
         _tile(Icons.workspace_premium_outlined,'Performance','Orders, Refunds, Ratings And Level Progress',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
