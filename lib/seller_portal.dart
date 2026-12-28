@@ -695,7 +695,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   ]))),
   const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
   if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
-  for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true,trailing:FilledButton(onPressed:busy||balance<=0?null:()=>withdraw(b),child:const Text('Withdraw')))),
+  for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
   ..._combinedWalletHistory(),
 ])));
 }
