@@ -37,7 +37,7 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
   const ss=Array.isArray(o.shiprocket_shipments)?o.shiprocket_shipments:o.shiprocket_shipments?[o.shiprocket_shipments]:[];
   return ss.filter((s:Row)=>!!(s.ndr_reason||s.ndr_classification||(s.ndr_payload&&typeof s.ndr_payload==="object"&&Object.keys(s.ndr_payload).length>0))).map((s:Row)=>({...s,id:"ndr:"+s.id,kind:"ndr" as const,created_at:s.ndr_last_synced_at||o.created_at,order_id:o.id,customer_id:o.customer_id,order_status:o.status,subject_type:"carrier",subject_id:o.customer_id,event_code:"carrier_ndr",reason:s.ndr_reason||s.ndr_classification||"Carrier NDR",evidence_ref:s.ndr_proof_reference||s.awb_code||"Carrier Record"}));
  }),[orders]);
- const records=useMemo<RecordRow[]>(()=>[...history.map(x=>({...x,kind:"event" as const})),...ndr].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[history,ndr]);
+ const records=useMemo<RecordRow[]>(()=>[...history.map(x=>({...x,id:String(x.id),kind:"event" as const} as RecordRow)),...ndr].sort((a,b)=>new Date(b.created_at).getTime()-new Date(a.created_at).getTime()),[history,ndr]);
  const visible=useMemo(()=>{const q=search.trim().toLowerCase(),since=start(period);return records.filter(r=>{
   if(scope==="customer"&&r.subject_type!=="customer")return false;
   if(scope==="seller"&&r.subject_type!=="seller")return false;
