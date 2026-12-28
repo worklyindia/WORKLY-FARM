@@ -189,6 +189,43 @@ Deno.serve(async(req)=>{
   }
   return json({received:true});
  }
+ const actionBody=await req.clone().json().catch(()=>({}));
+ if(actionBody?.action==="owner-wallet-balance"){
+  const authorization=req.headers.get("Authorization")??"";
+  if(!authorization.startsWith("Bearer "))return json({error:"Sign in required"},401);
+  const caller=createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
+  const {data:userData,error:userError}=await caller.auth.getUser();
+  if(userError||!userData.user)return json({error:"Invalid session"},401);
+  const {data:profile,error:profileError}=await admin.from("profiles").select("role").eq("id",userData.user.id).maybeSingle();
+  if(profileError||profile?.role!=="admin")return json({error:"Admin access required"},403);
+  const captured=new Map<string,number>(),refunds=new Map<string,number>(),settlements=new Map<string,number>(),disputes=new Map<string,number>();
+  for(let offset=0;;offset+=1000){
+   const {data,error}=await admin.from("razorpay_events").select("id,event_id,event_type,entity_id,amount_paise,payload").in("event_type",["payment.captured","refund.created","refund.processed","settlement.processed","payment.dispute.created","payment.dispute.lost","payment.dispute.won","payment.dispute.closed"]).order("created_at",{ascending:true}).range(offset,offset+999);
+   if(error)return json({error:"Could not calculate Razorpay wallet balance"},500);
+   for(const row of data??[]){
+    const payload=row.payload?.payload??row.payload??{};
+    if(row.event_type==="payment.captured"){
+     const entity=payload?.payment?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     captured.set(id,Math.max(captured.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+    }else if(row.event_type.startsWith("refund.")){
+     const entity=payload?.refund?.entity;if(entity?.status==="failed")continue;
+     const id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     refunds.set(id,Math.max(refunds.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+    }else if(row.event_type.startsWith("payment.dispute.")){
+     const entity=payload?.dispute?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     const amount=Number(row.amount_paise??entity?.amount??0);
+     disputes.set(id,Math.max(disputes.get(id)||0,(row.event_type==="payment.dispute.won"||row.event_type==="payment.dispute.closed")?-amount:amount));
+    }else{
+     const entity=payload?.settlement?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     settlements.set(id,Math.max(settlements.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+    }
+   }
+   if((data?.length||0)<1000)break;
+  }
+  const sum=(m:Map<string,number>)=>Array.from(m.values()).reduce((a,b)=>a+b,0);
+  const capturedPaise=sum(captured),refundedPaise=sum(refunds),settledPaise=sum(settlements),disputedPaise=sum(disputes);
+  return json({balance_paise:capturedPaise-refundedPaise-settledPaise-disputedPaise,captured_paise:capturedPaise,refunded_paise:refundedPaise,settled_paise:settledPaise,disputed_paise:disputedPaise,currency:"INR"});
+ }
  if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund" || req.headers.get("x-action")==="create-refund"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
