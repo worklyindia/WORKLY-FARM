@@ -126,13 +126,6 @@ Deno.serve(async (req: Request) => {
           .eq("id", sellerId).maybeSingle();
         if (!seller) throw new Error("Seller pickup profile not found: " + sellerId);
 
-        const { data: existing } = await db.from("shiprocket_shipments").select("*")
-          .eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
-        if (existing?.shipment_id) {
-          results.push(existing);
-          continue;
-        }
-
         const contact = String(seller.pickup_contact_name || "").trim();
         const pickupPhone = String(seller.pickup_phone || "").trim();
         const line1 = String(seller.pickup_address_line1 || "").trim();
@@ -175,7 +168,6 @@ Deno.serve(async (req: Request) => {
           .filter((r: any) => r.seller_id === sellerId && r.delivery_payer === "customer")
           .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2));
         const shippingPerParcel = parcelUnits.length ? Number((sellerShippingCharge / parcelUnits.length).toFixed(2)) : 0;
-        const resultsForSeller = [];
         for (const parcel of parcelUnits) {
           const item = parcel.item;
           const itemId = String(item.id);
@@ -282,9 +274,6 @@ Deno.serve(async (req: Request) => {
             .upsert(row, { onConflict: "order_id,seller_id,order_item_id,unit_index" }).select().single();
           if (saveError) throw saveError;
           results.push(saved);
-        }
-        if (needsPickupRegistration && resultsForSeller.length) {
-          // Pickup location registration is persisted after the first successful parcel booking.
         }
       }
       return json({ connected: true, shipments: results });
