@@ -110,7 +110,7 @@ export default function AdminModeration({ db }: { db: SupabaseClient }) {
       if (error) throw error;
       setReason("");
       setEvidence("");
-      setMessage("Verified Event Saved. Customer And Seller Protection Levels Recalculate Automatically.");
+      setMessage("Verified Event Saved To The Admin Audit Ledger. Automatic Checkout Restrictions Require The Separate Trust Protection Migration To Be Deployed.");
       await load();
     } catch (error: any) {
       setMessage(error?.message || "Could Not Save Event. Check The Order, Evidence, And Duplicate Event Rule.");
