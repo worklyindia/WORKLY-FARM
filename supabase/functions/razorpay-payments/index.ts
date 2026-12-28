@@ -191,6 +191,41 @@ Deno.serve(async(req)=>{
   if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated"}).eq("id",cancelRequestId);
   return json({refund_id:gateway.id,status:gateway.status??"pending"});
  }
+ if(path.endsWith("/verify-payment") || new URL(req.url).searchParams.get("action")==="verify-payment"){
+  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
+  if(!token||token===auth)return json({error:"Authentication required"},401);
+  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+  const {data:u,error:ue}=await client.auth.getUser(token);
+  if(ue||!u.user)return json({error:"Invalid session"},401);
+  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+  const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
+  if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
+  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
+  if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+  const expected=await hmac(secret,orderId+"|"+paymentId);
+  if(!equal(signature,expected))return json({error:"Invalid Razorpay payment signature"},401);
+  const {data:tx,error:txError}=await admin.from("payment_transactions")
+    .select("id,order_id,customer_id,provider_order_id,amount,currency,status")
+    .eq("provider","razorpay").eq("provider_order_id",orderId).maybeSingle();
+  if(txError)return json({error:"Payment intent lookup failed"},500);
+  if(!tx||tx.customer_id!==u.user.id)return json({error:"Payment intent not found for this customer"},404);
+  const gatewayResponse=await fetch("https://api.razorpay.com/v1/payments/"+encodeURIComponent(paymentId),{
+    headers:{Authorization:"Basic "+btoa(kid+":"+secret)}
+  });
+  const payment=await gatewayResponse.json();
+  if(!gatewayResponse.ok||!payment.id)return json({error:"Could not verify payment with Razorpay"},502);
+  if(payment.order_id!==orderId||payment.currency!=="INR"||Number(payment.amount)!==Math.round(Number(tx.amount)*100))
+    return json({error:"Payment order, amount, or currency mismatch"},409);
+  if(payment.status!=="captured")return json({verified:false,status:payment.status??"pending",message:"Payment is not captured yet"},409);
+  const now=new Date().toISOString();
+  const {error:updateError}=await admin.from("payment_transactions").update({
+    provider_payment_id:paymentId,status:"captured",signature_verified:true,captured_at:payment.created_at?new Date(Number(payment.created_at)*1000).toISOString():now,updated_at:now
+  }).eq("id",tx.id);
+  if(updateError)return json({error:"Payment record update failed"},500);
+  const {error:orderError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id).eq("customer_id",u.user.id);
+  if(orderError)return json({error:"Order payment update failed"},500);
+  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId});
+ }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
  if(!token||token===auth)return json({error:"Authentication required"},401);
