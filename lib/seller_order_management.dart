@@ -126,7 +126,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       if (mounted) setState(() => shipments = rows.map((x) => _map(x)).where((x) => x['seller_id']?.toString() == widget.sellerId).toList());
       final pickupFailures = rows.whereType<Map>().where((x) => x['pickup_status'] == 'failed' || x['pickup_error'] != null).toList();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        pickupFailures.isEmpty ? 'Delivery Booking And Pickup Request Completed.' : 'Shipment Created. Pickup Needs Retry For ${pickupFailures.length} Parcel(s).',
+        pickupFailures.isEmpty ? 'AWB And Shipping Labels Are Ready. Confirm Pickup After Packing.' : 'Shipment Created. Pickup Needs Retry For ${pickupFailures.length} Parcel(s).',
       )));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery Booking Failed: $e')));
