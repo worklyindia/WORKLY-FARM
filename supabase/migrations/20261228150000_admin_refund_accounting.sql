@@ -11,6 +11,7 @@ as $function$
 declare
   v_admin uuid := auth.uid();
   v_req public.order_refund_requests%rowtype;
+  v_order public.orders%rowtype;
   v_wallet public.customer_wallets%rowtype;
   h record;
   v_seller_reversal numeric(12,2);
@@ -31,6 +32,14 @@ begin
 
   if not found then raise exception 'Refund request not found'; end if;
   if v_req.status <> 'pending' then raise exception 'Refund request was already reviewed'; end if;
+
+  select * into v_order
+  from public.orders
+  where id=v_req.order_id and customer_id=v_req.customer_id;
+  if not found then raise exception 'Refund request does not match its customer order'; end if;
+  if v_req.requested_amount > coalesce(v_order.total_amount,v_order.subtotal+coalesce(v_order.delivery_fee,0)) then
+    raise exception 'Refund amount exceeds the order total';
+  end if;
 
   if p_status = 'rejected' then
     update public.order_refund_requests
@@ -160,3 +169,10 @@ drop policy if exists "admins read customer wallet transactions" on public.custo
 create policy "admins read customer wallet transactions"
 on public.customer_wallet_transactions for select to authenticated
 using ((select private.is_workly_admin()));
+
+
+-- Refund requests must be created only through request_order_refund(), which
+-- derives the amount from the order total. Direct table inserts would let a
+-- customer submit an inflated requested_amount for admin approval.
+drop policy if exists order_refund_requests_customer_insert on public.order_refund_requests;
+revoke insert on table public.order_refund_requests from public, anon, authenticated;
