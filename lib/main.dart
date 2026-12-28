@@ -44,6 +44,42 @@ class WorklyFarmApp extends StatelessWidget {
 }
 
 
+final ValueNotifier<int> _wishlistCount=ValueNotifier<int>(0);
+Future<void> _refreshWishlistCount() async {
+  final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+  if(user==null){_wishlistCount.value=0;return;}
+  try{
+    final rows=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id);
+    _wishlistCount.value=rows.length;
+  }catch(_){}
+}
+class _WishlistHeaderButton extends StatefulWidget{
+ const _WishlistHeaderButton({super.key});
+ @override State<_WishlistHeaderButton> createState()=>_WishlistHeaderButtonState();
+}
+class _WishlistHeaderButtonState extends State<_WishlistHeaderButton>{
+ @override void initState(){super.initState();_refreshWishlistCount();}
+ Future<void> _open()async{
+  await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage()));
+  await _refreshWishlistCount();
+ }
+ @override Widget build(BuildContext context)=>ValueListenableBuilder<int>(
+  valueListenable:_wishlistCount,builder:(context,count,_)=>IconButton(
+   tooltip:'Wishlist',onPressed:_open,
+   icon:Stack(clipBehavior:Clip.none,children:[
+    const Icon(Icons.favorite_border),
+    if(count>0)Positioned(right:-9,top:-7,child:Container(
+     constraints:const BoxConstraints(minWidth:17,minHeight:17),
+     padding:const EdgeInsets.symmetric(horizontal:4,vertical:1),
+     decoration:const BoxDecoration(color:Colors.red,shape:BoxShape.circle),
+     alignment:Alignment.center,
+     child:Text(count>99?'99+':count.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
+    )),
+   ]),
+  ),
+ );
+}
+
 class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
@@ -129,7 +165,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         Text('Everything Store',maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
       ])),
-      IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
+      const _WishlistHeaderButton(),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:InkWell(
@@ -386,6 +422,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
                 onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
               Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
                 if(mounted)setState(()=>saved=_load());
+                 _refreshWishlistCount();
               })),
             ]);
           });
@@ -476,6 +513,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       final q=Supabase.instance.client.from('product_favorites');
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
+      await _refreshWishlistCount();
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
   }
   @override Widget build(BuildContext context){
@@ -659,7 +697,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
           hintText:'Search Products, Brands And Categories',
           prefixIcon:const Icon(Icons.search),
           suffixIcon:Row(mainAxisSize:MainAxisSize.min,children:[
-            IconButton(tooltip:'Wishlist',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border)),
+            const _WishlistHeaderButton(),
             IconButton(tooltip:'Cart',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
           ]),
           filled:true,fillColor:colors.surface,
@@ -816,6 +854,7 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
       }
       if(mounted){
         setState(()=>favorite=next);
+        await _refreshWishlistCount();
         widget.onChanged?.call();
       }
     }catch(e){
