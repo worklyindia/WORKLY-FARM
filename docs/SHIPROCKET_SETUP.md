@@ -18,7 +18,7 @@ Each seller must save a pickup contact name, 10-digit mobile, email, complete st
 
 Configure the Shiprocket tracking webhook URL:
 
-`https://bwbzcohfordgshszwggg.supabase.co/functions/v1/shiprocket-webhook`
+`https://bwbzcohfordgshszwggg.supabase.co/functions/v1/carrier-tracking-hook`
 
 Set its security token to the same value as `SHIPROCKET_WEBHOOK_TOKEN` in the `x-api-key` header.
 
