@@ -45,11 +45,11 @@ Deno.serve(async(req:Request)=>{
    const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
    const valid=options.map((x:any)=>({rate:Number(x.rate??x.freight_charge??x.rto_charges??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
    if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+".");
-   const cheapest=valid[0],payer=seller.delivery_charge_payer==="customer"?"customer":"seller";
+   const cheapest=valid[0],payer="seller";
    rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:payer,estimated_charge:Number(cheapest.rate.toFixed(2)),courier:cheapest.courier,estimated_delivery:cheapest.etd,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height});
   }
-  const customerFee=Number(rates.filter(x=>x.delivery_payer==="customer").reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
-  const sellerFee=Number(rates.filter(x=>x.delivery_payer==="seller").reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
+  const customerFee=0;
+  const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
   const cartItems=cart.map((row:any)=>({product_id:row.products.id,quantity:Number(row.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
   const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,rates,cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
   const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
