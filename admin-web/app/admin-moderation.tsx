@@ -12,7 +12,7 @@ const date=(v:any)=>v?new Date(v).toLocaleString("en-IN",{day:"2-digit",month:"s
 const start=(p:string)=>{if(p==="all")return null;const d=new Date();d.setHours(0,0,0,0);if(p==="7"||p==="30")d.setDate(d.getDate()-Number(p)+1);if(p==="6m")d.setMonth(d.getMonth()-6);if(p==="1y")d.setFullYear(d.getFullYear()-1);return d.getTime();};
 const cell=(v:any)=>'"'+String(v??"").replaceAll('"','""')+'"';
 
-export default function AdminModeration({db}:{db:SupabaseClient}){
+export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()=>void}){
  const [orders,setOrders]=useState<Row[]>([]),[history,setHistory]=useState<Row[]>([]);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
  const [scope,setScope]=useState("all"),[period,setPeriod]=useState("all"),[eventFilter,setEventFilter]=useState("all"),[search,setSearch]=useState("");
@@ -61,7 +61,7 @@ export default function AdminModeration({db}:{db:SupabaseClient}){
  }
  function exportCsv(){const rows=[["Record Type","Account Type","Account ID","Order ID","Event","Reason","Evidence","Status","Date"],...visible.map(r=>[r.kind,r.subject_type,r.subject_id,r.order_id,r.event_code,r.reason,r.evidence_ref,r.ndr_review_status||r.order_status,r.created_at])];const csv=rows.map(row=>row.map(cell).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="workly-farm-moderation-history.csv";a.click();URL.revokeObjectURL(u);}
  return <div className="am-root">
-  <header className="am-header"><button className="am-icon-btn" aria-label="Back to Admin Dashboard" onClick={()=>{setSelected(null);setRecordOpen(false);}}>‹</button><div className="am-heading"><h1>Admin Moderation</h1><p>Marketplace Trust & Safety</p></div><button className="am-icon-btn" onClick={()=>void load()} disabled={loading} aria-label="Refresh"><span className={loading?"am-spin":""}>↻</span></button><button className="am-icon-btn" onClick={exportCsv} aria-label="Export CSV">⇩</button></header>
+  <header className="am-header"><button className="am-icon-btn" aria-label="Back to Admin Dashboard" onClick={()=>{setSelected(null);setRecordOpen(false);onBack();}}>‹</button><div className="am-heading"><h1>Admin Moderation</h1><p>Marketplace Trust & Safety</p></div><button className="am-icon-btn" onClick={()=>void load()} disabled={loading} aria-label="Refresh"><span className={loading?"am-spin":""}>↻</span></button><button className="am-icon-btn" onClick={exportCsv} aria-label="Export CSV">⇩</button></header>
   <nav className="am-groups">{[["all","All",records.length],["customer","Customers",customerCount],["seller","Sellers",sellerCount],["ndr","Carrier NDR",ndr.length]].map(([k,l,n])=><button key={String(k)} className={scope===k?"active":""} onClick={()=>{setScope(String(k));setEventFilter("all");}}>{l}<span>{n}</span></button>)}</nav>
   <main className="am-main"><section className="am-scroll">
    <div className="am-stats">{[["Total Records",records.length],["Verified Events",history.length],["Customer Events",customerCount],["Carrier NDR Cases",ndr.length]].map(([l,n])=><div key={String(l)}><strong>{loading?"—":Number(n).toLocaleString("en-IN")}</strong><span>{l}</span></div>)}</div>
