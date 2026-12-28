@@ -1319,13 +1319,36 @@ class _CartPageState extends State<_CartPage> {
   }
   Future<void> _autoBookDelivery(String orderId) async {
     try {
-      final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
-        'action': 'create_shipment',
-        'order_id': orderId,
-      });
-      if (response.status < 200 || response.status >= 300) {
-        final detail = response.data is Map ? (response.data as Map)['error'] : null;
-        throw Exception(detail ?? 'Automatic Delivery Booking Is Pending');
+      Future<Map<String, dynamic>> book() async {
+        final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
+          'action': 'create_shipment',
+          'order_id': orderId,
+        });
+        final data = response.data is Map
+            ? Map<String, dynamic>.from(response.data as Map)
+            : <String, dynamic>{};
+        if (response.status < 200 || response.status >= 300) {
+          throw Exception(data['error'] ?? 'Automatic Delivery Booking Is Pending');
+        }
+        return data;
+      }
+
+      var data = await book();
+      var shipments = data['shipments'] is List ? data['shipments'] as List : [];
+      var failedPickup = shipments.whereType<Map>().where((row) => row['pickup_status'] == 'failed').toList();
+      if (failedPickup.isNotEmpty) {
+        data = await book();
+        shipments = data['shipments'] is List ? data['shipments'] as List : [];
+        failedPickup = shipments.whereType<Map>().where((row) => row['pickup_status'] == 'failed').toList();
+      }
+      if (failedPickup.isNotEmpty) {
+        final detail = failedPickup.first['pickup_error']?.toString() ?? 'Pickup Booking Is Still Pending.';
+        throw Exception('AWB Is Created, But Pickup Booking Needs Attention: $detail');
+      }
+      final awbPending = shipments.whereType<Map>().where((row) =>
+          row['awb_code'] == null || row['awb_code'].toString().isEmpty).toList();
+      if (awbPending.isNotEmpty) {
+        throw Exception('Shipment Is Created, But AWB Assignment Is Still Pending.');
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
