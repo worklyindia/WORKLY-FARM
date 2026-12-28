@@ -23,6 +23,25 @@ Deno.serve(async(req:Request)=>{
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  if(body.action==="seller_product_quote"){
+   const pin=String(body.delivery_pincode||"").trim(),productId=String(body.product_id||"").trim();
+   if(!/^\\d{6}$/.test(pin)||!productId)return json({error:"A valid destination PIN code and product are required."},422);
+   const {data:seller}=await db.from("seller_profiles").select("id,pickup_pincode").eq("user_id",who.user.id).maybeSingle();
+   if(!seller)return json({error:"Seller profile not found."},403);
+   const {data:product,error:productError}=await db.from("products").select("id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type").eq("id",productId).eq("seller_id",seller.id).maybeSingle();
+   if(productError)throw productError;if(!product)return json({error:"Product not found for this seller."},404);
+   const pickup=String(seller.pickup_pincode||"").trim();
+   if(!/^\\d{6}$/.test(pickup))return json({error:"Complete your Delivery Pickup PIN code in Store Settings first."},422);
+   const weight=Number(product.shipping_weight_kg),length=Number(product.shipping_length_cm),breadth=Number(product.shipping_breadth_cm),height=Number(product.shipping_height_cm);
+   if(![weight,length,breadth,height].every(x=>Number.isFinite(x)&&x>0))return json({error:"Save valid packed weight and dimensions on the product first."},422);
+   const t=await token();
+   const qs=new URLSearchParams({pickup_postcode:pickup,delivery_postcode:pin,weight:String(weight),cod:"0",declared_value:String(product.price||0),length:String(length),breadth:String(breadth),height:String(height)});
+   const rr=await fetch(base+"/courier/serviceability/?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
+   const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"Could not fetch delivery rates.");
+   const raw=rd.data?.available_courier_companies||rd.available_courier_companies||[];
+   const couriers=raw.map((x:any)=>({courier_company_id:x.courier_company_id||x.id||null,courier_name:x.courier_name||"Delivery Service",rate:Number(x.rate??x.freight_charge??NaN),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided"),chargeable_weight:x.chargeable_weight??x.chargeable_weight_in_kgs??null,rating:x.rating??null,cod_charges:x.cod_charges??null,other_charges:x.other_charges??null})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0).sort((a:any,b:any)=>a.rate-b.rate);
+   return json({product_name:product.name,pickup_pincode:pickup,delivery_pincode:pin,package_type:product.shipping_package_type||"separate_packages",weight_kg:weight,couriers});
+  }
   const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_id)").eq("user_id",who.user.id);
   if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
   const groups=new Map<string,any[]>();
