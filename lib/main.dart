@@ -294,7 +294,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
               onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
                 builder:(_)=>CategoryProductsPage(
                   category:c,
-                  products:products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList(),
+                  products:(products.where((p)=>p.category.toLowerCase()==c.toLowerCase()).toList()..sort(_compareProductRatings)),
                   onAdd:_add,
                 ),
               )),
@@ -2107,7 +2107,7 @@ class CategoryProductsPage extends StatelessWidget {
           const SizedBox(height:4),
           _ProductPriceBlock(product:p,compact:true),
           const SizedBox(height:6),
-          _ProductCartButton(product:p),
+          _ProductRatingInline(product:p),
         ])),
       ]),
     ));},
