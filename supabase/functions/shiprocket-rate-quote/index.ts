@@ -23,6 +23,37 @@ Deno.serve(async(req:Request)=>{
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  if(destinationCountry!=="IN"&&body.action!=="seller_product_quote"){
+   const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,hsn_code,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,seller_id)").eq("user_id",who.user.id);
+   if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
+   const groups=new Map<string,any[]>();for(const row of cart){const p=row.products;if(!p?.seller_id)throw new Error("A product is missing its seller.");groups.set(p.seller_id,[...(groups.get(p.seller_id)||[]),row]);}
+   const {data:sellers,error:sellerError}=await db.from("seller_profiles").select("id,store_name,pickup_pincode,pickup_country_code,delivery_charge_payer").in("id",[...groups.keys()]);
+   if(sellerError)throw sellerError;
+   const t=await token(),rates:any[]=[];
+   for(const [sellerId,items] of groups){
+    const seller=sellers?.find((x:any)=>x.id===sellerId);if(!seller)throw new Error("Seller pickup profile not found.");
+    if(String(seller.pickup_country_code||"IN")!=="IN")throw new Error("International pickup from outside India is not enabled for this seller account yet.");
+    const products=items.map((r:any)=>r.products),hsn=products.map((p:any)=>String(p.hsn_code||"").trim());
+    if(hsn.some((x:string)=>!/^\\d{8,15}$/.test(x)))throw new Error("International delivery requires an 8–15 digit HSN Code for every product. Ask the seller to complete Product Customs Details.");
+    const packs=items.map((r:any)=>({q:Number(r.quantity),w:Number(r.products?.shipping_weight_kg),l:Number(r.products?.shipping_length_cm),b:Number(r.products?.shipping_breadth_cm),h:Number(r.products?.shipping_height_cm)}));
+    if(packs.some(p=>![p.q,p.w,p.l,p.b,p.h].every(Number.isFinite)||p.q<=0||p.w<=0||p.l<=0||p.b<=0||p.h<=0))throw new Error("A product is missing valid packed weight or dimensions.");
+    const weight=Number(packs.reduce((sum,p)=>sum+p.q*p.w,0).toFixed(3)),length=Math.max(...packs.map(p=>p.l)),breadth=Math.max(...packs.map(p=>p.b)),height=Math.max(...packs.map(p=>p.h));
+    const declared=items.reduce((sum:number,r:any)=>sum+Number(r.products.price)*Number(r.quantity),0);
+    const orderValues=items.map((r:any)=>String(Number(r.products.price)*Number(r.quantity)));
+    const qs=new URLSearchParams({delivery_country:destinationCountry,delivery_postcode:pin,weight:String(weight),cod:"0",pickup_postcode:String(seller.pickup_pincode||""),length:String(length),breadth:String(breadth),height:String(height),hsn_codes:hsn.join(","),order_values:orderValues.join(","),recommended_val:"6"});
+    const rr=await fetch(base+"/international/courier/serviceability?"+qs.toString(),{headers:{Authorization:"Bearer "+t}});
+    const rd=await rr.json();if(!rr.ok)throw new Error(rd.message||"International delivery serviceability check failed.");
+    if(rd.is_heavy||rd.is_marine)throw new Error("This parcel needs a special international freight quote. Standard automatic checkout is not available for this shipment type.");
+    const options=rd.data?.available_courier_companies||[];
+    const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,courier:String(x.courier_name||"International Delivery"),rate:Number(x.rate??x.freight_charge??NaN),currency:String(rd.currency||""),etd:x.etd||x.estimated_delivery_days||null,rating:x.rating??null,mode:x.mode||"International"})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
+    if(!valid.length)throw new Error("No international delivery service is available for this seller and destination country.");
+    const chosen=[...valid].sort((a:any,b:any)=>a.rate-b.rate)[0];
+    rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:"seller",selection:"automatic_shiprocket_recommended_lowest_available",estimated_charge:Number(chosen.rate.toFixed(2)),currency:chosen.currency,courier:chosen.courier,courier_id:chosen.courier_id,estimated_delivery:chosen.etd,delivery_mode:chosen.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height,hsn_codes:hsn});
+   }
+   const cartItems=cart.map((r:any)=>({product_id:r.products.id,quantity:Number(r.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
+   const quote={international:true,destination_country_code:destinationCountry,destination_postcode:pin,cod_available:false,customer_delivery_fee:0,rates,cart_items:cartItems,quoted_at:new Date().toISOString(),customs_notice:"Import duties, taxes and customs clearance charges may be payable by the recipient unless the confirmed invoice terms state otherwise."};
+   return json(quote);
+  }
   if(body.action==="seller_product_quote"){
    const pin=String(body.delivery_pincode||"").trim(),productId=String(body.product_id||"").trim();
    if(!/^\\d{6}$/.test(pin))return json({error:"A valid destination PIN code is required."},422);
