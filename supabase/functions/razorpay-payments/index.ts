@@ -108,15 +108,26 @@ Deno.serve(async(req)=>{
   if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
   const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).in("status",["captured","partially_refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(!tx?.provider_payment_id)return json({error:"No captured Razorpay payment found"},409);
+  const requestColumn=returnRequestId?"return_request_id":orderRequestId?"order_refund_request_id":"cancellation_request_id";
+  const requestValue=returnRequestId??orderRequestId??cancelRequestId;
+  const {data:existingRefund,error:existingError}=await admin.from("refund_transactions").select("id,amount,status,provider_refund_id").eq(requestColumn,requestValue).in("status",["pending","processed"]).maybeSingle();
+  if(existingError)return json({error:"Existing refund lookup failed"},500);
+  if(existingRefund?.status==="processed")return json({refund_id:existingRefund.provider_refund_id,status:"processed",already_processed:true});
+  if(existingRefund?.provider_refund_id)return json({refund_id:existingRefund.provider_refund_id,status:"pending",already_started:true});
   const {data:prior}=await admin.from("refund_transactions").select("amount,status").eq("payment_transaction_id",tx.id).in("status",["pending","processed"]);
   const already=(prior??[]).reduce((sum:any,row:any)=>sum+Number(row.amount),0);
-  if(amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
+  if(!existingRefund&&amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
+  if(existingRefund&&Number(existingRefund.amount)!==amount)return json({error:"An existing refund request has a different amount; admin reconciliation required"},409);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
   if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
-  const {data:refundRow,error:insertError}=await admin.from("refund_transactions").insert({
-   order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
-  }).select("id").single();
-  if(insertError)return json({error:"Could not create refund record"},500);
+  let refundRow=existingRefund;
+  if(!refundRow){
+   const {data:inserted,error:insertError}=await admin.from("refund_transactions").insert({
+    order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
+   }).select("id,amount,status,provider_refund_id").single();
+   if(insertError)return json({error:"Could not create refund record"},500);
+   refundRow=inserted;
+  }
   const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
    method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":refundRow.id},
    body:JSON.stringify({amount:Math.round(amount*100),notes:{workly_return_request_id:returnId}})
