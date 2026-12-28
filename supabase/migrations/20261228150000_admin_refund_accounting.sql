@@ -143,3 +143,20 @@ $function$;
 
 revoke all on function public.admin_review_order_refund(uuid,text,text) from public, anon;
 grant execute on function public.admin_review_order_refund(uuid,text,text) to authenticated;
+
+-- Admin Moderation needs read-only visibility into each party's ledger.
+-- RLS remains enabled; ordinary customers and sellers keep their existing policies.
+drop policy if exists "admins read seller wallet holds" on public.seller_wallet_holds;
+create policy "admins read seller wallet holds"
+on public.seller_wallet_holds for select to authenticated
+using ((select private.is_workly_admin()));
+
+drop policy if exists "admins read seller wallet transactions" on public.seller_wallet_transactions;
+create policy "admins read seller wallet transactions"
+on public.seller_wallet_transactions for select to authenticated
+using ((select private.is_workly_admin()));
+
+drop policy if exists "admins read customer wallet transactions" on public.customer_wallet_transactions;
+create policy "admins read customer wallet transactions"
+on public.customer_wallet_transactions for select to authenticated
+using ((select private.is_workly_admin()));
