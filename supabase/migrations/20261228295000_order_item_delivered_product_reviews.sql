@@ -1,11 +1,7 @@
 alter table public.product_reviews add column if not exists order_item_id uuid references public.order_items(id) on delete cascade;
 alter table public.product_reviews drop constraint if exists product_reviews_product_id_customer_id_key;
 drop index if exists public.product_reviews_order_item_unique;
-do $ begin
-  if not exists (select 1 from pg_constraint where conrelid='public.product_reviews'::regclass and conname='product_reviews_order_item_id_key') then
-    alter table public.product_reviews add constraint product_reviews_order_item_id_key unique(order_item_id);
-  end if;
-end $;
+alter table public.product_reviews add constraint product_reviews_order_item_id_key unique(order_item_id);
 create or replace function public.validate_product_order_review() returns trigger language plpgsql set search_path=''
 as $$ declare v_product uuid;v_customer uuid;v_status text;begin
  if new.order_item_id is null then raise exception 'A delivered order item is required';end if;
