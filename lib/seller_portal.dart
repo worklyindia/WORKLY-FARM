@@ -594,7 +594,7 @@ class SellerWalletPage extends StatefulWidget {
 class _SellerWalletPageState extends State<SellerWalletPage>{
   final db=Supabase.instance.client;
   bool loading=true;
-  String? error;
+  String? error,sellerCode;
   num balance=0;
   List<Map<String,dynamic>> transactions=[];
   @override void initState(){super.initState();load();}
@@ -611,6 +611,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   Future<void> load()async{
     setState(()=>loading=true);error=null;
     try{
+      final profile=await db.from('seller_profiles').select('seller_code').eq('id',widget.sellerId).maybeSingle();sellerCode=profile?['seller_code']?.toString();
       final wallet=await db.from('seller_wallets').select('id,balance,currency').eq('seller_id',widget.sellerId).maybeSingle();
       if(wallet==null){
         balance=0;transactions=[];
@@ -625,6 +626,8 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
     body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
       Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Seller ID: ${sellerCode??'Not Assigned'}',style:const TextStyle(fontWeight:FontWeight.w700)),
+        const SizedBox(height:6),
         const Text('Available Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),
         const SizedBox(height:8),
         Row(
@@ -669,9 +672,9 @@ class AdminCustomerWalletWithdrawalsPage extends StatefulWidget{const AdminCusto
 class _AdminCustomerWalletWithdrawalsPageState extends State<AdminCustomerWalletWithdrawalsPage>{
  final db=Supabase.instance.client;bool loading=true,busy=false;String? error;List<Map<String,dynamic>> rows=[];
  @override void initState(){super.initState();load();}
- Future<void> load()async{setState(()=>loading=true);try{rows=List<Map<String,dynamic>>.from(await db.from('customer_wallet_withdrawals').select('id,customer_id,amount,status,created_at,bank:customer_wallet_bank_accounts!customer_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code),customer:profiles!customer_wallet_withdrawals_customer_id_fkey(full_name,phone)').eq('status','pending').order('created_at'));error=null;}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+ Future<void> load()async{setState(()=>loading=true);try{rows=List<Map<String,dynamic>>.from(await db.from('customer_wallet_withdrawals').select('id,customer_id,amount,status,created_at,bank:customer_wallet_bank_accounts!customer_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code),customer:profiles!customer_wallet_withdrawals_customer_id_fkey(full_name,phone,customer_code)').eq('status','pending').order('created_at'));error=null;}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> review(Map<String,dynamic> r,String status)async{final utr=TextEditingController(),note=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='paid'?'Confirm Bank Transfer':'Reject Withdrawal'),content:status=='paid'?TextField(controller:utr,decoration:const InputDecoration(labelText:'UTR / Bank Reference')):TextField(controller:note,decoration:const InputDecoration(labelText:'Reason (Optional)')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='paid'?'Mark Paid':'Reject'))]));if(ok!=true)return;if(status=='paid'&&utr.text.trim().isEmpty)throw Exception('UTR reference required.');setState(()=>busy=true);await db.rpc('admin_review_customer_wallet_withdrawal',params:{'p_withdrawal_id':r['id'],'p_status':status,'p_utr_reference':utr.text.trim(),'p_admin_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Action Failed: $e')));}finally{utr.dispose();note.dispose();if(mounted)setState(()=>busy=false);}}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet Withdrawals'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):rows.isEmpty?const Center(child:Text('No Pending Withdrawal Requests')):ListView(padding:const EdgeInsets.all(14),children:rows.map((r){final b=r['bank'] as Map? ?? {}; final customer=r['customer'] as Map? ?? {};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Withdrawal • ₹${(r['amount'] as num).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17)),Text('Customer: ${customer['full_name']??r['customer_id']} • ${customer['phone']??''}'),Text('Account Holder: ${b['account_holder']??'—'}'),Text('Bank: ${b['bank_name']??'—'}'),Text('Account: ${b['account_number']??'—'}'),Text('IFSC: ${b['ifsc_code']??'—'}'),const SizedBox(height:10),Row(children:[Expanded(child:OutlinedButton(onPressed:busy?null:()=>review(r,'rejected'),child:const Text('Reject'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>review(r,'paid'),child:const Text('Mark Paid')))])])));}).toList()));
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet Withdrawals'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):rows.isEmpty?const Center(child:Text('No Pending Withdrawal Requests')):ListView(padding:const EdgeInsets.all(14),children:rows.map((r){final b=r['bank'] as Map? ?? {}; final customer=r['customer'] as Map? ?? {};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Withdrawal • ₹${(r['amount'] as num).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17)),Text('Customer ID: ${customer['customer_code']??'—'}'),Text('Customer: ${customer['full_name']??r['customer_id']} • ${customer['phone']??''}'),Text('Account Holder: ${b['account_holder']??'—'}'),Text('Bank: ${b['bank_name']??'—'}'),Text('Account: ${b['account_number']??'—'}'),Text('IFSC: ${b['ifsc_code']??'—'}'),const SizedBox(height:10),Row(children:[Expanded(child:OutlinedButton(onPressed:busy?null:()=>review(r,'rejected'),child:const Text('Reject'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>review(r,'paid'),child:const Text('Mark Paid')))])])));}).toList()));
 }
 class AdminCustomerRefundsPage extends StatefulWidget{const AdminCustomerRefundsPage({super.key});@override State<AdminCustomerRefundsPage> createState()=>_AdminCustomerRefundsPageState();}
 class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
