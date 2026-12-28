@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
+import 'seller_levels.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -513,6 +514,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             if(p.sellerDistrict!=null)Text(p.sellerDistrict!,style:Theme.of(context).textTheme.bodySmall),
           ])),
         ])),
+        if(p.sellerId!=null) Padding(padding:const EdgeInsets.only(top:10),child:SellerLevelInlineCard(sellerId:p.sellerId!,storeName:p.sellerName,logoUrl:p.sellerLogoUrl)),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
           const Text('Order & delivery tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
