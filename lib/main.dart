@@ -2642,38 +2642,6 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
 
 
 
-String _formatProductPrice(num value) {
-  final whole=value.roundToDouble()==value.toDouble();
-  return whole?'₹${value.toStringAsFixed(0)}':'₹${value.toStringAsFixed(2)}';
-}
-
-
-
-
-
-
-
-
-
-
-
-
-double? _averageReviewRating(dynamic raw) { if(raw is! List||raw.isEmpty)return null; final v=raw.whereType<Map>().map((r)=>(r['rating'] as num?)?.toDouble()).whereType<double>().toList();return v.isEmpty?null:v.reduce((a,b)=>a+b)/v.length; }
-int _compareProductRatings(FarmProduct a,FarmProduct b){final r=b.ratingAverage.compareTo(a.ratingAverage);return r!=0?r:b.reviewCount.compareTo(a.reviewCount);}
-
-
-
-String _emojiFor(String category) {
-  switch (category.toLowerCase()) {
-    case 'grains': return '🌾';
-    case 'pulses': return '🫘';
-    case 'fruits': return '🍎';
-    case 'vegetables': return '🥬';
-    case 'oilseeds': return '🥜';
-    case 'spices': return '🌶️';
-    default: return '🌱';
-  }
-}
 
 
 
