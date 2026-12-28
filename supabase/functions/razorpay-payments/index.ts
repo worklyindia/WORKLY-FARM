@@ -28,6 +28,8 @@ Deno.serve(async(req)=>{
    const {error:updateError}=await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
    if(updateError)return json({error:"Refund record update failed"},500);
    if(status==="processed"){
+    const {error:finalizeError}=await admin.rpc("finalize_razorpay_customer_refund",{p_refund_transaction_id:record.id});
+    if(finalizeError)return json({error:"Refund finalization failed"},500);
     if(record.return_request_id){
      const {error:returnError}=await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
      if(returnError)return json({error:"Return status update failed"},500);
