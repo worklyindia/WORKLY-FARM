@@ -1312,7 +1312,7 @@ class _CartPageState extends State<_CartPage> {
       final customerFee=(rateBody['customer_delivery_fee'] as num? ?? 0).toDouble();
       final sellerFee=(rateBody['seller_delivery_estimate'] as num? ?? 0).toDouble();
       final rates=rateBody['rates'] is List?rateBody['rates'] as List:[];
-      final subtotal=rows.fold<double>(0,(sum,row){final p=row['products'] is Map?row['products'] as Map:{};return sum+((p['price'] as num? ?? 0)*(row['quantity'] as num? ?? 0));});
+      final subtotal=rows.fold<double>(0,(sum,row){final p=row['products'] is Map?row['products'] as Map:{};return sum+(((p['price'] as num? ?? 0)*(row['quantity'] as num? ?? 0)).toDouble());});
       final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delivery Charges'),content:SizedBox(width:420,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         for(final item in rates)if(item is Map)Padding(padding:const EdgeInsets.only(bottom:9),child:Text('${item['store_name']??'Seller'} • ${item['delivery_payer']=='customer'?'Customer Pays':'Seller Pays'}\n₹${((item['estimated_charge'] as num?)??0).toStringAsFixed(2)} • ${item['courier']??'Delivery Partner'}',style:const TextStyle(fontSize:13))),
         const Divider(),Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
