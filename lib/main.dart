@@ -1514,7 +1514,7 @@ class _CartPageState extends State<_CartPage> {
         throw Exception(rateBody['error']?.toString() ?? 'Could Not Calculate Delivery Charge.');
       }
       final rates = rateBody['rates'] is List ? rateBody['rates'] as List : [];
-      final subtotal = rows.fold<double>(0, (sum, row) {
+      final subtotal = shippingRows.fold<double>(0, (sum, row) {
         final product = row['products'] is Map ? row['products'] as Map : {};
         return sum + (((product['price'] as num? ?? 0) * (row['quantity'] as num? ?? 0)).toDouble());
       });
