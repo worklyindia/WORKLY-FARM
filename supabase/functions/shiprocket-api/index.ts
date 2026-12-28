@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)")
+      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
@@ -148,134 +148,144 @@ Deno.serve(async (req: Request) => {
           throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
         }
 
-        const packageRows = sellerItems.map((item: any) => ({
-          quantity: Number(item.quantity || 0),
-          weight: Number(item.products?.shipping_weight_kg || 0),
-          length: Number(item.products?.shipping_length_cm || 0),
-          breadth: Number(item.products?.shipping_breadth_cm || 0),
-          height: Number(item.products?.shipping_height_cm || 0),
-        }));
-        const incompletePackage = packageRows.some((row) =>
-          !Number.isFinite(row.quantity) || row.quantity <= 0 ||
-          !Number.isFinite(row.weight) || row.weight <= 0 ||
-          !Number.isFinite(row.length) || row.length <= 0 ||
-          !Number.isFinite(row.breadth) || row.breadth <= 0 ||
-          !Number.isFinite(row.height) || row.height <= 0
-        );
-        if (incompletePackage) {
-          throw new Error("Delivery booking is waiting because a product is missing its shipping weight or packed dimensions. Update the product listing details before checkout.");
-        }
-        // Product dimensions are stored per packed unit. Combine all units into
-        // one conservative seller parcel: maximum footprint, stacked height,
-        // and summed actual shipping weight.
-        const packageWeight = Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
-        const packageLength = Math.max(...packageRows.map((row) => row.length));
-        const packageBreadth = Math.max(...packageRows.map((row) => row.breadth));
-        const packageHeight = Number(packageRows.reduce((sum, row) => sum + row.height * row.quantity, 0).toFixed(2));
-
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
         const customerName = String(address.name || customer?.full_name || "WORKLY FARM Customer").trim();
-        const nameParts = customerName.split(/\s+/);
-        const shiprocketOrderRef = "WF" + orderId.replaceAll("-", "").slice(0, 12) + sellerId.replaceAll("-", "").slice(0, 6);
+        const nameParts = customerName.split(/\\s+/);
 
-        const payload: Record<string, unknown> = {
-          mode: "Surface",
-          request_pickup: false,
-          print_label: true,
-          generate_manifest: true,
-          order_id: shiprocketOrderRef,
-          order_date: new Date(order.created_at).toISOString().slice(0, 16).replace("T", " "),
-          pickup_location: pickupName,
-          billing_customer_name: nameParts[0] || customerName,
-          billing_last_name: nameParts.slice(1).join(" ") || "-",
-          billing_address: String(address.address),
-          billing_address_2: String(address.address2 || address.landmark || ""),
-          billing_city: String(address.city || address.district),
-          billing_state: String(address.state),
-          billing_country: "India",
-          billing_pincode: String(address.pincode),
-          billing_email: String(address.email || customerAuth.user?.email || ""),
-          billing_phone: String(address.phone || customer?.phone || ""),
-          shipping_is_billing: "1",
-          order_items: sellerItems.map((item: any, index: number) => ({
-            name: item.products?.name || "Farm product",
-            sku: String(item.products?.id || ("WF-" + index)),
-            units: Math.max(1, Math.ceil(Number(item.quantity || 1))),
-            selling_price: Number(item.unit_price),
-            discount: "0",
-          })),
-          payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
-          sub_total: Math.round(sellerItems.reduce((sum: number, item: any) =>
-            sum + Number(item.unit_price) * Number(item.quantity), 0)),
-          shipping_charges: Number(((order.delivery_quote?.rates || []).filter((r: any) =>
-            r.seller_id === sellerId && r.delivery_payer === "customer")
-            .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2)),
-          cod_amount: order.payment_method === "cod"
-            ? Number((sellerItems.reduce((sum: number, item: any) =>
-                sum + Number(item.unit_price) * Number(item.quantity), 0) +
-                (order.delivery_quote?.rates || []).filter((r: any) =>
-                  r.seller_id === sellerId && r.delivery_payer === "customer")
-                  .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2))
-            : 0,
-          length: packageLength,
-          breadth: packageBreadth,
-          height: packageHeight,
-          weight: packageWeight,
-        };
+        // One order-item unit is one physical parcel. Never combine products or
+        // multiple quantities into a single Shiprocket package.
+        const parcelUnits: Array<{ item: any; unitIndex: number; weight: number; length: number; breadth: number; height: number }> = [];
+        for (const item of sellerItems) {
+          const quantity = Number(item.quantity || 0);
+          const weight = Number(item.products?.shipping_weight_kg || 0);
+          const length = Number(item.products?.shipping_length_cm || 0);
+          const breadth = Number(item.products?.shipping_breadth_cm || 0);
+          const height = Number(item.products?.shipping_height_cm || 0);
+          if (!Number.isInteger(quantity) || quantity <= 0 ||
+              ![weight, length, breadth, height].every((v) => Number.isFinite(v) && v > 0)) {
+            throw new Error("Delivery booking is waiting because a product is missing valid per-unit shipping weight or packed dimensions. Update the product listing before checkout.");
+          }
+          for (let unitIndex = 1; unitIndex <= quantity; unitIndex++) {
+            parcelUnits.push({ item, unitIndex, weight, length, breadth, height });
+          }
+        }
 
-        if (needsPickupRegistration) {
-          payload.vendor_details = {
-            email: pickupEmail,
-            phone: pickupPhone,
-            name: contact,
-            address: pickupAddress,
-            address_2: line2,
-            city: pickupCity,
-            state: pickupState,
-            country: "India",
-            pin_code: Number(pickupPin),
+        const sellerShippingCharge = Number(((order.delivery_quote?.rates || [])
+          .filter((r: any) => r.seller_id === sellerId && r.delivery_payer === "customer")
+          .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2));
+        const shippingPerParcel = parcelUnits.length ? Number((sellerShippingCharge / parcelUnits.length).toFixed(2)) : 0;
+        const resultsForSeller = [];
+        for (const parcel of parcelUnits) {
+          const item = parcel.item;
+          const itemId = String(item.id);
+          const existing = await db.from("shiprocket_shipments").select("*")
+            .eq("order_id", orderId).eq("seller_id", sellerId)
+            .eq("order_item_id", itemId).eq("unit_index", parcel.unitIndex).maybeSingle();
+          if (existing.data?.shipment_id) {
+            results.push(existing.data);
+            continue;
+          }
+
+          const productId = String(item.products?.id || "product");
+          const itemToken = itemId.replaceAll("-", "").slice(-8);
+          const shiprocketOrderRef = ("WF" + orderId.replaceAll("-", "").slice(0, 8) + itemToken + "U" + parcel.unitIndex).slice(0, 32);
+          const unitPrice = Number(item.unit_price || 0);
+          const codAmount = order.payment_method === "cod" ? Number((unitPrice + shippingPerParcel).toFixed(2)) : 0;
+          const payload: Record<string, unknown> = {
+            mode: "Surface",
+            request_pickup: false,
+            print_label: true,
+            generate_manifest: true,
+            order_id: shiprocketOrderRef,
+            order_date: new Date(order.created_at).toISOString().slice(0, 16).replace("T", " "),
             pickup_location: pickupName,
+            billing_customer_name: nameParts[0] || customerName,
+            billing_last_name: nameParts.slice(1).join(" ") || "-",
+            billing_address: String(address.address),
+            billing_address_2: String(address.address2 || address.landmark || ""),
+            billing_city: String(address.city || address.district),
+            billing_state: String(address.state),
+            billing_country: "India",
+            billing_pincode: String(address.pincode),
+            billing_email: String(address.email || customerAuth.user?.email || ""),
+            billing_phone: String(address.phone || customer?.phone || ""),
+            shipping_is_billing: "1",
+            order_items: [{
+              name: item.products?.name || "Farm product",
+              sku: productId,
+              units: 1,
+              selling_price: unitPrice,
+              discount: "0",
+            }],
+            payment_method: order.payment_method === "cod" ? "COD" : "Prepaid",
+            sub_total: Math.round(unitPrice),
+            shipping_charges: shippingPerParcel,
+            cod_amount: codAmount,
+            length: parcel.length,
+            breadth: parcel.breadth,
+            height: parcel.height,
+            weight: parcel.weight,
           };
-        }
 
-        const created = await call("/shipments/create/forward-shipment", "POST", payload);
-        const shipmentData = created.payload || created.data?.payload || created;
-        const shipmentId = shipmentData.shipment_id;
-        if (!shipmentId) throw new Error(shipmentData.message || "Shiprocket did not return a shipment ID.");
-        const awb = shipmentData.awb_code || null;
-        const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
-        let invoice: any = {};
-        try { invoice = await call("/orders/print/invoice", "POST", { ids: [Number(shipmentData.order_id)] }); }
-        catch (invoiceError) { console.warn("Shiprocket invoice generation was not available for this shipment", invoiceError); }
-        const pickupAdded = shipmentData.pickup_location_added === 1 || shipmentData.pickup_location_added === true;
-        if (needsPickupRegistration && (pickupAdded || shipmentData.order_created === 1 || created.status === 1)) {
-          await db.from("seller_profiles").update({
-            shiprocket_pickup_location_name: pickupName,
-            pickup_address_verified: true,
-          }).eq("id", sellerId);
-        }
+          if (needsPickupRegistration) {
+            payload.vendor_details = {
+              email: pickupEmail,
+              phone: pickupPhone,
+              name: contact,
+              address: pickupAddress,
+              address_2: line2,
+              city: pickupCity,
+              state: pickupState,
+              country: "India",
+              pin_code: Number(pickupPin),
+              pickup_location: pickupName,
+            };
+          }
 
-        const row = {
-          order_id: orderId,
-          seller_id: sellerId,
-          shiprocket_order_id: String(shipmentData.order_id || ""),
-          shipment_id: String(shipmentId),
-          awb_code: awb ? String(awb) : null,
-          // Do not persist a quote or undocumented Shiprocket field as final billed freight.
-          delivery_charge: null,
-          courier_name: shipmentData.courier_name || null,
-          tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
-          label_url: shipmentData.label_url || null,
-          manifest_url: shipmentData.manifest_url || null,
-          current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
-          raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, source: "product_listing_shipping_details", calculated_at: new Date().toISOString() } },
-          updated_at: new Date().toISOString(),
-        };
-        const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
-          .upsert(row, { onConflict: "order_id,seller_id" }).select().single();
-        if (saveError) throw saveError;
-        results.push(saved);
+          const created = await call("/shipments/create/forward-shipment", "POST", payload);
+          const shipmentData = created.payload || created.data?.payload || created;
+          const shipmentId = shipmentData.shipment_id;
+          if (!shipmentId) throw new Error(shipmentData.message || "Delivery service did not return a shipment ID.");
+          const awb = shipmentData.awb_code || null;
+          const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
+          let invoice: any = {};
+          try { invoice = await call("/orders/print/invoice", "POST", { ids: [Number(shipmentData.order_id)] }); }
+          catch (invoiceError) { console.warn("Invoice generation was not available for this parcel", invoiceError); }
+          const pickupAdded = shipmentData.pickup_location_added === 1 || shipmentData.pickup_location_added === true;
+          if (needsPickupRegistration && (pickupAdded || shipmentData.order_created === 1 || created.status === 1)) {
+            await db.from("seller_profiles").update({
+              shiprocket_pickup_location_name: pickupName,
+              pickup_address_verified: true,
+            }).eq("id", sellerId);
+          }
+
+          const row = {
+            order_id: orderId,
+            seller_id: sellerId,
+            order_item_id: itemId,
+            unit_index: parcel.unitIndex,
+            parcel_label: String(item.products?.name || "Product") + " • Unit " + parcel.unitIndex,
+            shiprocket_order_id: String(shipmentData.order_id || ""),
+            shipment_id: String(shipmentId),
+            awb_code: awb ? String(awb) : null,
+            delivery_charge: null,
+            courier_name: shipmentData.courier_name || null,
+            tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
+            label_url: shipmentData.label_url || null,
+            manifest_url: shipmentData.manifest_url || null,
+            current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
+            raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, source: "product_listing_shipping_details_one_unit_per_parcel", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
+            updated_at: new Date().toISOString(),
+          };
+          const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
+            .upsert(row, { onConflict: "order_id,seller_id,order_item_id,unit_index" }).select().single();
+          if (saveError) throw saveError;
+          results.push(saved);
+        }
+        if (needsPickupRegistration && resultsForSeller.length) {
+          // Pickup location registration is persisted after the first successful parcel booking.
+        }
       }
       return json({ connected: true, shipments: results });
     }
