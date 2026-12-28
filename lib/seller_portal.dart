@@ -89,10 +89,10 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         const SizedBox(height:18),
         _tile(Icons.add_box_outlined,'Add new product','Create a new listing',()=>open(const SellerProductEditorPage())),
         _tile(Icons.inventory_2_outlined,'My products','View, edit and remove each listing',()=>open(SellerProductsPage(products:products))),
-        _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
+        _tile(Icons.receipt_long_outlined,'Orders','View customer orders and delivery tracking',()=>open(SellerOrdersPage(orders:orders))),
         _tile(Icons.account_balance_wallet_outlined,'Wallet','Available Balance, Sale Credits And Delivery Charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
-        _tile(Icons.workspace_premium_outlined,'Seller Level & Performance','Orders, Refunds, Ratings And Level Progress',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
+        _tile(Icons.workspace_premium_outlined,'Performance','Orders, Refunds, Ratings And Level Progress',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
   }
@@ -350,9 +350,47 @@ class SellerOrdersPage extends StatefulWidget {
   @override State<SellerOrdersPage> createState()=>_SellerOrdersPageState();
 }
 class _SellerOrdersPageState extends State<SellerOrdersPage>{
-  Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar: AppBar(title: const Text('Orders')),
+    body: widget.orders.isEmpty
+        ? const Center(child: Text('No Customer Orders Yet'))
+        : ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: widget.orders.length,
+            itemBuilder: (context, i) {
+              final f = widget.orders[i];
+              final order = f['orders'] is Map ? f['orders'] as Map : <String,dynamic>{};
+              final address = order['delivery_address'] is Map ? order['delivery_address'] as Map : <String,dynamic>{};
+              final items = order['order_items'] is List ? order['order_items'] as List : [];
+              final status = (f['status'] ?? 'Processing').toString();
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Order #${f['order_id'].toString().substring(0,8)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      for (final item in items)
+                        Text('${(item['products'] as Map?)?['name'] ?? 'Product'} × ${item['quantity']}'),
+                      Text('Deliver To: ${address['name'] ?? ''}, ${address['district'] ?? ''}, ${address['state'] ?? ''} • ${address['pincode'] ?? ''}'),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        const Icon(Icons.local_shipping_outlined, size: 18),
+                        const SizedBox(width: 6),
+                        Expanded(child: Text('Delivery Status: ${status.toUpperCase()}')),
+                        const Icon(Icons.lock_outline, size: 16),
+                      ]),
+                      const SizedBox(height: 4),
+                      Text('Delivery Status Is Updated Automatically By The Delivery Service.', style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+  );
 }
+
 class FarmAdminPage extends StatefulWidget {
   const FarmAdminPage({super.key});
   @override State<FarmAdminPage> createState()=>_FarmAdminPageState();
