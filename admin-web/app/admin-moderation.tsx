@@ -39,13 +39,13 @@ export default function AdminModeration({ db }: { db: SupabaseClient }) {
         db.from("orders")
           .select("id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at,ndr_classification,ndr_buyer_response,ndr_proof_reference,ndr_evidence_source)")
           .order("created_at", { ascending: false }).limit(150),
-        db.rpc("admin_list_marketplace_trust_events"),
+        db.from("marketplace_trust_events").select("*").order("created_at", { ascending: false }).limit(500),
       ]);
       if (orderResult.error) throw orderResult.error;
       if (historyResult.error) throw historyResult.error;
       const nextOrders = (orderResult.data ?? []) as Row[];
       setOrders(nextOrders);
-      setHistory(Array.isArray(historyResult.data) ? historyResult.data as Row[] : []);
+      setHistory((historyResult.data ?? []) as Row[]);
       setOrderId((current) => nextOrders.some((row) => row.id === current) ? current : nextOrders[0]?.id ?? "");
     } catch (error: any) {
       setMessage(error?.message || "Could Not Load Moderation Data. Check Admin Access.");
@@ -72,7 +72,7 @@ export default function AdminModeration({ db }: { db: SupabaseClient }) {
   const selectedEvents = subjectType === "customer" ? customerEvents : sellerEvents;
   const filteredHistory = history.filter((row) => {
     const matchesType = historyFilter === "all" || row.subject_type === historyFilter;
-    const haystack = [row.subject_name, row.event_code, row.order_id, row.reason, row.evidence_ref].join(" ").toLowerCase();
+    const haystack = [row.subject_id, row.event_code, row.order_id, row.reason, row.evidence_ref].join(" ").toLowerCase();
     return matchesType && haystack.includes(search.trim().toLowerCase());
   });
   const ndrCount = orders.reduce((total, row) => total + (row.shiprocket_shipments ?? []).filter((s: Row) => !!s.ndr_reason || !!s.ndr_classification).length, 0);
@@ -169,7 +169,7 @@ export default function AdminModeration({ db }: { db: SupabaseClient }) {
       </div>
       <input placeholder="Search account, event, order or evidence…" value={search} onChange={(event) => setSearch(event.target.value)}/>
       {loading ? <p>Loading Event History…</p> : filteredHistory.length === 0 ? <p>No Verified Events Match This Filter.</p> : filteredHistory.map((row) => <article className="record" key={row.id}>
-        <div><b>{row.subject_name || row.subject_type} · {String(row.event_code).replaceAll("_", " ")}</b>
+        <div><b>{String(row.subject_type).toUpperCase()} · {shortId(row.subject_id)} · {String(row.event_code).replaceAll("_", " ")}</b>
           <p>Order #{shortId(row.order_id)} · {row.order_status || "Unknown Status"} · {dateLabel(row.created_at)}</p>
           <small>{row.reason} · Evidence: {row.evidence_ref}</small>
         </div><span>{String(row.subject_type).toUpperCase()}</span>
