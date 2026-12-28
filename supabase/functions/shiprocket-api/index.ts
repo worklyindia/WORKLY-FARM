@@ -95,6 +95,67 @@ Deno.serve(async (req: Request) => {
       return data;
     };
 
+    const schedulePickup = async (shipment: any) => {
+      if (shipment.pickup_status === "scheduled") return shipment;
+      if (!shipment.shipment_id || !shipment.awb_code) return shipment;
+      const now = new Date().toISOString();
+      const previousRaw = shipment.raw_tracking && typeof shipment.raw_tracking === "object"
+        ? shipment.raw_tracking : {};
+      let pickup: any;
+      try {
+        pickup = await call("/courier/generate/pickup", "POST", {
+          shipment_id: [Number(shipment.shipment_id)],
+        });
+        const pickupData = pickup?.data || pickup?.payload || pickup;
+        if (pickupData?.status === 0 || pickupData?.status === false) {
+          throw new Error(pickupData?.message || "Delivery partner did not confirm pickup scheduling.");
+        }
+      } catch (pickupError) {
+        const message = pickupError instanceof Error ? pickupError.message : String(pickupError);
+        const { data: failed } = await db.from("shiprocket_shipments").update({
+          pickup_status: "failed",
+          pickup_error: message,
+          current_status: "AWB ASSIGNED - PICKUP PENDING",
+          raw_tracking: { ...previousRaw, pickup_error: message },
+          updated_at: new Date().toISOString(),
+        }).eq("id", shipment.id).select().maybeSingle();
+        return failed || { ...shipment, pickup_status: "failed", pickup_error: message };
+      }
+
+      const pickupData = pickup?.data || pickup?.payload || pickup;
+      const requestId = pickupData?.pickup_id || pickupData?.pickup_request_id || pickupData?.id || null;
+      const { data: scheduled, error: scheduleError } = await db.from("shiprocket_shipments").update({
+        pickup_status: "scheduled",
+        pickup_requested_at: now,
+        pickup_request_id: requestId == null ? null : String(requestId),
+        pickup_error: null,
+        current_status: "PICKUP SCHEDULED",
+        raw_tracking: { ...previousRaw, pickup_request: pickup },
+        updated_at: now,
+      }).eq("id", shipment.id).select().single();
+      if (scheduleError) throw scheduleError;
+
+      try {
+        const manifest = await call("/manifests/generate", "POST", {
+          shipment_id: [Number(shipment.shipment_id)],
+        });
+        const manifestUrl = manifest?.manifest_url || manifest?.data?.manifest_url || scheduled.manifest_url;
+        const { data: withManifest } = await db.from("shiprocket_shipments").update({
+          manifest_url: manifestUrl || null,
+          raw_tracking: { ...(scheduled.raw_tracking || {}), manifest },
+          updated_at: new Date().toISOString(),
+        }).eq("id", shipment.id).select().maybeSingle();
+        return withManifest || scheduled;
+      } catch (manifestError) {
+        const message = manifestError instanceof Error ? manifestError.message : String(manifestError);
+        const { data: withManifestError } = await db.from("shiprocket_shipments").update({
+          raw_tracking: { ...(scheduled.raw_tracking || {}), manifest_error: message },
+          updated_at: new Date().toISOString(),
+        }).eq("id", shipment.id).select().maybeSingle();
+        return withManifestError || scheduled;
+      }
+    };
+
     if (action === "wallet_balance") {
       const wallet = await call("/account/details/wallet-balance");
       const amount = Number(wallet?.data?.balance_amount);
@@ -201,7 +262,7 @@ Deno.serve(async (req: Request) => {
             .eq("order_id", orderId).eq("seller_id", sellerId)
             .eq("order_item_id", itemId).eq("unit_index", parcel.unitIndex).maybeSingle();
           if (existing.data?.shipment_id) {
-            results.push(existing.data);
+            results.push(await schedulePickup(existing.data));
             continue;
           }
 
@@ -222,7 +283,7 @@ Deno.serve(async (req: Request) => {
             .filter((x: any) => Number.isFinite(Number(x.courier_company_id || x.id)) && Number.isFinite(Number(x.rate ?? x.freight_charge)));
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
           // Re-check live rates for this exact parcel and route at booking time.
-          // Choose the lowest available service automatically; no seller speed setting is required.
+          // Choose the shortest ETA automatically, then use price as a tie-breaker.
           const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
             etaHours(a) - etaHours(b) || Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge)
           )[0];
@@ -310,13 +371,17 @@ Deno.serve(async (req: Request) => {
             label_url: shipmentData.label_url || null,
             manifest_url: shipmentData.manifest_url || null,
             current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
+            pickup_status: shipmentData.pickup_generated ? "scheduled" : "pending",
+            pickup_requested_at: shipmentData.pickup_generated ? new Date().toISOString() : null,
+            pickup_request_id: null,
+            pickup_error: null,
             raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
             updated_at: new Date().toISOString(),
           };
           const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
             .upsert(row, { onConflict: "order_id,seller_id,order_item_id,unit_index" }).select().single();
           if (saveError) throw saveError;
-          results.push(saved);
+          results.push(await schedulePickup(saved));
         }
       }
       return json({ connected: true, shipments: results });
@@ -332,26 +397,11 @@ Deno.serve(async (req: Request) => {
     const results = [];
     for (const shipment of shipments) {
       if (action === "request_pickup") {
-        // Pickup requests are idempotent: never submit the same parcel twice.
-        if (String(shipment.current_status || "").toLowerCase().includes("pickup scheduled")) {
-          results.push(shipment);
+        if (!shipment.awb_code || !shipment.shipment_id) {
+          results.push({ id: shipment.id, error: "AWB Is Not Assigned Yet" });
           continue;
         }
-        if (!shipment.awb_code) {
-          results.push({ id: shipment.id, error: "AWB is not assigned yet" });
-          continue;
-        }
-        const pickup = await call("/courier/generate/pickup", "POST", { shipment_id: [Number(shipment.shipment_id)] });
-        const manifest = await call("/manifests/generate", "POST", { shipment_id: [Number(shipment.shipment_id)] });
-        const { data: updated, error } = await db.from("shiprocket_shipments")
-          .update({
-            current_status: "PICKUP SCHEDULED",
-            manifest_url: manifest.manifest_url || shipment.manifest_url,
-            raw_tracking: { previous: shipment.raw_tracking, pickup, manifest },
-            updated_at: new Date().toISOString(),
-          }).eq("id", shipment.id).select().single();
-        if (error) throw error;
-        results.push(updated);
+        results.push(await schedulePickup(shipment));
         continue;
       }
 
