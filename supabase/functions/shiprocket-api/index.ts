@@ -44,13 +44,23 @@ Deno.serve(async (req: Request) => {
 
     const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: profile } = await db.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
-    if (profile?.role !== "admin") return json({ error: "Admin access required" }, 403);
+    const isAdmin = profile?.role === "admin";
+    const isSeller = profile?.role === "seller";
+    if (!isAdmin && !isSeller) return json({ error: "Seller or admin access required" }, 403);
 
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
-    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) {
-      return json({ error: "Unsupported action or missing order_id" }, 400);
+    const requestedSellerId = String(body.seller_id || "");
+    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
+    if (action === "wallet_balance" && !isAdmin) return json({ error: "Admin access required" }, 403);
+    let authorizedSellerId = "";
+    if (isSeller) {
+      const { data: sellerProfile } = await db.from("seller_profiles").select("id").eq("user_id", authData.user.id).maybeSingle();
+      authorizedSellerId = String(sellerProfile?.id || "");
+      if (!authorizedSellerId || requestedSellerId !== authorizedSellerId) return json({ error: "You can only manage your own seller orders" }, 403);
+      const { data: ownedItem } = await db.from("order_items").select("id").eq("order_id", orderId).eq("seller_id", authorizedSellerId).limit(1).maybeSingle();
+      if (!ownedItem) return json({ error: "This order does not belong to your store" }, 403);
     }
     if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
       return json({ connected: false, code: "SHIPROCKET_NOT_CONFIGURED", error: "Add Shiprocket API credentials in Supabase Edge Function Secrets." }, 409);
