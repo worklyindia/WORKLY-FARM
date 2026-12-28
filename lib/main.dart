@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
 import 'shiprocket_customer_services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -2246,6 +2247,9 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
     final district = TextEditingController(text: row?['district']?.toString() ?? '');
     final state = TextEditingController(text: row?['state']?.toString() ?? '');
     final pincode = TextEditingController(text: row?['pincode']?.toString() ?? '');
+    String countryName = (row?['country_name'] ?? 'India').toString();
+    String countryCode = (row?['country_code'] ?? 'IN').toString();
+    String phoneCountryCode = (row?['phone_country_code'] ?? '91').toString();
     bool isDefault = row?['is_default'] == true || rows.isEmpty;
 
     try {
@@ -2254,10 +2258,11 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             final fields = <(String, TextEditingController)>[
-              ('Label (Home / Work)', label), ('Full name', name), ('Mobile number', phone),
-              ('House / street / village', line1), ('Area / address line 2', line2),
-              ('Landmark', landmark), ('City', city), ('District', district),
-              ('State', state), ('6-digit PIN code', pincode),
+              ('Label (Home / Work)', label), ('Full name', name),
+              ('Mobile Number (Without Country Code)', phone),
+              ('House / Street / Village', line1), ('Area / Address Line 2', line2),
+              ('Landmark', landmark), ('City', city), ('District / Region', district),
+              ('State / Province', state), ('Postal / ZIP Code', pincode),
             ];
             return AlertDialog(
               title: Text(row == null ? 'Add address' : 'Edit address'),
@@ -2267,6 +2272,26 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      InkWell(
+                        onTap: () => showCountryPicker(
+                          context: dialogContext,
+                          showPhoneCode: true,
+                          onSelect: (country) => setDialogState(() {
+                            countryName = country.name;
+                            countryCode = country.countryCode;
+                            phoneCountryCode = country.phoneCode;
+                          }),
+                        ),
+                        child: InputDecorator(
+                          decoration: const InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
+                          child: Row(children: [
+                            Expanded(child: Text(countryName)),
+                            Text('+ $phoneCountryCode', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            const SizedBox(width: 6), const Icon(Icons.arrow_drop_down),
+                          ]),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
                       for (final field in fields)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 10),
@@ -2291,10 +2316,242 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
                 TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
                 FilledButton(
                   onPressed: () {
-                    final validPhone = RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim());
-                    final validPin = RegExp(r'^[0-9]{6}$').hasMatch(pincode.text.trim());
+                    final validPhone = RegExp(r'^[0-9]{6,15}
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('Please enter valid contact and complete address.')),
+                      );
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      if (saved != true || !mounted) return;
+      final user = db.auth.currentUser!;
+      if (isDefault) await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+      final values = <String, dynamic>{
+        'label': label.text.trim().isEmpty ? 'Home' : label.text.trim(),
+        'recipient_name': name.text.trim(), 'phone': phone.text.trim(),
+        'address_line1': line1.text.trim(), 'address_line2': line2.text.trim(),
+        'landmark': landmark.text.trim(), 'city': city.text.trim(), 'district': district.text.trim(),
+        'state': state.text.trim(), 'pincode': pincode.text.trim(),
+        'country_name': countryName, 'country_code': countryCode,
+        'phone_country_code': phoneCountryCode, 'is_default': isDefault,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      if (row == null) {
+        await db.from('customer_addresses').insert({...values, 'user_id': user.id});
+      } else {
+        await db.from('customer_addresses').update(values).eq('id', row['id']).eq('user_id', user.id);
+      }
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address save failed: $error')));
+    } finally {
+      for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pincode]) {
+        controller.dispose();
+      }
+    }
+  }
+
+  Future<void> setDefault(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+    await db.from('customer_addresses').update({'is_default': true}).eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  Future<void> deleteAddress(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').delete().eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Addresses'), actions: [
+        IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_outlined)),
+      ]),
+      body: loading ? const Center(child: CircularProgressIndicator()) :
+        rows.isEmpty ? Center(child: FilledButton.icon(
+          onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add delivery address'),
+        )) : ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final address in rows)
+              Card(child: ListTile(
+                isThreeLine: true,
+                leading: Icon(address['is_default'] == true ? Icons.home : Icons.location_on_outlined),
+                title: Row(children: [
+                  Expanded(child: Text(address['label']?.toString() ?? 'Address')),
+                  if (address['is_default'] == true) const Chip(label: Text('Default')),
+                ]),
+                subtitle: Text(
+                  (address['recipient_name'] ?? '').toString() + ' • ' +
+                  (address['phone'] ?? '').toString() + '\n' +
+                  (address['address_line1'] ?? '').toString() + ', ' +
+                  (address['city'] ?? '').toString() + ', ' +
+                  (address['state'] ?? '').toString() + ' - ' +
+                  (address['pincode'] ?? '').toString() + ', ' +
+                  (address['country_name'] ?? 'India').toString(),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'edit') await edit(address);
+                    if (value == 'default') await setDefault(address);
+                    if (value == 'delete') await deleteAddress(address);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'default', child: Text('Set default')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              )),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add another address')),
+          ],
+        ),
+    );
+  }
+}
+
+Future<void> _createCancellationRequest(BuildContext context,String orderId)async{
+ final reason=TextEditingController();
+ try{
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Request Order Cancellation'),content:TextField(controller:reason,decoration:const InputDecoration(labelText:'Cancellation Reason')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Back')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Submit Request'))]));
+  if(ok!=true)return;if(reason.text.trim().isEmpty)throw Exception('Enter a cancellation reason.');
+  final u=Supabase.instance.client.auth.currentUser;if(u==null)throw Exception('Sign in required.');
+  await Supabase.instance.client.from('customer_order_cancellation_requests').insert({'order_id':orderId,'customer_id':u.id,'reason':reason.text.trim()});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cancellation Request Submitted For Admin Approval.')));
+ }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation Request Failed: $e')));}finally{reason.dispose();}
+}
+).hasMatch(phone.text.trim());
+                    final validPin = pincode.text.trim().isNotEmpty &&
+                      (countryCode != 'IN' || RegExp(r'^[0-9]{6}
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('Please enter valid contact and complete address.')),
+                      );
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      if (saved != true || !mounted) return;
+      final user = db.auth.currentUser!;
+      if (isDefault) await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+      final values = <String, dynamic>{
+        'label': label.text.trim().isEmpty ? 'Home' : label.text.trim(),
+        'recipient_name': name.text.trim(), 'phone': phone.text.trim(),
+        'address_line1': line1.text.trim(), 'address_line2': line2.text.trim(),
+        'landmark': landmark.text.trim(), 'city': city.text.trim(), 'district': district.text.trim(),
+        'state': state.text.trim(), 'pincode': pincode.text.trim(), 'is_default': isDefault,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      if (row == null) {
+        await db.from('customer_addresses').insert({...values, 'user_id': user.id});
+      } else {
+        await db.from('customer_addresses').update(values).eq('id', row['id']).eq('user_id', user.id);
+      }
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address save failed: $error')));
+    } finally {
+      for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pincode]) {
+        controller.dispose();
+      }
+    }
+  }
+
+  Future<void> setDefault(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+    await db.from('customer_addresses').update({'is_default': true}).eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  Future<void> deleteAddress(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').delete().eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Addresses'), actions: [
+        IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_outlined)),
+      ]),
+      body: loading ? const Center(child: CircularProgressIndicator()) :
+        rows.isEmpty ? Center(child: FilledButton.icon(
+          onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add delivery address'),
+        )) : ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final address in rows)
+              Card(child: ListTile(
+                isThreeLine: true,
+                leading: Icon(address['is_default'] == true ? Icons.home : Icons.location_on_outlined),
+                title: Row(children: [
+                  Expanded(child: Text(address['label']?.toString() ?? 'Address')),
+                  if (address['is_default'] == true) const Chip(label: Text('Default')),
+                ]),
+                subtitle: Text(
+                  (address['recipient_name'] ?? '').toString() + ' • ' +
+                  (address['phone'] ?? '').toString() + '\n' +
+                  (address['address_line1'] ?? '').toString() + ', ' +
+                  (address['city'] ?? '').toString() + ', ' +
+                  (address['state'] ?? '').toString() + ' - ' +
+                  (address['pincode'] ?? '').toString(),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'edit') await edit(address);
+                    if (value == 'default') await setDefault(address);
+                    if (value == 'delete') await deleteAddress(address);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'default', child: Text('Set default')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              )),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add another address')),
+          ],
+        ),
+    );
+  }
+}
+
+Future<void> _createCancellationRequest(BuildContext context,String orderId)async{
+ final reason=TextEditingController();
+ try{
+  final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Request Order Cancellation'),content:TextField(controller:reason,decoration:const InputDecoration(labelText:'Cancellation Reason')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Back')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Submit Request'))]));
+  if(ok!=true)return;if(reason.text.trim().isEmpty)throw Exception('Enter a cancellation reason.');
+  final u=Supabase.instance.client.auth.currentUser;if(u==null)throw Exception('Sign in required.');
+  await Supabase.instance.client.from('customer_order_cancellation_requests').insert({'order_id':orderId,'customer_id':u.id,'reason':reason.text.trim()});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cancellation Request Submitted For Admin Approval.')));
+ }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation Request Failed: $e')));}finally{reason.dispose();}
+}
+).hasMatch(pincode.text.trim()));
                     if (name.text.trim().isEmpty || !validPhone || line1.text.trim().isEmpty ||
-                        city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin) {
+                        city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin || countryCode.isEmpty) {
                       ScaffoldMessenger.of(dialogContext).showSnackBar(
                         const SnackBar(content: Text('Please enter valid contact and complete address.')),
                       );
