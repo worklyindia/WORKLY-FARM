@@ -110,52 +110,25 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     }
   }
 
-  Future<void> _prepareAndBook() async {
-    final weight = TextEditingController(), length = TextEditingController(), breadth = TextEditingController(), height = TextEditingController();
-    var quantityChecked = false, qualityChecked = false, packedChecked = false;
-    final formKey = GlobalKey<FormState>();
-    final accepted = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(builder: (context, setDialog) => AlertDialog(
-      title: const Text('Prepare Shipment'),
-      content: SizedBox(width: 420, child: SingleChildScrollView(child: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Pack the complete seller order first. Enter the actual outer parcel measurements after packing.'),
-        const SizedBox(height: 12),
-        for (final entry in [
-          ('Packed Weight (Kg)', weight),
-          ('Parcel Length (Cm)', length),
-          ('Parcel Width (Cm)', breadth),
-          ('Parcel Height (Cm)', height),
-        ]) Padding(padding: const EdgeInsets.only(bottom: 10), child: TextFormField(controller: entry.$2, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: entry.$1, border: const OutlineInputBorder()), validator: (v) { final n = double.tryParse((v ?? '').trim()); return n == null || n <= 0 ? 'Enter A Valid Value' : null; })),
-        CheckboxListTile(value: quantityChecked, onChanged: (v) => setDialog(() => quantityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product And Quantity Checked')),
-        CheckboxListTile(value: qualityChecked, onChanged: (v) => setDialog(() => qualityChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Product Quality Checked')),
-        CheckboxListTile(value: packedChecked, onChanged: (v) => setDialog(() => packedChecked = v ?? false), contentPadding: EdgeInsets.zero, title: const Text('Parcel Safely Packed And Sealed')),
-      ])))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () { if (formKey.currentState!.validate() && quantityChecked && qualityChecked && packedChecked) Navigator.pop(dialogContext, true); else if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete All Checks And Parcel Measurements.'))); }, child: const Text('Book Delivery')),
-      ],
-    )));
-    if (accepted != true) return;
+  Future<void> _requestPickup() async {
     setState(() => busy = true);
     try {
       final response = await db.functions.invoke('shiprocket-api', body: {
-        'action': 'create_shipment',
+        'action': 'request_pickup',
         'order_id': widget.fulfilment['order_id'].toString(),
         'seller_id': widget.sellerId,
-        'package_details': {
-          'weight_kg': double.parse(weight.text.trim()),
-          'length_cm': double.parse(length.text.trim()),
-          'breadth_cm': double.parse(breadth.text.trim()),
-          'height_cm': double.parse(height.text.trim()),
-        },
       });
-      if (response.status < 200 || response.status >= 300) throw Exception(_map(response.data)['error'] ?? 'Shipment Booking Failed');
+      if (response.status < 200 || response.status >= 300) throw Exception(_map(response.data)['error'] ?? 'Pickup Request Failed');
       final data = _map(response.data);
-      final shipments = data['shipments'] is List ? data['shipments'] as List : [];
-      if (shipments.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
-      if (mounted) setState(() => shipment = _map(shipments.first));
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Shipment Created. Pickup, Label And Manifest Requested.')));
+      final rows = data['shipments'] is List ? data['shipments'] as List : [];
+      if (rows.isEmpty || _map(rows.first)['error'] != null) throw Exception(rows.isEmpty ? 'Shipment Is Not Ready Yet.' : _map(rows.first)['error']);
+      if (mounted) setState(() {
+        final updated = _map(rows.first);
+        shipment = {...shipment, ...updated};
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup Request Submitted.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Booking Failed: $e')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pickup Request Failed: $e')));
     } finally { if (mounted) setState(() => busy = false); }
   }
 
@@ -188,11 +161,11 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
       if (!booked) Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Packing And Pickup Preparation', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        const Text('Pack all ordered products together for this seller. Measure the parcel after sealing it. These actual measurements are sent for shipment booking.'),
+        const Text('Delivery booking is created automatically from the shipping details saved in the product listings. Check the products, pack and seal the parcel, then confirm it is ready for courier pickup.'),
         const SizedBox(height: 10),
-        for (final label in ['Check Product And Quantity', 'Check Product Quality', 'Pack And Seal The Parcel', 'Measure Actual Packed Weight And Dimensions']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
+        for (final label in ['Check Product And Quantity', 'Check Product Quality', 'Pack And Seal The Parcel']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : _prepareAndBook, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Booking...' : 'Book Delivery & Request Pickup'))),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy || !booked ? null : _requestPickup, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Submitting...' : 'Ready For Pickup'))),
       ]))),
       if (booked) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Shipment And Pickup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
