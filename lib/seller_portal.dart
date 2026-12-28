@@ -861,44 +861,6 @@ class _AdminOrderCancellationsPageState extends State<AdminOrderCancellationsPag
  }
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Order Cancellations'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):rows.isEmpty?const Center(child:Text('No Pending Cancellation Requests')):ListView(padding:const EdgeInsets.all(14),children:rows.map((r){final o=r['order'] as Map? ?? {};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer ID: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Order Status: ${o['status']??'—'}'),Text('Payment: ${o['payment_method']??'—'} / ${o['payment_status']??'—'}'),Text('Order Total: ₹${o['subtotal']??'—'}'),const SizedBox(height:8),Row(children:[Expanded(child:OutlinedButton(onPressed:busy?null:()=>review(r,'rejected'),child:const Text('Reject'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>review(r,'approved'),child:const Text('Approve')))])])));}).toList()));
 }
-).hasMatch(pin.text.trim())){setState(()=>error='Enter a valid 6-digit delivery PIN code.');return;}
-    setState(() { loading=true; error=null; options=[]; summary=null; });
-    try{
-      final session=Supabase.instance.client.auth.currentSession;if(session==null)throw Exception('Sign in again to calculate delivery charges.');
-      final response=await Supabase.instance.client.functions.invoke('shiprocket-rate-quote',body:{'action':'seller_product_quote','product_id':widget.productId,'delivery_pincode':pin.text.trim(),'payment_method':'razorpay','weight_kg':widget.weight,'length_cm':widget.length,'breadth_cm':widget.breadth,'height_cm':widget.height,'package_type':widget.packageType});
-      final data=response.data is Map?Map<String,dynamic>.from(response.data as Map):<String,dynamic>{};
-      if(response.status<200||response.status>=300||data['error']!=null)throw Exception(data['error']?.toString()??'Could not calculate delivery rates.');
-      options=(data['couriers'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
-      summary=data;
-      if(options.isEmpty)throw Exception('No delivery service is available for this PIN-code route.');
-    }catch(e){error=e.toString();}
-    finally{if(mounted)setState(()=>loading=false);}
-  }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Delivery Charges & Services')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Live Delivery Rate Calculator',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
-    const SizedBox(height:6),const Text('Enter a destination PIN code to compare available courier services for this product. Rates are estimates and may change at booking.'),
-    const SizedBox(height:14),TextField(controller:pin,keyboardType:TextInputType.number,maxLength:6,decoration:const InputDecoration(labelText:'Delivery PIN Code',border:OutlineInputBorder(),counterText:'')),
-    const SizedBox(height:10),FilledButton.icon(onPressed:loading?null:calculate,icon:loading?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.calculate_outlined),label:Text(loading?'Calculating...':'Calculate Delivery Charges')),
-    if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
-    if(summary!=null)...[
-      const SizedBox(height:18),Text('Available Services • ${options.length}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-      Text('Pickup PIN: ${summary!['pickup_pincode']??'—'}  •  Destination PIN: ${summary!['delivery_pincode']??'—'}',style:Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height:8),
-      for(final item in options)Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Expanded(child:Text(item['courier_name']?.toString()??'Delivery Service',style:const TextStyle(fontWeight:FontWeight.w900))),Text('₹${(item['rate'] as num? ?? 0).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900))]),
-        const SizedBox(height:5),Wrap(spacing:12,runSpacing:6,children:[
-          Text('Estimated: ${item['etd']??'Not Provided'}'),
-          Text('Mode: ${item['mode']??'Standard'}'),
-          if(item['chargeable_weight']!=null)Text('Chargeable: ${item['chargeable_weight']} Kg'),
-          if(item['rating']!=null)Text('Rating: ${item['rating']}'),
-        ]),
-        if(item['cod_charges']!=null)Text('COD Charge: ₹${item['cod_charges']}'),
-        if(item['other_charges']!=null)Text('Other Charges: ₹${item['other_charges']}'),
-      ]))),
-    ],
-    const SizedBox(height:8),const Text('Final freight may vary after pickup scan, chargeable-weight verification, COD selection and courier billing. Seller settlement uses the verified delivery invoice.',style:TextStyle(fontSize:11)),
-  ]));
-}
 
 class SellerStoreSettingsPage extends StatefulWidget {
   const SellerStoreSettingsPage({super.key,required this.seller});
