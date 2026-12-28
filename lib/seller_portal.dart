@@ -636,6 +636,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   ...transactions.map((tx){final credit=tx['transaction_type']=='credit';return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(tx['description']?.toString()??'Wallet Transaction'),subtitle:Text('${ist(tx['created_at'])}'),trailing:Text('${credit?'+':'−'}${money(tx['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));}),
 ])));
 }
+}
 class AdminSellerWalletWithdrawalsPage extends StatefulWidget{const AdminSellerWalletWithdrawalsPage({super.key});@override State<AdminSellerWalletWithdrawalsPage> createState()=>_AdminSellerWalletWithdrawalsPageState();}
 class _AdminSellerWalletWithdrawalsPageState extends State<AdminSellerWalletWithdrawalsPage>{
  final db=Supabase.instance.client;bool loading=true,busy=false;String? error;List<Map<String,dynamic>> rows=[];
