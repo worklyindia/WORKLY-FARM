@@ -10,6 +10,21 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const base = "https://apiv2.shiprocket.in/v1/external";
 
+function etaHours(option: any): number {
+  const hours = Number(option?.etd_hours);
+  if (Number.isFinite(hours) && hours >= 0) return hours;
+  const etd = String(option?.etd ?? option?.estimated_delivery_days ?? "").trim().toLowerCase();
+  if (!etd) return Number.POSITIVE_INFINITY;
+  if (/\btoday\b|\bsame day\b/.test(etd)) return 0;
+  if (/\btomorrow\b/.test(etd)) return 24;
+  const match = etd.match(/(\d+(?:\.\d+)?)/);
+  if (match) return Number(match[1]) * (/hour|hr/.test(etd) ? 1 : 24);
+  const date = Date.parse(etd);
+  if (Number.isFinite(date)) return Math.max(0, (date - Date.now()) / 3600000);
+  return Number.POSITIVE_INFINITY;
+}
+
+
 async function getToken() {
   const email = Deno.env.get("SHIPROCKET_API_EMAIL");
   const password = Deno.env.get("SHIPROCKET_API_PASSWORD");
@@ -208,7 +223,7 @@ Deno.serve(async (req: Request) => {
           // Re-check live rates for this exact parcel and route at booking time.
           // Choose the lowest available service automatically; no seller speed setting is required.
           const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
-            Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge)
+            etaHours(a) - etaHours(b) || Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge)
           )[0];
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
