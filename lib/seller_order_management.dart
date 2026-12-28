@@ -141,9 +141,14 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       if (response.status < 200 || response.status >= 300) throw Exception(_map(response.data)['error'] ?? 'Pickup Request Failed');
       final data = _map(response.data);
       final rows = data['shipments'] is List ? data['shipments'] as List : [];
-      if (rows.isEmpty || _map(rows.first)['error'] != null) throw Exception(rows.isEmpty ? 'Shipment Is Not Ready Yet.' : _map(rows.first)['error']);
-      if (mounted) setState(() => shipments = rows.map((x) => _map(x)).toList());
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup Request Submitted.')));
+      if (rows.isEmpty) throw Exception('Shipment Is Not Ready Yet.');
+      final updatedRows = rows.map((x) => _map(x)).toList();
+      if (mounted) setState(() => shipments = updatedRows);
+      final failures = updatedRows.where((x) => x['error'] != null).toList();
+      if (failures.isNotEmpty) {
+        throw Exception('${failures.length} Parcel(s) Could Not Be Scheduled. Check Each Parcel Status And Retry.');
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Pickup Requests Submitted For All Parcels.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pickup Request Failed: $e')));
     } finally { if (mounted) setState(() => busy = false); }
@@ -152,15 +157,19 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
   @override Widget build(BuildContext context) {
     final o = _map(widget.fulfilment['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
     final items = o['order_items'] is List ? o['order_items'] as List : [];
-    final expectedParcels = items.fold<int>(0, (sum, raw) {
+    final sellerItems = items.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
+    final expectedParcels = sellerItems.fold<int>(0, (sum, raw) {
       final item = _map(raw);
       final quantity = (item['quantity'] as num?)?.toInt() ?? 0;
       return sum + (quantity > 0 ? quantity : 0);
     });
-    final bookedParcels = shipments.where((x) =>
-      (x['shipment_id'] != null && x['shipment_id'].toString().isNotEmpty) ||
-      (x['awb_code'] != null && x['awb_code'].toString().isNotEmpty)).length;
+    final bookedKeys = shipments.where((x) =>
+      x['shipment_id'] != null && x['shipment_id'].toString().isNotEmpty)
+      .map((x) => '${x['order_item_id']}:${x['unit_index']}').toSet();
+    final bookedParcels = bookedKeys.length;
     final allBooked = expectedParcels > 0 && bookedParcels >= expectedParcels;
+    final allPickupScheduled = allBooked && shipments.isNotEmpty && shipments.every((x) =>
+      (x['current_status']?.toString().toLowerCase().contains('pickup scheduled') ?? false));
     final id = widget.fulfilment['order_id'].toString();
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -187,9 +196,9 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         for (final label in ['Check Each Product Unit', 'Pack And Seal Every Unit Separately', 'Match Each Parcel With Its Own Label']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
         const SizedBox(height: 10),
         SizedBox(width: double.infinity, child: FilledButton.icon(
-          onPressed: busy ? null : (allBooked ? _requestPickup : _retryBooking),
-          icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined),
-          label: Text(busy ? 'Please Wait...' : (allBooked ? 'Confirm All Parcels Ready For Pickup' : 'Retry Missing Parcel Bookings')),
+          onPressed: busy || allPickupScheduled ? null : (allBooked ? _requestPickup : _retryBooking),
+          icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(allPickupScheduled ? Icons.check_circle_outline : Icons.local_shipping_outlined),
+          label: Text(busy ? 'Please Wait...' : (allPickupScheduled ? 'Pickup Requested For All Parcels' : (allBooked ? 'Confirm All Parcels Ready For Pickup' : 'Retry Missing Parcel Bookings'))),
         )),
       ]))),
       if (shipments.isNotEmpty) ...[
