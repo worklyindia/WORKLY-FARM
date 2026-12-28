@@ -96,7 +96,7 @@ Deno.serve(async(req)=>{
    orderId=rr.order_id;returnRequestId=rr.id;amount=Number(input.amount);
   }else if(orderRefundId){
    const {data:rr}=await admin.from("order_refund_requests").select("id,order_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
-   if(!rr||rr.status!=="received")return json({error:"Refund is blocked until the returned product is received and verified"},409);
+   if(!rr||rr.status!=="refund_pending")return json({error:"Refund is blocked until Shiprocket reverse delivery is received and admin-approved"},409);
    orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
   }else{
    const {data:cr}=await admin.from("customer_order_cancellation_requests").select("id,order_id,status").eq("id",cancellationId).maybeSingle();
