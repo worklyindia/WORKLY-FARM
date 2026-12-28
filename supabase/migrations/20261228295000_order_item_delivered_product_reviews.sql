@@ -6,7 +6,7 @@ do $ begin
     alter table public.product_reviews add constraint product_reviews_order_item_id_key unique(order_item_id);
   end if;
 end $;
-create or replace function public.validate_product_order_review() returns trigger language plpgsql security definer set search_path=''
+create or replace function public.validate_product_order_review() returns trigger language plpgsql set search_path=''
 as $$ declare v_product uuid;v_customer uuid;v_status text;begin
  if new.order_item_id is null then raise exception 'A delivered order item is required';end if;
  select oi.product_id,o.customer_id,o.status::text into v_product,v_customer,v_status from public.order_items oi join public.orders o on o.id=oi.order_id where oi.id=new.order_item_id;
