@@ -46,14 +46,15 @@ Deno.serve(async (req: Request) => {
     const { data: profile } = await db.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
     const isAdmin = profile?.role === "admin";
     const isSeller = profile?.role === "seller";
-    if (!isAdmin && !isSeller) return json({ error: "Seller or admin access required" }, 403);
-
+    const isCustomer = !isAdmin && !isSeller;
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
     const requestedSellerId = String(body.seller_id || "");
     if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
     if (action === "wallet_balance" && !isAdmin) return json({ error: "Admin access required" }, 403);
+    if (isCustomer && action !== "create_shipment") return json({ error: "Customer access is limited to automatic shipment creation for their own paid/COD order." }, 403);
+
     let authorizedSellerId = "";
     if (isSeller) {
       const { data: sellerProfile } = await db.from("seller_profiles").select("id").eq("user_id", authData.user.id).maybeSingle();
@@ -86,9 +87,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: order, error: orderError } = await db.from("orders")
-      .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,created_at")
+      .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,payment_status,status,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
+    if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
+    if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
+    if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
       .select("quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)")
@@ -144,13 +148,6 @@ Deno.serve(async (req: Request) => {
           throw new Error("Seller " + seller.store_name + " pickup contact/address is incomplete.");
         }
 
-        const packageInput = isSeller ? (body.package_details || {}) : {};
-        const enteredPackage = {
-          weight: Number(packageInput.weight_kg || 0),
-          length: Number(packageInput.length_cm || 0),
-          breadth: Number(packageInput.breadth_cm || 0),
-          height: Number(packageInput.height_cm || 0),
-        };
         const packageRows = sellerItems.map((item: any) => ({
           quantity: Number(item.quantity || 0),
           weight: Number(item.products?.shipping_weight_kg || 0),
@@ -158,8 +155,7 @@ Deno.serve(async (req: Request) => {
           breadth: Number(item.products?.shipping_breadth_cm || 0),
           height: Number(item.products?.shipping_height_cm || 0),
         }));
-        const enteredPackageValid = Object.values(enteredPackage).every((value) => Number.isFinite(value) && value > 0);
-        const incompletePackage = isSeller ? !enteredPackageValid : packageRows.some((row) =>
+        const incompletePackage = packageRows.some((row) =>
           !Number.isFinite(row.quantity) || row.quantity <= 0 ||
           !Number.isFinite(row.weight) || row.weight <= 0 ||
           !Number.isFinite(row.length) || row.length <= 0 ||
@@ -167,14 +163,15 @@ Deno.serve(async (req: Request) => {
           !Number.isFinite(row.height) || row.height <= 0
         );
         if (incompletePackage) {
-          throw new Error("One or more products are missing valid packed weight or parcel dimensions. Ask the seller to update the product shipping details before booking delivery.");
+          throw new Error("Delivery booking is waiting because a product is missing its shipping weight or packed dimensions. Update the product listing details before checkout.");
         }
-        // A seller's items are packed as one seller parcel: sum unit weights and
-        // conservatively use the largest entered outer dimensions for the booking.
-        const packageWeight = isSeller ? enteredPackage.weight : Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
-        const packageLength = isSeller ? enteredPackage.length : Math.max(...packageRows.map((row) => row.length));
-        const packageBreadth = isSeller ? enteredPackage.breadth : Math.max(...packageRows.map((row) => row.breadth));
-        const packageHeight = isSeller ? enteredPackage.height : Math.max(...packageRows.map((row) => row.height));
+        // Product dimensions are stored per packed unit. Combine all units into
+        // one conservative seller parcel: maximum footprint, stacked height,
+        // and summed actual shipping weight.
+        const packageWeight = Number(packageRows.reduce((sum, row) => sum + row.weight * row.quantity, 0).toFixed(3));
+        const packageLength = Math.max(...packageRows.map((row) => row.length));
+        const packageBreadth = Math.max(...packageRows.map((row) => row.breadth));
+        const packageHeight = Number(packageRows.reduce((sum, row) => sum + row.height * row.quantity, 0).toFixed(2));
 
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
@@ -184,7 +181,7 @@ Deno.serve(async (req: Request) => {
 
         const payload: Record<string, unknown> = {
           mode: "Surface",
-          request_pickup: true,
+          request_pickup: false,
           print_label: true,
           generate_manifest: true,
           order_id: shiprocketOrderRef,
@@ -272,7 +269,7 @@ Deno.serve(async (req: Request) => {
           label_url: shipmentData.label_url || null,
           manifest_url: shipmentData.manifest_url || null,
           current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
-          raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, entered_by: isSeller ? authData.user.id : "admin", entered_at: new Date().toISOString() } },
+          raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: packageWeight, length_cm: packageLength, breadth_cm: packageBreadth, height_cm: packageHeight, source: "product_listing_shipping_details", calculated_at: new Date().toISOString() } },
           updated_at: new Date().toISOString(),
         };
         const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
