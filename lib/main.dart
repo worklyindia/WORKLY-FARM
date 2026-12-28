@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'seller_levels.dart';
+import 'customer_levels.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -1939,6 +1940,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.person_outline,'View / Edit profile',_openProfile),
       _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
       _option(Icons.account_balance_wallet_outlined,'Wallet',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerWalletPage()))),
+      _option(Icons.workspace_premium_outlined,'Customer Trust & Level',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
