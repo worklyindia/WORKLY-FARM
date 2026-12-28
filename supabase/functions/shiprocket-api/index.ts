@@ -205,14 +205,15 @@ Deno.serve(async (req: Request) => {
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
           const selectedCourier = [...rateOptions].sort((a: any, b: any) => {
             if (speedPreference === "fast") {
-              const ah = Number(a.etd_hours ?? (a.etd ? Date.parse(a.etd) : NaN));
-              const bh = Number(b.etd_hours ?? (b.etd ? Date.parse(b.etd) : NaN));
+              const ah = Number(a.etd_hours ?? (a.etd ? (Date.parse(a.etd) || Number.parseFloat(String(a.etd))) : NaN));
+              const bh = Number(b.etd_hours ?? (b.etd ? (Date.parse(b.etd) || Number.parseFloat(String(b.etd))) : NaN));
               if (Number.isFinite(ah) && Number.isFinite(bh) && ah !== bh) return ah - bh;
             }
             return Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge);
           })[0];
           const payload: Record<string, unknown> = {
-            mode: "Surface",
+            mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
+            courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
             request_pickup: false,
             print_label: true,
             generate_manifest: true,
