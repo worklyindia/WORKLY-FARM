@@ -1,5 +1,6 @@
 -- Direct-to-source refunds: customers no longer receive refund credits in an in-app wallet.
 alter table public.refund_transactions
+  add column if not exists order_id uuid references public.orders(id) on delete restrict,
   add column if not exists order_refund_request_id uuid references public.order_refund_requests(id) on delete restrict,
   add column if not exists cancellation_request_id uuid references public.customer_order_cancellation_requests(id) on delete restrict;
 
