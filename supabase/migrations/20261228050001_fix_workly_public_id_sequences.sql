@@ -1,0 +1,3 @@
+-- Correct sequence positions: numeric suffix starts at character 8.
+select setval('public.workly_customer_id_seq',greatest(coalesce((select max((substring(customer_code from 8))::bigint) from public.profiles where customer_code ~ '^WM-CUS-[0-9]+$'),0),1),exists(select 1 from public.profiles where customer_code ~ '^WM-CUS-[0-9]+$'));
+select setval('public.workly_seller_id_seq',greatest(coalesce((select max((substring(seller_code from 8))::bigint) from public.seller_profiles where seller_code ~ '^WM-SEL-[0-9]+$'),0),1),exists(select 1 from public.seller_profiles where seller_code ~ '^WM-SEL-[0-9]+$'));
