@@ -122,3 +122,7 @@ begin
 end $$;
 revoke all on function public.finalize_razorpay_customer_refund(uuid) from public,anon,authenticated;
 grant execute on function public.finalize_razorpay_customer_refund(uuid) to service_role;
+
+-- Retire the legacy customer-wallet refund credit entry point.
+revoke all on function public.admin_credit_customer_return_refund(uuid,numeric,text) from public,anon,authenticated;
+revoke all on function public.request_customer_wallet_withdrawal(uuid,numeric) from public,anon,authenticated;
