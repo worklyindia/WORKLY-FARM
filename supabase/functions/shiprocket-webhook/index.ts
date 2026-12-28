@@ -28,7 +28,9 @@ async function syncNdr(payload:any,db:any,shipmentId:string) {
  if(error)throw error;
  // Candidate classification is for triage only. No trust event is created here.
 }
-Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null;\n const markAudit=async(patch:Record<string,unknown>)=>{if(auditDb&&auditId){const {error}=await auditDb.from("shiprocket_webhook_events").update(patch).eq("id",auditId);if(error)console.error("shiprocket audit update failed",error);}};
+Deno.serve(async(req:Request)=>{
+ let auditDb:any=null,auditId:string|null=null;
+ const markAudit=async(patch:Record<string,unknown>)=>{if(auditDb&&auditId){const {error}=await auditDb.from("shiprocket_webhook_events").update(patch).eq("id",auditId);if(error)console.error("shiprocket audit update failed",error);}};
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  try{
   const expected=Deno.env.get("SHIPROCKET_WEBHOOK_TOKEN"),supplied=req.headers.get("x-api-key");if(!expected||!supplied||supplied!==expected)return json({error:"Unauthorized"},401);
@@ -45,7 +47,8 @@ Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null
    event_fingerprint:fingerprint,event_type:eventType,event_status:"received",awb_code:awb||null,status_text:status||null,event_time:auditEventTime,payload,source:"shiprocket_webhook"
   },{onConflict:"event_fingerprint",ignoreDuplicates:false}).select("id").single();
   if(auditInsertError)throw auditInsertError;
-  auditId=auditRow.id;\n  if(!awb||!status){await markAudit({event_status:"processed",matched:false,processed_at:new Date().toISOString(),error_message:!awb?"Webhook Payload Has No AWB":"Webhook Payload Has No Status"});return json({received:true,matched:false,logged:true,reason:!awb?"missing_awb":"missing_status"});}
+  auditId=auditRow.id;
+  if(!awb||!status){await markAudit({event_status:"processed",matched:false,processed_at:new Date().toISOString(),error_message:!awb?"Webhook Payload Has No AWB":"Webhook Payload Has No Status"});return json({received:true,matched:false,logged:true,reason:!awb?"missing_awb":"missing_status"});}
   const {data:shipment,error:lookup}=await db.from("shiprocket_shipments").select("id,order_id,shipment_id,delivery_charge").eq("awb_code",awb).maybeSingle();if(lookup)throw lookup;
   if(!shipment){
    const {data:returnShipment,error:returnLookup}=await db.from("shiprocket_returns").select("id").eq("awb_code",awb).maybeSingle();
@@ -72,7 +75,8 @@ Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null
      if(orError)throw orError;
     }
    }
-   await markAudit({event_status:"processed",matched:true,return_id:returnShipment.id,order_id:returnRow.order_id,processed_at:new Date().toISOString()});\n   return json({received:true,matched:true,reverse_pickup:true,return_received:reverseDelivered,logged:true});
+   await markAudit({event_status:"processed",matched:true,return_id:returnShipment.id,order_id:returnRow.order_id,processed_at:new Date().toISOString()});
+   return json({received:true,matched:true,reverse_pickup:true,return_received:reverseDelivered,logged:true});
   }
   const timeText=payload.current_timestamp||payload.event_time||null,eventTime=timeText&&!Number.isNaN(Date.parse(timeText))?new Date(timeText).toISOString():null,location=String(payload.location||payload.current_location||"").trim()||null,remarks=String(payload.remarks||payload.activity||"").trim()||null,statusId=Number(payload.shipment_status_id||payload.current_status_id||0)||null;
   const {error:eventError}=await db.from("shiprocket_tracking_events").upsert({shipment_id:shipment.id,awb_code:awb,status,status_id:statusId,event_time:eventTime,location,remarks,payload},{onConflict:"awb_code,status,event_time,location",ignoreDuplicates:true});if(eventError)throw eventError;
@@ -91,6 +95,7 @@ Deno.serve(async(req:Request)=>{\n let auditDb:any=null,auditId:string|null=null
   }else if(norm.includes("transit")||norm.includes("pickup")||norm.includes("picked")||norm.includes("out for delivery")||norm.includes("reached")||norm==="shipped"||norm==="in transit"){
    const {error}=await db.from("orders").update({status:"shipped"}).eq("id",shipment.order_id);if(error)throw error;
   }
-  await markAudit({event_status:"processed",matched:true,shipment_id:shipment.id,order_id:shipment.order_id,processed_at:new Date().toISOString()});\n  return json({received:true,matched:true,logged:true});
+  await markAudit({event_status:"processed",matched:true,shipment_id:shipment.id,order_id:shipment.order_id,processed_at:new Date().toISOString()});
+  return json({received:true,matched:true,logged:true});
  }catch(e){console.error("shiprocket-webhook",e);await markAudit({event_status:"failed",error_message:e instanceof Error?e.message:"Webhook processing failed",processed_at:new Date().toISOString()});return json({error:e instanceof Error?e.message:"Webhook processing failed"},500);}
 });
