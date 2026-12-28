@@ -1309,17 +1309,14 @@ class _CartPageState extends State<_CartPage> {
       final rateResponse=await http.post(Uri.parse('$supabaseUrl/functions/v1/shiprocket-rate-quote'),headers:{'Authorization':'Bearer ${session.accessToken}','apikey':supabasePublishableKey,'Content-Type':'application/json'},body:jsonEncode({'delivery_pincode':snapshot['pincode'],'payment_method':result['payment']}));
       final rateBody=jsonDecode(rateResponse.body) as Map<String,dynamic>;
       if(rateResponse.statusCode<200||rateResponse.statusCode>=300)throw Exception(rateBody['error']?.toString()??'Could not calculate delivery charge.');
-      final customerFee=(rateBody['customer_delivery_fee'] as num? ?? 0).toDouble();
-      final sellerFee=(rateBody['seller_delivery_estimate'] as num? ?? 0).toDouble();
       final rates=rateBody['rates'] is List?rateBody['rates'] as List:[];
       final subtotal=rows.fold<double>(0,(sum,row){final p=row['products'] is Map?row['products'] as Map:{};return sum+(((p['price'] as num? ?? 0)*(row['quantity'] as num? ?? 0)).toDouble());});
-      final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delivery Charges'),content:SizedBox(width:420,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        for(final item in rates)if(item is Map)Padding(padding:const EdgeInsets.only(bottom:9),child:Text('${item['store_name']??'Seller'} • ${item['delivery_payer']=='customer'?'Customer Pays':'Seller Pays'}\n₹${((item['estimated_charge'] as num?)??0).toStringAsFixed(2)} • ${item['courier']??'Delivery Partner'}',style:const TextStyle(fontSize:13))),
+      final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Free Delivery'),content:SizedBox(width:420,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        for(final item in rates)if(item is Map)Padding(padding:const EdgeInsets.only(bottom:9),child:Text('${item['store_name']??'Seller'} • Free Delivery',style:const TextStyle(fontSize:13))),
         const Divider(),Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
-        Text('Delivery Charge: ₹${customerFee.toStringAsFixed(2)}'),
-        if(sellerFee>0)Text('Seller-Paid Delivery (Not Added To Your Bill): ₹${sellerFee.toStringAsFixed(2)}'),
-        const SizedBox(height:8),Text('You Pay: ₹${(subtotal+customerFee).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-        const SizedBox(height:6),const Text('Rates Are Estimated And Valid For 10 Minutes.',style:TextStyle(fontSize:11)),
+        const Text('Delivery Charge: FREE',style:TextStyle(fontWeight:FontWeight.w700)),
+        const SizedBox(height:8),Text('You Pay: ₹${subtotal.toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:6),const Text('Delivery Charges Are Paid By The Seller.',style:TextStyle(fontSize:11)),
       ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm Order'))]));
       if(accepted!=true)return;
       final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
@@ -1774,7 +1771,7 @@ class _OrderDetailsPage extends StatelessWidget {
       ])),
       _section(context,'Price Details',Column(children:[
         _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),
-        _line(context,'Delivery Charge','₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
+        _line(context,'Delivery Charge',((order['delivery_fee'] as num?)??0)<=0?'FREE':'₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
