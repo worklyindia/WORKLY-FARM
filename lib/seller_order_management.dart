@@ -176,6 +176,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final allPickupScheduled = allBooked && shipments.isNotEmpty && shipments.every((x) =>
       x['pickup_status'] == 'scheduled' ||
       (x['pickup_status'] == null && (x['current_status']?.toString().toLowerCase().contains('pickup scheduled') ?? false)));
+    final pickupFailed = shipments.any((x) => x['pickup_status'] == 'failed' || x['pickup_error'] != null);
     final id = widget.fulfilment['order_id'].toString();
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -204,7 +205,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: busy || allPickupScheduled ? null : (allBooked ? _requestPickup : _retryBooking),
           icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(allPickupScheduled ? Icons.check_circle_outline : Icons.local_shipping_outlined),
-          label: Text(busy ? 'Please Wait...' : (allPickupScheduled ? 'Pickup Requested For All Parcels' : (allBooked ? 'Confirm All Parcels Ready For Pickup' : 'Retry Missing Parcel Bookings'))),
+          label: Text(busy ? 'Please Wait...' : (allPickupScheduled ? 'Pickup Requested For All Parcels' : (allBooked ? (pickupFailed ? 'Retry Failed Pickup' : 'Confirm All Parcels Ready For Pickup') : 'Retry Missing Parcel Bookings'))),
         )),
       ]))),
       if (shipments.isNotEmpty) ...[
