@@ -43,9 +43,15 @@ Deno.serve(async(req:Request)=>{
   const fingerprintInput=JSON.stringify({awb,payload_event:eventType,event_time:auditEventTime,status:status,location:payload.location||payload.current_location||null,return_order_id:payload.order_id||null});
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(fingerprintInput));
   const fingerprint=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
-  const {data:auditRow,error:auditInsertError}=await db.from("shiprocket_webhook_events").upsert({
+  const {data:existingAudit,error:existingAuditError}=await db.from("shiprocket_webhook_events").select("id,duplicate_count").eq("event_fingerprint",fingerprint).maybeSingle();
+  if(existingAuditError)throw existingAuditError;
+  if(existingAudit){
+   await db.from("shiprocket_webhook_events").update({duplicate_count:Number(existingAudit.duplicate_count||0)+1,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
+   return json({received:true,duplicate:true,logged:true});
+  }
+  const {data:auditRow,error:auditInsertError}=await db.from("shiprocket_webhook_events").insert({
    event_fingerprint:fingerprint,event_type:eventType,event_status:"received",awb_code:awb||null,status_text:status||null,event_time:auditEventTime,payload,source:"shiprocket_webhook"
-  },{onConflict:"event_fingerprint",ignoreDuplicates:false}).select("id").single();
+  }).select("id").single();
   if(auditInsertError)throw auditInsertError;
   auditId=auditRow.id;
   if(!awb||!status){await markAudit({event_status:"processed",matched:false,processed_at:new Date().toISOString(),error_message:!awb?"Webhook Payload Has No AWB":"Webhook Payload Has No Status"});return json({received:true,matched:false,logged:true,reason:!awb?"missing_awb":"missing_status"});}
