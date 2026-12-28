@@ -106,7 +106,7 @@ Deno.serve(async(req)=>{
    amount=Number(o?.total_amount??(Number(o?.subtotal??0)+Number(o?.delivery_fee??0)));
   }
   if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
-  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).eq("status","captured").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).in("status",["captured","partially_refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(!tx?.provider_payment_id)return json({error:"No captured Razorpay payment found"},409);
   const {data:prior}=await admin.from("refund_transactions").select("amount,status").eq("payment_transaction_id",tx.id).in("status",["pending","processed"]);
   const already=(prior??[]).reduce((sum:any,row:any)=>sum+Number(row.amount),0);
