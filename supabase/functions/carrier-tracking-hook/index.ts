@@ -50,6 +50,18 @@ Deno.serve(async(req:Request)=>{
   const deliveryCharge:number|null=null;
   const {error:updateError}=await db.from("shiprocket_shipments").update({current_status:status,current_status_id:statusId,raw_tracking:payload,etd:payload.etd&&!Number.isNaN(Date.parse(payload.etd))?new Date(payload.etd).toISOString():null,...(deliveryCharge===null?{}:{delivery_charge:deliveryCharge}),updated_at:new Date().toISOString()}).eq("id",shipment.id);if(updateError)throw updateError;
   const norm=status.toLowerCase();
+  // Mirror carrier-confirmed shipment progress into the seller's read-only order view.
+  const sellerFulfilmentStatus =
+    ["delivered","delivery completed","successfully delivered"].includes(norm) ? "delivered" :
+    (norm.includes("transit") || norm.includes("pickup") || norm.includes("picked") || norm.includes("out for delivery") || norm.includes("reached") || norm === "shipped" || norm === "in transit") ? "shipped" :
+    norm.includes("cancelled") || norm.includes("canceled") ? "cancelled" : null;
+  if (sellerFulfilmentStatus) {
+    const { error: fulfilmentSyncError } = await db
+      .from("seller_order_fulfillments")
+      .update({ status: sellerFulfilmentStatus, updated_at: new Date().toISOString() })
+      .eq("order_id", shipment.order_id);
+    if (fulfilmentSyncError) throw fulfilmentSyncError;
+  }
   const scanText=Array.isArray(payload.scans)?payload.scans.map((scan:any)=>String(scan.activity||scan["sr-status-label"]||scan.status||"")).join(" ").toLowerCase():"";
   if(norm.includes("undelivered")||norm==="ndr"||norm.includes("non delivery")||scanText.includes("undelivered")||scanText.includes("non delivery")||scanText.includes("ndr"))await syncNdr(payload,db,shipment.id);
   if(["delivered","delivery completed","successfully delivered"].includes(norm)){
