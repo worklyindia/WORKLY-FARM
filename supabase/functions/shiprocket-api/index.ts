@@ -130,8 +130,8 @@ Deno.serve(async (req: Request) => {
     const { data: customerAuth } = await db.auth.admin.getUserById(order.customer_id);
     const address = order.delivery_address || {};
     const destinationCountry = String(address.country_code || "IN").toUpperCase();
-    if (destinationCountry !== "IN" && action === "create_shipment") {
-      return json({ error: "International delivery quote is available, but international shipment booking is not enabled until Shiprocket X account access, export compliance details and international payment activation are verified. No domestic shipment was created." }, 409);
+    if (destinationCountry !== "IN") {
+      return json({ error: "Workly Farm currently supports deliveries within India only. International delivery will be enabled in a later phase. No shipment action was performed." }, 409);
     }
     const missing = ["name", "phone", "address", "state", "pincode"]
       .filter((key) => !String(address[key] || "").trim());
