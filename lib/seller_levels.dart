@@ -94,7 +94,7 @@ class _SellerPerformanceContent extends StatelessWidget {
       ('Customer Rating', _n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', Icons.star_outline),
       ('Total Reviews', _n(stats['review_count']).toString(), Icons.rate_review_outlined),
       ('Listed Products', _n(stats['product_count']).toString(), Icons.inventory_2_outlined),
-      ('Seller Since', since == null ? 'Not Available' : '${_since.day.toString().padLeft(2,'0')}/${_since.month.toString().padLeft(2,'0')}/${_since.year}', Icons.calendar_month_outlined),
+      ('Seller Since', since == null ? 'Not Available' : '${since.day.toString().padLeft(2,'0')}/${since.month.toString().padLeft(2,'0')}/${since.year}', Icons.calendar_month_outlined),
     ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
