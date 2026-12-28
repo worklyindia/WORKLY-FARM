@@ -97,481 +97,6 @@ Future<String> _getCustomerCountryCode() async {
   return 'IN';
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-String _formatProductPrice(num value) {
-  final whole=value.roundToDouble()==value.toDouble();
-  return whole?'₹${value.toStringAsFixed(0)}':'₹${value.toStringAsFixed(2)}';
-}
-
-
-
-
-
-
-
-
-
-
-
-
-double? _averageReviewRating(dynamic raw) { if(raw is! List||raw.isEmpty)return null; final v=raw.whereType<Map>().map((r)=>(r['rating'] as num?)?.toDouble()).whereType<double>().toList();return v.isEmpty?null:v.reduce((a,b)=>a+b)/v.length; }
-int _compareProductRatings(FarmProduct a,FarmProduct b){final r=b.ratingAverage.compareTo(a.ratingAverage);return r!=0?r:b.reviewCount.compareTo(a.reviewCount);}
-
-
-
-String _emojiFor(String category) {
-  switch (category.toLowerCase()) {
-    case 'grains': return '🌾';
-    case 'pulses': return '🫘';
-    case 'fruits': return '🍎';
-    case 'vegetables': return '🥬';
-    case 'oilseeds': return '🥜';
-    case 'spices': return '🌶️';
-    default: return '🌱';
-  }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-// Kept as a dedicated tracking screen for order-detail navigation.
-// ignore: unused_element
-
-
-class _AccountPage extends StatelessWidget {
-  const _AccountPage({required this.onSignIn,required this.onOrdersTap});
-  final VoidCallback onSignIn;
-  final VoidCallback onOrdersTap;
-  @override Widget build(BuildContext context) {
-    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
-    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
-      const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
-      const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
-      const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
-    ]))));
-    return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
-  }
-}
-class _MoreAccountHub extends StatefulWidget {
-  const _MoreAccountHub({required this.user,required this.onOrdersTap});
-  final User user;
-  final VoidCallback onOrdersTap;
-  @override State<_MoreAccountHub> createState()=>_MoreAccountHubState();
-}
-class _MoreAccountHubState extends State<_MoreAccountHub>{
-  Map<String,dynamic>? profile;bool loading=true;
-  @override void initState(){super.initState();_load();}
-  Future<void> _load()async{try{profile=await Supabase.instance.client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',widget.user.id).maybeSingle();}catch(_){}if(mounted)setState(()=>loading=false);}
-  Future<void> _openProfile()async{await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _ProfileDetailsPage()));await _load();}
-  Widget _option(IconData icon,String label,VoidCallback tap)=>Card(margin:const EdgeInsets.only(bottom:9),clipBehavior:Clip.antiAlias,child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:4),leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)),trailing:const Icon(Icons.chevron_right),onTap:tap));
-  @override Widget build(BuildContext context){
-    final name=(profile?['full_name']??widget.user.userMetadata?['full_name']??'').toString();
-    final avatar=(profile?['avatar_url']??widget.user.userMetadata?['avatar_url']??widget.user.userMetadata?['picture'])?.toString();
-    final isOwner=widget.user.email?.toLowerCase()=='gohilvishal7600@gmail.com'&&profile?['role']=='admin';
-    return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[
-        CircleAvatar(radius:29,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:30):null),
-        const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(loading?'Loading profile…':(name.isEmpty?'Your profile':name),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-          const SizedBox(height:3),Text(widget.user.email??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
-        ])),
-      ]))),
-      const SizedBox(height:12),
-      _option(Icons.person_outline,'View / Edit profile',_openProfile),
-      _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
-      _option(Icons.insights_outlined,'Performance',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
-      _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
-      _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
-      if(isOwner)...[
-        _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
-      ],
-      const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
-    ]));
-  }
-}
-class _ProfileDetailsPage extends StatefulWidget {
-  const _ProfileDetailsPage();
-  @override State<_ProfileDetailsPage> createState()=>_ProfileDetailsPageState();
-}
-class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
-  final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false,uploadingAvatar=false;String? error,avatarUrl,customerCode;
-  @override void initState(){super.initState();_load();}
-  @override void dispose(){name.dispose();phone.dispose();super.dispose();}
-  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=row?['avatar_url']?.toString();customerCode=row?['customer_code']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
-  Future<void> _pickAvatar()async{
-    final user=Supabase.instance.client.auth.currentUser;if(user==null)return;
-    try{
-      final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,maxHeight:1200);
-      if(picked==null)return;
-      setState(()=>uploadingAvatar=true);
-      final bytes=await picked.readAsBytes();
-      final ext=picked.name.toLowerCase().endsWith('.png')?'png':picked.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
-      final path='${user.id}/avatar.$ext';
-      final contentType=ext=='png'?'image/png':ext=='webp'?'image/webp':'image/jpeg';
-      await Supabase.instance.client.storage.from('profile-avatars').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:contentType,upsert:true));
-      final url=Supabase.instance.client.storage.from('profile-avatars').getPublicUrl(path);
-      await Supabase.instance.client.from('profiles').update({'avatar_url':'$url?v=${DateTime.now().millisecondsSinceEpoch}','updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);
-      if(mounted)setState(()=>avatarUrl='$url?v=${DateTime.now().millisecondsSinceEpoch}');
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile photo upload failed: $e')));}
-    finally{if(mounted)setState(()=>uploadingAvatar=false);}
-  }
-  Widget _profileValue(String label,String value)=>Padding(padding:const EdgeInsets.only(bottom:14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
-    const SizedBox(height:4),Text(value.isEmpty?'Not added':value,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
-  ]));
-  Future<void> _save()async{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;setState(()=>saving=true);try{await Supabase.instance.client.from('profiles').update({'full_name':name.text.trim(),'phone':phone.text.trim(),'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile updated successfully.')));Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}}
-  @override Widget build(BuildContext context){final user=Supabase.instance.client.auth.currentUser;return Scaffold(appBar:AppBar(title:const Text('Profile details')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[
-    Center(child:Column(children:[
-      CircleAvatar(radius:48,backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?Text((name.text.isEmpty?(user?.email??'U').substring(0,1):name.text.substring(0,1)).toUpperCase(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w800)):null),
-    ])),
-    const SizedBox(height:18),Text('Email',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),const SizedBox(height:5),Text(user?.email??'—',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)),
-    const SizedBox(height:18),
-    if(!editing)...[
-      _profileValue('Customer ID',customerCode??'Not Assigned'),
-      _profileValue('Full name',name.text),
-      _profileValue('Phone number',phone.text.isEmpty?'Not added':phone.text),
-      const SizedBox(height:20),
-      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.edit_outlined),label:const Text('Edit profile'))),
-      const SizedBox(height:8),
-      TextButton.icon(onPressed:uploadingAvatar?null:_pickAvatar,icon:uploadingAvatar?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_a_photo_outlined),label:Text(uploadingAvatar?'Uploading photo…':(avatarUrl==null||avatarUrl!.isEmpty?'Add profile photo':'Change profile photo'))),
-    ]else...[
-      TextField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder())),
-      const SizedBox(height:12),
-      TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',border:OutlineInputBorder())),
-      if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
-      const SizedBox(height:20),
-      Row(children:[
-        Expanded(child:OutlinedButton(onPressed:saving?null:()=>setState(()=>editing=false),child:const Text('Cancel'))),
-        const SizedBox(width:10),
-        Expanded(child:FilledButton.icon(onPressed:saving||error!=null?null:_save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving…':'Save changes'))),
-      ]),
-    ],
-  ]));}
-}
-class CategoryProductsPage extends StatelessWidget {
-  const CategoryProductsPage({super.key,required this.category,required this.products,required this.onAdd});
-  final String category;final List<FarmProduct> products;final Future<void> Function(FarmProduct) onAdd;
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(category)),body:products.isEmpty?const Center(child:Text('No products in this category yet.')):GridView.builder(
-    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),itemCount:products.length,
-    itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
-      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
-      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Expanded(child:Stack(children:[
-          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
-          Positioned(top:3,right:3,child:_ProductFavoriteButton(product:p)),
-        ])),
-        Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
-          if(p.sellerName!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:4,bottom:3),child:Row(children:[
-            CircleAvatar(radius:9,backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:11)),
-            const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
-          ])),
-          const SizedBox(height:4),
-          _ProductPriceBlock(product:p,compact:true),
-          const SizedBox(height:6),
-          _ProductRatingInline(product:p),
-        ])),
-      ]),
-    ));},
-  ));
-}
-
-class _EmptyPage extends StatelessWidget {
-  const _EmptyPage({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 54, color: const Color(0xFF176B3A)),
-        const SizedBox(height: 14),
-        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 6),
-        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ]),
-    ),
-  );
-}
-
-
-class _CustomerAddressesPage extends StatefulWidget {
-  const _CustomerAddressesPage();
-  @override State<_CustomerAddressesPage> createState()=>_CustomerAddressesPageState();
-}
-class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
-  final db = Supabase.instance.client;
-  bool loading = true;
-  List<Map<String, dynamic>> rows = [];
-
-  @override
-  void initState() { super.initState(); load(); }
-
-  Future<void> load() async {
-    try {
-      final user = db.auth.currentUser!;
-      final result = await db.from('customer_addresses').select('*')
-          .eq('user_id', user.id).order('is_default', ascending: false).order('created_at', ascending: false);
-      if (mounted) setState(() => rows = List<Map<String, dynamic>>.from(result));
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address load failed: $error')));
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> edit([Map<String, dynamic>? row]) async {
-    final label = TextEditingController(text: row?['label']?.toString() ?? 'Home');
-    final name = TextEditingController(text: row?['recipient_name']?.toString() ?? '');
-    final phone = TextEditingController(text: row?['phone']?.toString() ?? '');
-    final line1 = TextEditingController(text: row?['address_line1']?.toString() ?? '');
-    final line2 = TextEditingController(text: row?['address_line2']?.toString() ?? '');
-    final landmark = TextEditingController(text: row?['landmark']?.toString() ?? '');
-    final city = TextEditingController(text: row?['city']?.toString() ?? '');
-    final district = TextEditingController(text: row?['district']?.toString() ?? '');
-    final state = TextEditingController(text: row?['state']?.toString() ?? '');
-    final pincode = TextEditingController(text: row?['pincode']?.toString() ?? '');
-    const countryName = 'India';
-    const countryCode = 'IN';
-    const phoneCountryCode = '91';
-    bool isDefault = row?['is_default'] == true || rows.isEmpty;
-
-    try {
-      final saved = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            final fields = <(String, TextEditingController)>[
-              ('Label (Home / Work)', label), ('Full name', name),
-              ('Mobile Number (Without Country Code)', phone),
-              ('House / Street / Village', line1), ('Area / Address Line 2', line2),
-              ('Landmark', landmark), ('City', city), ('District / Region', district),
-              ('State / Province', state), ('Postal / ZIP Code', pincode),
-            ];
-            return AlertDialog(
-              title: Text(row == null ? 'Add address' : 'Edit address'),
-              content: SizedBox(
-                width: 440,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const InputDecorator(
-                        decoration: InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
-                        child: Text('India (+91)'),
-                      ),
-                      const SizedBox(height: 10),
-                      for (final field in fields)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: TextField(
-                            controller: field.$2,
-                            keyboardType: field.$1.contains('Mobile') || field.$1.contains('PIN')
-                                ? TextInputType.phone : TextInputType.text,
-                            decoration: InputDecoration(labelText: field.$1, border: const OutlineInputBorder()),
-                          ),
-                        ),
-                      CheckboxListTile(
-                        value: isDefault,
-                        onChanged: (value) => setDialogState(() => isDefault = value ?? false),
-                        title: const Text('Make default address'),
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-                FilledButton(
-                  onPressed: () {
-                    final validPhone = RegExp(r'^[0-9]{10}$').hasMatch(phone.text.trim());
-                    final validPin = RegExp(r'^[0-9]{6}$').hasMatch(pincode.text.trim());
-                    if (name.text.trim().isEmpty || !validPhone || line1.text.trim().isEmpty ||
-                        city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin) {
-                      ScaffoldMessenger.of(dialogContext).showSnackBar(
-                        const SnackBar(content: Text('Please Enter A Valid 10-Digit Mobile Number And Complete Address With 6-Digit PIN.')),
-                      );
-                      return;
-                    }
-                    Navigator.pop(dialogContext, true);
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
-        ),
-      );
-
-      if (saved != true || !mounted) return;
-      final user = db.auth.currentUser!;
-      if (isDefault) await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
-      final values = <String, dynamic>{
-        'label': label.text.trim().isEmpty ? 'Home' : label.text.trim(),
-        'recipient_name': name.text.trim(), 'phone': phone.text.trim(),
-        'address_line1': line1.text.trim(), 'address_line2': line2.text.trim(),
-        'landmark': landmark.text.trim(), 'city': city.text.trim(), 'district': district.text.trim(),
-        'state': state.text.trim(), 'pincode': pincode.text.trim(),
-        'country_name': countryName, 'country_code': countryCode,
-        'phone_country_code': phoneCountryCode, 'is_default': isDefault,
-        'updated_at': DateTime.now().toIso8601String(),
-      };
-      if (row == null) {
-        await db.from('customer_addresses').insert({...values, 'user_id': user.id});
-      } else {
-        await db.from('customer_addresses').update(values).eq('id', row['id']).eq('user_id', user.id);
-      }
-      await load();
-    } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address save failed: $error')));
-    } finally {
-      for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pincode]) {
-        controller.dispose();
-      }
-    }
-  }
-
-  Future<void> setDefault(Map<String, dynamic> row) async {
-    final user = db.auth.currentUser!;
-    await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
-    await db.from('customer_addresses').update({'is_default': true}).eq('id', row['id']).eq('user_id', user.id);
-    await load();
-  }
-
-  Future<void> deleteAddress(Map<String, dynamic> row) async {
-    final user = db.auth.currentUser!;
-    await db.from('customer_addresses').delete().eq('id', row['id']).eq('user_id', user.id);
-    await load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Manage Addresses'), actions: [
-        IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_outlined)),
-      ]),
-      body: loading ? const Center(child: CircularProgressIndicator()) :
-        rows.isEmpty ? Center(child: FilledButton.icon(
-          onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add delivery address'),
-        )) : ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            for (final address in rows)
-              Card(child: ListTile(
-                isThreeLine: true,
-                leading: Icon(address['is_default'] == true ? Icons.home : Icons.location_on_outlined),
-                title: Row(children: [
-                  Expanded(child: Text(address['label']?.toString() ?? 'Address')),
-                  if (address['is_default'] == true) const Chip(label: Text('Default')),
-                ]),
-                subtitle: Text(
-                  (address['recipient_name'] ?? '').toString() + ' • ' +
-                  (address['phone'] ?? '').toString() + '\n' +
-                  (address['address_line1'] ?? '').toString() + ', ' +
-                  (address['city'] ?? '').toString() + ', ' +
-                  (address['state'] ?? '').toString() + ' - ' +
-                  (address['pincode'] ?? '').toString() + ', ' +
-                  (address['country_name'] ?? 'India').toString(),
-                ),
-                trailing: PopupMenuButton<String>(
-                  onSelected: (value) async {
-                    if (value == 'edit') await edit(address);
-                    if (value == 'default') await setDefault(address);
-                    if (value == 'delete') await deleteAddress(address);
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Edit')),
-                    PopupMenuItem(value: 'default', child: Text('Set default')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
-                  ],
-                ),
-              )),
-            const SizedBox(height: 10),
-            FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add another address')),
-          ],
-        ),
-    );
-  }
-}
-
-
-Future<void> _createCancellationRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  try {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Request Order Cancellation'),
-        content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Cancellation Reason')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (reason.text.trim().isEmpty) throw Exception('Enter A Cancellation Reason.');
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) throw Exception('Sign In Required.');
-    await Supabase.instance.client.from('customer_order_cancellation_requests').insert({
-      'order_id': orderId, 'customer_id': user.id, 'reason': reason.text.trim(),
-    });
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cancellation Request Submitted For Admin Approval.')),
-    );
-  } catch (error) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cancellation Request Failed: $error')),
-    );
-  } finally {
-    reason.dispose();
-  }
-}
-
 class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
@@ -586,8 +111,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(!mounted)return;
     setState(()=>loading=true);
     final prefs=await SharedPreferences.getInstance();
-    // Render the last real server snapshot immediately when offline or while refreshing.
-    final cachedProducts=prefs.getString('workly_mart_products_v1');
+    final countryCode=await _getCustomerCountryCode();
+    // Keep offline catalogue snapshots isolated by the customer's delivery country.
+    final productCacheKey='workly_products_country_$countryCode';
+    final cachedProducts=prefs.getString(productCacheKey);
     final cachedCategories=prefs.getString('workly_mart_categories_v1');
     if(cachedProducts!=null){
       try{final decoded=jsonDecode(cachedProducts) as List;products=decoded.map((e)=>FarmProduct.fromMap(Map<String,dynamic>.from(e))).toList();}catch(_){ }
@@ -599,11 +126,11 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
     try{
       final db=Supabase.instance.client;
-      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
+      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).eq('seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
       final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
       final freshProducts=rows.map((r)=>FarmProduct.fromMap(r)).toList()..sort(_compareProductRatings);
       final freshCategories=List<Map<String,dynamic>>.from(cats);
-      await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
+      await prefs.setString(productCacheKey,jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
       if(mounted)setState(()=>products=freshProducts);
       if(mounted)setState(()=>categoryRows=freshCategories);
@@ -878,9 +405,10 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
   Future<List<FarmProduct>> _load()async{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null)return [];
+    final countryCode=await _getCustomerCountryCode();
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url),product_reviews(rating))')
-      .eq('user_id',user.id).order('created_at',ascending:false);
+      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating))')
+      .eq('user_id',user.id).eq('products.seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>()
       .map((r)=>FarmProduct.fromMap(r)).where((p)=>(p.availableQuantity??0)>0).toList();
   }
@@ -1150,8 +678,9 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
       if(supabaseConfigured){
         final safe=term.replaceAll('%','').replaceAll(',',' ').trim();
         final rows=await Supabase.instance.client.from('products')
-          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
+          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url)')
           .eq('status','active').gt('available_quantity',0)
+          .eq('seller_profiles.pickup_country_code',await _getCustomerCountryCode())
           .or('name.ilike.%$safe%,description.ilike.%$safe%').order('created_at',ascending:false).limit(60);
         final found=rows.map((r)=>FarmProduct.fromMap(r)).toList()..sort(_compareProductRatings);
         final names=<String>{};
@@ -1527,9 +1056,10 @@ class _FarmHomePageState extends State<FarmHomePage> {
     try {
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)')
+          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url)')
           .eq('status', 'active')
           .gt('available_quantity', 0)
+          .eq('seller_profiles.pickup_country_code', await _getCustomerCountryCode())
           .order('created_at', ascending: false);
       if (!mounted) return;
       setState(() => products = rows.map((row) => FarmProduct.fromMap(row)).toList());
@@ -1859,8 +1389,20 @@ class _CartPageState extends State<_CartPage> {
     final user = db.auth.currentUser;
     if (user == null) return;
     final shippingRows = await db.from('cart_items')
-        .select('quantity,products(name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm)')
+        .select('quantity,products(name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code))')
         .eq('user_id', user.id);
+    final cartCountryMismatch = shippingRows.where((row) {
+      final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
+      final sellerProfile = product['seller_profiles'] is Map ? Map<String, dynamic>.from(product['seller_profiles'] as Map) : <String, dynamic>{};
+      return (sellerProfile['pickup_country_code'] ?? 'IN').toString().toUpperCase() != 'IN';
+    }).toList();
+    if (cartCountryMismatch.isNotEmpty) {
+      final names = cartCountryMismatch.map((row) => (row['products'] as Map?)?['name']?.toString() ?? 'Product').toSet().join(', ');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Delivery Is Not Available For These Products In India: $names'),
+      ));
+      return;
+    }
     final missingShipping = shippingRows.where((row) {
       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
       return ['shipping_weight_kg', 'shipping_length_cm', 'shipping_breadth_cm', 'shipping_height_cm']
@@ -2685,5 +2227,480 @@ class _ShiprocketTrackingPage extends StatelessWidget {
     );
   }
 }
+
+class _AccountPage extends StatelessWidget {
+  const _AccountPage({required this.onSignIn,required this.onOrdersTap});
+  final VoidCallback onSignIn;
+  final VoidCallback onOrdersTap;
+  @override Widget build(BuildContext context) {
+    final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
+    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
+      const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+      const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
+      const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
+    ]))));
+    return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
+  }
+}
+class _MoreAccountHub extends StatefulWidget {
+  const _MoreAccountHub({required this.user,required this.onOrdersTap});
+  final User user;
+  final VoidCallback onOrdersTap;
+  @override State<_MoreAccountHub> createState()=>_MoreAccountHubState();
+}
+class _MoreAccountHubState extends State<_MoreAccountHub>{
+  Map<String,dynamic>? profile;bool loading=true;
+  @override void initState(){super.initState();_load();}
+  Future<void> _load()async{try{profile=await Supabase.instance.client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',widget.user.id).maybeSingle();}catch(_){}if(mounted)setState(()=>loading=false);}
+  Future<void> _openProfile()async{await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _ProfileDetailsPage()));await _load();}
+  Widget _option(IconData icon,String label,VoidCallback tap)=>Card(margin:const EdgeInsets.only(bottom:9),clipBehavior:Clip.antiAlias,child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:4),leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+  @override Widget build(BuildContext context){
+    final name=(profile?['full_name']??widget.user.userMetadata?['full_name']??'').toString();
+    final avatar=(profile?['avatar_url']??widget.user.userMetadata?['avatar_url']??widget.user.userMetadata?['picture'])?.toString();
+    final isOwner=widget.user.email?.toLowerCase()=='gohilvishal7600@gmail.com'&&profile?['role']=='admin';
+    return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(16),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[
+        CircleAvatar(radius:29,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:30):null),
+        const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(loading?'Loading profile…':(name.isEmpty?'Your profile':name),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
+          const SizedBox(height:3),Text(widget.user.email??'',maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+        ])),
+      ]))),
+      const SizedBox(height:12),
+      _option(Icons.person_outline,'View / Edit profile',_openProfile),
+      _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
+      _option(Icons.insights_outlined,'Performance',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
+      _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
+      _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
+      if(isOwner)...[
+        _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
+      ],
+      const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
+    ]));
+  }
+}
+class _ProfileDetailsPage extends StatefulWidget {
+  const _ProfileDetailsPage();
+  @override State<_ProfileDetailsPage> createState()=>_ProfileDetailsPageState();
+}
+class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
+  final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false,uploadingAvatar=false;String? error,avatarUrl,customerCode;
+  @override void initState(){super.initState();_load();}
+  @override void dispose(){name.dispose();phone.dispose();super.dispose();}
+  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=row?['avatar_url']?.toString();customerCode=row?['customer_code']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+  Future<void> _pickAvatar()async{
+    final user=Supabase.instance.client.auth.currentUser;if(user==null)return;
+    try{
+      final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,maxHeight:1200);
+      if(picked==null)return;
+      setState(()=>uploadingAvatar=true);
+      final bytes=await picked.readAsBytes();
+      final ext=picked.name.toLowerCase().endsWith('.png')?'png':picked.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
+      final path='${user.id}/avatar.$ext';
+      final contentType=ext=='png'?'image/png':ext=='webp'?'image/webp':'image/jpeg';
+      await Supabase.instance.client.storage.from('profile-avatars').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:contentType,upsert:true));
+      final url=Supabase.instance.client.storage.from('profile-avatars').getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').update({'avatar_url':'$url?v=${DateTime.now().millisecondsSinceEpoch}','updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);
+      if(mounted)setState(()=>avatarUrl='$url?v=${DateTime.now().millisecondsSinceEpoch}');
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile photo upload failed: $e')));}
+    finally{if(mounted)setState(()=>uploadingAvatar=false);}
+  }
+  Widget _profileValue(String label,String value)=>Padding(padding:const EdgeInsets.only(bottom:14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(label,style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+    const SizedBox(height:4),Text(value.isEmpty?'Not added':value,style:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+  ]));
+  Future<void> _save()async{final user=Supabase.instance.client.auth.currentUser;if(user==null)return;setState(()=>saving=true);try{await Supabase.instance.client.from('profiles').update({'full_name':name.text.trim(),'phone':phone.text.trim(),'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);if(!mounted)return;ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Profile updated successfully.')));Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile update failed: $e')));}finally{if(mounted)setState(()=>saving=false);}}
+  @override Widget build(BuildContext context){final user=Supabase.instance.client.auth.currentUser;return Scaffold(appBar:AppBar(title:const Text('Profile details')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[
+    Center(child:Column(children:[
+      CircleAvatar(radius:48,backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?Text((name.text.isEmpty?(user?.email??'U').substring(0,1):name.text.substring(0,1)).toUpperCase(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w800)):null),
+    ])),
+    const SizedBox(height:18),Text('Email',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),const SizedBox(height:5),Text(user?.email??'—',style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)),
+    const SizedBox(height:18),
+    if(!editing)...[
+      _profileValue('Customer ID',customerCode??'Not Assigned'),
+      _profileValue('Full name',name.text),
+      _profileValue('Phone number',phone.text.isEmpty?'Not added':phone.text),
+      const SizedBox(height:20),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.edit_outlined),label:const Text('Edit profile'))),
+      const SizedBox(height:8),
+      TextButton.icon(onPressed:uploadingAvatar?null:_pickAvatar,icon:uploadingAvatar?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_a_photo_outlined),label:Text(uploadingAvatar?'Uploading photo…':(avatarUrl==null||avatarUrl!.isEmpty?'Add profile photo':'Change profile photo'))),
+    ]else...[
+      TextField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder())),
+      const SizedBox(height:12),
+      TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',border:OutlineInputBorder())),
+      if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
+      const SizedBox(height:20),
+      Row(children:[
+        Expanded(child:OutlinedButton(onPressed:saving?null:()=>setState(()=>editing=false),child:const Text('Cancel'))),
+        const SizedBox(width:10),
+        Expanded(child:FilledButton.icon(onPressed:saving||error!=null?null:_save,icon:const Icon(Icons.save_outlined),label:Text(saving?'Saving…':'Save changes'))),
+      ]),
+    ],
+  ]));}
+}
+class CategoryProductsPage extends StatelessWidget {
+  const CategoryProductsPage({super.key,required this.category,required this.products,required this.onAdd});
+  final String category;final List<FarmProduct> products;final Future<void> Function(FarmProduct) onAdd;
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(category)),body:products.isEmpty?const Center(child:Text('No products in this category yet.')):GridView.builder(
+    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),itemCount:products.length,
+    itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
+      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Expanded(child:Stack(children:[
+          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+          Positioned(top:3,right:3,child:_ProductFavoriteButton(product:p)),
+        ])),
+        Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
+          if(p.sellerName!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:4,bottom:3),child:Row(children:[
+            CircleAvatar(radius:9,backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:11)),
+            const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
+          ])),
+          const SizedBox(height:4),
+          _ProductPriceBlock(product:p,compact:true),
+          const SizedBox(height:6),
+          _ProductRatingInline(product:p),
+        ])),
+      ]),
+    ));},
+  ));
+}
+
+class _EmptyPage extends StatelessWidget {
+  const _EmptyPage({required this.icon, required this.title, required this.subtitle});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(icon, size: 54, color: const Color(0xFF176B3A)),
+        const SizedBox(height: 14),
+        Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]),
+    ),
+  );
+}
+
+
+class _CustomerAddressesPage extends StatefulWidget {
+  const _CustomerAddressesPage();
+  @override State<_CustomerAddressesPage> createState()=>_CustomerAddressesPageState();
+}
+class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
+  final db = Supabase.instance.client;
+  bool loading = true;
+  List<Map<String, dynamic>> rows = [];
+
+  @override
+  void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    try {
+      final user = db.auth.currentUser!;
+      final result = await db.from('customer_addresses').select('*')
+          .eq('user_id', user.id).order('is_default', ascending: false).order('created_at', ascending: false);
+      if (mounted) setState(() => rows = List<Map<String, dynamic>>.from(result));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address load failed: $error')));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> edit([Map<String, dynamic>? row]) async {
+    final label = TextEditingController(text: row?['label']?.toString() ?? 'Home');
+    final name = TextEditingController(text: row?['recipient_name']?.toString() ?? '');
+    final phone = TextEditingController(text: row?['phone']?.toString() ?? '');
+    final line1 = TextEditingController(text: row?['address_line1']?.toString() ?? '');
+    final line2 = TextEditingController(text: row?['address_line2']?.toString() ?? '');
+    final landmark = TextEditingController(text: row?['landmark']?.toString() ?? '');
+    final city = TextEditingController(text: row?['city']?.toString() ?? '');
+    final district = TextEditingController(text: row?['district']?.toString() ?? '');
+    final state = TextEditingController(text: row?['state']?.toString() ?? '');
+    final pincode = TextEditingController(text: row?['pincode']?.toString() ?? '');
+    const countryName = 'India';
+    const countryCode = 'IN';
+    const phoneCountryCode = '91';
+    bool isDefault = row?['is_default'] == true || rows.isEmpty;
+
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            final fields = <(String, TextEditingController)>[
+              ('Label (Home / Work)', label), ('Full name', name),
+              ('Mobile Number (Without Country Code)', phone),
+              ('House / Street / Village', line1), ('Area / Address Line 2', line2),
+              ('Landmark', landmark), ('City', city), ('District / Region', district),
+              ('State / Province', state), ('Postal / ZIP Code', pincode),
+            ];
+            return AlertDialog(
+              title: Text(row == null ? 'Add address' : 'Edit address'),
+              content: SizedBox(
+                width: 440,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const InputDecorator(
+                        decoration: InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
+                        child: Text('India (+91)'),
+                      ),
+                      const SizedBox(height: 10),
+                      for (final field in fields)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: TextField(
+                            controller: field.$2,
+                            keyboardType: field.$1.contains('Mobile') || field.$1.contains('PIN')
+                                ? TextInputType.phone : TextInputType.text,
+                            decoration: InputDecoration(labelText: field.$1, border: const OutlineInputBorder()),
+                          ),
+                        ),
+                      CheckboxListTile(
+                        value: isDefault,
+                        onChanged: (value) => setDialogState(() => isDefault = value ?? false),
+                        title: const Text('Make default address'),
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                FilledButton(
+                  onPressed: () {
+                    final validPhone = RegExp(r'^[0-9]{10}$').hasMatch(phone.text.trim());
+                    final validPin = RegExp(r'^[0-9]{6}$').hasMatch(pincode.text.trim());
+                    if (name.text.trim().isEmpty || !validPhone || line1.text.trim().isEmpty ||
+                        city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin) {
+                      ScaffoldMessenger.of(dialogContext).showSnackBar(
+                        const SnackBar(content: Text('Please Enter A Valid 10-Digit Mobile Number And Complete Address With 6-Digit PIN.')),
+                      );
+                      return;
+                    }
+                    Navigator.pop(dialogContext, true);
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      if (saved != true || !mounted) return;
+      final user = db.auth.currentUser!;
+      if (isDefault) await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+      final values = <String, dynamic>{
+        'label': label.text.trim().isEmpty ? 'Home' : label.text.trim(),
+        'recipient_name': name.text.trim(), 'phone': phone.text.trim(),
+        'address_line1': line1.text.trim(), 'address_line2': line2.text.trim(),
+        'landmark': landmark.text.trim(), 'city': city.text.trim(), 'district': district.text.trim(),
+        'state': state.text.trim(), 'pincode': pincode.text.trim(),
+        'country_name': countryName, 'country_code': countryCode,
+        'phone_country_code': phoneCountryCode, 'is_default': isDefault,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+      if (row == null) {
+        await db.from('customer_addresses').insert({...values, 'user_id': user.id});
+      } else {
+        await db.from('customer_addresses').update(values).eq('id', row['id']).eq('user_id', user.id);
+      }
+      await load();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Address save failed: $error')));
+    } finally {
+      for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pincode]) {
+        controller.dispose();
+      }
+    }
+  }
+
+  Future<void> setDefault(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
+    await db.from('customer_addresses').update({'is_default': true}).eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  Future<void> deleteAddress(Map<String, dynamic> row) async {
+    final user = db.auth.currentUser!;
+    await db.from('customer_addresses').delete().eq('id', row['id']).eq('user_id', user.id);
+    await load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Manage Addresses'), actions: [
+        IconButton(onPressed: () => edit(), icon: const Icon(Icons.add_location_alt_outlined)),
+      ]),
+      body: loading ? const Center(child: CircularProgressIndicator()) :
+        rows.isEmpty ? Center(child: FilledButton.icon(
+          onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add delivery address'),
+        )) : ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            for (final address in rows)
+              Card(child: ListTile(
+                isThreeLine: true,
+                leading: Icon(address['is_default'] == true ? Icons.home : Icons.location_on_outlined),
+                title: Row(children: [
+                  Expanded(child: Text(address['label']?.toString() ?? 'Address')),
+                  if (address['is_default'] == true) const Chip(label: Text('Default')),
+                ]),
+                subtitle: Text(
+                  (address['recipient_name'] ?? '').toString() + ' • ' +
+                  (address['phone'] ?? '').toString() + '\n' +
+                  (address['address_line1'] ?? '').toString() + ', ' +
+                  (address['city'] ?? '').toString() + ', ' +
+                  (address['state'] ?? '').toString() + ' - ' +
+                  (address['pincode'] ?? '').toString() + ', ' +
+                  (address['country_name'] ?? 'India').toString(),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (value) async {
+                    if (value == 'edit') await edit(address);
+                    if (value == 'default') await setDefault(address);
+                    if (value == 'delete') await deleteAddress(address);
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'default', child: Text('Set default')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              )),
+            const SizedBox(height: 10),
+            FilledButton.icon(onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add another address')),
+          ],
+        ),
+    );
+  }
+}
+
+
+Future<void> _createCancellationRequest(BuildContext context, String orderId) async {
+  final reason = TextEditingController();
+  try {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Request Order Cancellation'),
+        content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Cancellation Reason')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (reason.text.trim().isEmpty) throw Exception('Enter A Cancellation Reason.');
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) throw Exception('Sign In Required.');
+    await Supabase.instance.client.from('customer_order_cancellation_requests').insert({
+      'order_id': orderId, 'customer_id': user.id, 'reason': reason.text.trim(),
+    });
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cancellation Request Submitted For Admin Approval.')),
+    );
+  } catch (error) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Cancellation Request Failed: $error')),
+    );
+  } finally {
+    reason.dispose();
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+String _formatProductPrice(num value) {
+  final whole=value.roundToDouble()==value.toDouble();
+  return whole?'₹${value.toStringAsFixed(0)}':'₹${value.toStringAsFixed(2)}';
+}
+
+
+
+
+
+
+
+
+
+
+
+
+double? _averageReviewRating(dynamic raw) { if(raw is! List||raw.isEmpty)return null; final v=raw.whereType<Map>().map((r)=>(r['rating'] as num?)?.toDouble()).whereType<double>().toList();return v.isEmpty?null:v.reduce((a,b)=>a+b)/v.length; }
+int _compareProductRatings(FarmProduct a,FarmProduct b){final r=b.ratingAverage.compareTo(a.ratingAverage);return r!=0?r:b.reviewCount.compareTo(a.reviewCount);}
+
+
+
+String _emojiFor(String category) {
+  switch (category.toLowerCase()) {
+    case 'grains': return '🌾';
+    case 'pulses': return '🫘';
+    case 'fruits': return '🍎';
+    case 'vegetables': return '🥬';
+    case 'oilseeds': return '🥜';
+    case 'spices': return '🌶️';
+    default: return '🌱';
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Kept as a dedicated tracking screen for order-detail navigation.
+// ignore: unused_element
+
 
 
