@@ -1279,6 +1279,8 @@ class _CartPageState extends State<_CartPage> {
       final payload = jsonDecode(result.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
+        final orderId = payload['order_id']?.toString();
+        if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Payment Verified. Your Order Is Confirmed.'),
         ));
@@ -1314,6 +1316,22 @@ class _CartPageState extends State<_CartPage> {
     final rows = await Supabase.instance.client.from('cart_items')
         .select('id,quantity,products(name,price,unit,image_paths,categories(name))').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
+  }
+  Future<void> _autoBookDelivery(String orderId) async {
+    try {
+      final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
+        'action': 'create_shipment',
+        'order_id': orderId,
+      });
+      if (response.status < 200 || response.status >= 300) {
+        final detail = response.data is Map ? (response.data as Map)['error'] : null;
+        throw Exception(detail ?? 'Automatic Delivery Booking Is Pending');
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Order Is Confirmed. Automatic Delivery Booking Needs Attention: $e')),
+      );
+    }
   }
   void _refresh() { if (mounted) setState(() => cartFuture = _loadCart()); }
   Future<void> _changeQuantity(String id, num quantity) async {
@@ -1396,7 +1414,10 @@ class _CartPageState extends State<_CartPage> {
       if(accepted!=true)return;
       final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
       _refresh();
-      if(result['payment']=='cod'){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD order placed: $orderId')));}else{await _startRazorpayPayment(orderId.toString(),addressData['phone'].toString());}
+      if(result['payment']=='cod'){
+        await _autoBookDelivery(orderId.toString());
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD Order Placed: $orderId')));
+      }else{await _startRazorpayPayment(orderId.toString(),addressData['phone'].toString());}
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Checkout failed: $e')));}
     finally{for(final c in [label,name,phone,line1,line2,landmark,city,district,state,pin]){c.dispose();}}
   }
