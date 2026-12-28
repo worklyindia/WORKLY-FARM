@@ -51,8 +51,10 @@ Deno.serve(async(req:Request)=>{
     rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:"seller",selection:"automatic_shiprocket_recommended_lowest_available",estimated_charge:Number(chosen.rate.toFixed(2)),currency:chosen.currency,courier:chosen.courier,courier_id:chosen.courier_id,estimated_delivery:chosen.etd,delivery_mode:chosen.mode,weight_kg:weight,length_cm:length,breadth_cm:breadth,height_cm:height,hsn_codes:hsn});
    }
    const cartItems=cart.map((r:any)=>({product_id:r.products.id,quantity:Number(r.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
-   const quote={international:true,destination_country_code:destinationCountry,destination_postcode:pin,cod_available:false,customer_delivery_fee:0,rates,cart_items:cartItems,quoted_at:new Date().toISOString(),customs_notice:"Import duties, taxes and customs clearance charges may be payable by the recipient unless the confirmed invoice terms state otherwise."};
-   return json(quote);
+   const quote={international:true,destination_country_code:destinationCountry,destination_country:destinationCountry,delivery_pincode:pin,payment_method:payment,cod_available:false,customer_delivery_fee:0,rates,cart_items:cartItems,quoted_at:new Date().toISOString(),customs_notice:"Import duties, taxes and customs clearance charges may be payable by the recipient unless the confirmed invoice terms state otherwise."};
+   const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
+   if(saveError)throw saveError;
+   return json({quote_id:saved.id,...quote,expires_at:saved.expires_at});
   }
   if(body.action==="seller_product_quote"){
    const pin=String(body.delivery_pincode||"").trim(),productId=String(body.product_id||"").trim();
