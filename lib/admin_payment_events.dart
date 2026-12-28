@@ -11,56 +11,117 @@ String _evDate(dynamic v) {
     ' ' + d.year.toString() + ', ' + h.toString() + ':' +
     d.minute.toString().padLeft(2,'0') + ' ' + (d.hour >= 12 ? 'PM' : 'AM');
 }
+const Map<String,List<String>> _rpEventGroups={
+ 'payment':['payment.authorized','payment.failed','payment.captured','payment.dispute.created','payment.dispute.won','payment.dispute.lost','payment.dispute.closed','payment.dispute.under_review','payment.dispute.action_required','payment.downtime.started','payment.downtime.updated','payment.downtime.resolved'],
+ 'order':['order.paid','order.notification.delivered','order.notification.failed'],
+ 'invoice':['invoice.paid','invoice.partially_paid','invoice.expired'],
+ 'subscription':['subscription.authenticated','subscription.paused','subscription.resumed','subscription.activated','subscription.pending','subscription.halted','subscription.charged'],
+ 'settlement':['settlement.processed'],'qr_code':['qr_code.closed','qr_code.created','qr_code.credited'],
+ 'fund_account':['fund_account.validation.completed','fund_account.validation.failed'],
+ 'refund':['refund.speed_changed','refund.processed','refund.failed','refund.created'],
+ 'account':['account.instantly_activated','account.activated_kyc_pending'],
+ 'payment_link':['payment_link.paid','payment_link.partially_paid','payment_link.expired','payment_link.cancelled'],
+ 'engage':['engage.rewards.disabled','engage.rewards.enabled','engage.rewards.denomination_disabled','engage.rewards.denomination_enabled','engage.rewards.denomination_updated','engage.rewards.discount_updated','engage.rewards.termsandconditions_updated','engage.inventory.low_stock','engage.balance.low_balance'],
+};
+const Map<String,IconData> _rpGroupIcons={'payment':Icons.credit_card_outlined,'order':Icons.shopping_cart_outlined,'invoice':Icons.description_outlined,'subscription':Icons.autorenew,'settlement':Icons.account_balance_wallet_outlined,'qr_code':Icons.qr_code_2,'fund_account':Icons.account_balance_outlined,'refund':Icons.currency_exchange,'account':Icons.manage_accounts_outlined,'payment_link':Icons.link,'engage':Icons.card_giftcard_outlined};
 class AdminRazorpayEventsPage extends StatefulWidget {
-  const AdminRazorpayEventsPage({super.key});
-  @override State<AdminRazorpayEventsPage> createState()=>_AdminRazorpayEventsPageState();
+ const AdminRazorpayEventsPage({super.key});
+ @override State<AdminRazorpayEventsPage> createState()=>_AdminRazorpayEventsPageState();
 }
-class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage> {
-  List<Map<String,dynamic>> rows=[]; bool loading=true; String filter='all',search=''; String? error; num captured=0,refunded=0;
-  @override void initState(){super.initState();load();}
-  Future<void> load() async {
-    setState(()=>loading=true); captured=0; refunded=0; error=null;
-    try {
-      final db=Supabase.instance.client;
-      final p=await db.from('payment_transactions').select('id,order_id,provider_order_id,provider_payment_id,amount,currency,status,signature_verified,webhook_event_id,failure_code,failure_message,created_at,captured_at').eq('provider','razorpay').order('created_at',ascending:false).limit(150);
-      final r=await db.from('refund_transactions').select('id,order_id,provider_refund_id,amount,status,failure_message,created_at,updated_at,payment_transaction_id').eq('provider','razorpay').order('created_at',ascending:false).limit(150);
-      final all=<Map<String,dynamic>>[];
-      for(final x in p){final m=Map<String,dynamic>.from(x);m['_kind']='Payment';all.add(m);if(m['status']=='captured')captured+=(m['amount'] as num?)??0;}
-      for(final x in r){final m=Map<String,dynamic>.from(x);m['_kind']='Refund';all.add(m);if(m['status']=='processed')refunded+=(m['amount'] as num?)??0;}
-      all.sort((a,b)=>(b['created_at']??'').toString().compareTo((a['created_at']??'').toString()));
-      if(mounted)setState(()=>rows=all);
-    } catch(_){error='Could Not Load Payment Records. Verify Admin Access And Try Again.';}
-    if(mounted)setState(()=>loading=false);
-  }
-  List<Map<String,dynamic>> get visible=>rows.where((r){
-    final s=(r['status']??'').toString().toLowerCase(),k=r['_kind'];
-    final ok=filter=='all'||(filter=='payments'&&k=='Payment')||(filter=='refunds'&&k=='Refund')||(filter=='failed'&&s.contains('fail'))||(filter=='captured'&&s=='captured')||(filter=='processed'&&s=='processed');
-    final q=search.toLowerCase(); final hay=[r['id'],r['order_id'],r['provider_order_id'],r['provider_payment_id'],r['provider_refund_id'],r['status'],r['failure_message']].join(' ').toLowerCase();
-    return ok&&(q.isEmpty||hay.contains(q));
-  }).toList();
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Razorpay Payment Events'),actions:[IconButton(onPressed:loading?null:load,icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-    Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(_evMoney(captured-refunded),style:const TextStyle(fontSize:27,fontWeight:FontWeight.w900)),
-      const Text('Net Captured Amount',style:TextStyle(fontWeight:FontWeight.w700)),
-      const SizedBox(height:12),Row(children:[Expanded(child:_evMetric('Captured',_evMoney(captured))),Expanded(child:_evMetric('Refunded',_evMoney(refunded))),Expanded(child:_evMetric('Records',rows.length.toString()))]),
-      const SizedBox(height:7),const Text('Calculated From Recorded Razorpay Transactions',style:TextStyle(fontSize:10,color:Colors.grey)),
-    ]))),
-    const SizedBox(height:12),
-    TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search Order, Payment Or Refund ID',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search=v)),
-    const SizedBox(height:10),
-    Wrap(spacing:7,runSpacing:7,children:[for(final f in [('all','All Events'),('payments','Payments'),('refunds','Refunds'),('captured','Captured'),('processed','Refunded'),('failed','Failed')]) ChoiceChip(label:Text(f.$2),selected:filter==f.$1,onSelected:(_)=>setState(()=>filter=f.$1))]),
-    if(loading&&rows.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(28),child:CircularProgressIndicator())),
-    if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:const TextStyle(color:Colors.red))),
-    if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(28),child:Center(child:Text('No Payment Events Found'))),
-    for(final r in visible)Card(margin:const EdgeInsets.only(bottom:9),child:ListTile(
-      onTap:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(_)=>_PaymentEventDetails(row:r)),
-      leading:CircleAvatar(child:Icon(r['_kind']=='Refund'?Icons.currency_exchange:Icons.payments_outlined)),
-      title:Text(r['_kind'].toString()+' · '+(r['status']??'Unknown').toString().toUpperCase(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
-      subtitle:Text('Order '+(r['order_id']??'—').toString()+'\n'+_evDate(r['created_at'])),trailing:Text(_evMoney((r['amount'] as num?)??0),style:const TextStyle(fontWeight:FontWeight.w800)),isThreeLine:true,
-    )),
+class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
+ final db=Supabase.instance.client;final searchCtrl=TextEditingController();
+ List<Map<String,dynamic>> rows=[];bool loading=true,loadingMore=false,more=false;
+ String group='all',eventType='all',period='all',search='';String? error;int offset=0;
+ @override void initState(){super.initState();load();}
+ @override void dispose(){searchCtrl.dispose();super.dispose();}
+ Future<void> load({bool reset=true})async{
+  if(reset){offset=0;setState(()=>loading=true);}else{setState(()=>loadingMore=true);}
+  try{
+   dynamic q=db.from('razorpay_events').select('id,event_id,event_type,category,account_id,entity_type,entity_id,amount_paise,currency,status,contact,email,error_code,error_description,notes,payload,signature_verified,handled,handler_note,event_created_at,created_at,updated_at');
+   if(group!='all')q=q.eq('category',group);
+   if(eventType!='all')q=q.eq('event_type',eventType);
+   final now=DateTime.now();DateTime? from;
+   if(period=='today')from=DateTime(now.year,now.month,now.day);
+   if(period=='7')from=DateTime(now.year,now.month,now.day).subtract(const Duration(days:6));
+   if(period=='30')from=DateTime(now.year,now.month,now.day).subtract(const Duration(days:29));
+   if(period=='6m')from=DateTime(now.year,now.month-6,now.day);
+   if(period=='1y')from=DateTime(now.year-1,now.month,now.day);
+   if(from!=null)q=q.gte('created_at',from.toUtc().toIso8601String());
+   final data=await q.order('created_at',ascending:false).order('id',ascending:false).range(offset,offset+99);
+   final page=List<Map<String,dynamic>>.from(data);if(!mounted)return;
+   setState(()=>rows=reset?page:[...rows,...page]);offset=rows.length;more=page.length==100;error=null;
+  }catch(e){if(mounted)error='Could Not Load Razorpay Events. Confirm Admin Access And Apply Razorpay Event Audit Migration. $e';}
+  if(mounted)setState(()=>loading=false);if(mounted)setState(()=>loadingMore=false);
+ }
+ List<Map<String,dynamic>> get visible{final q=search.trim().toLowerCase();if(q.isEmpty)return rows;return rows.where((r)=>[r['event_type'],r['entity_id'],r['event_id'],r['email'],r['contact'],r['status'],r['account_id'],r['error_description']].join(' ').toLowerCase().contains(q)).toList();}
+ int groupCount(String g)=>g=='all'?rows.length:rows.where((r)=>r['category']==g).length;
+ List<String> get eventTypes=>group=='all'?_rpEventGroups.values.expand((v)=>v).toList():(_rpEventGroups[group]??[]);
+ bool isRisk(String t)=>['failed','expired','cancelled','halted','lost','low_'].any(t.contains);
+ Future<void> copyCsv()async{
+  String cell(dynamic v)=>'"'+(v??'').toString().replaceAll('"','""')+'"';
+  final lines=<String>['Event ID,Event Type,Category,Entity ID,Amount Paise,Currency,Status,Email,Contact,Signature Verified,Created At'];
+  for(final r in visible){lines.add([r['event_id'],r['event_type'],r['category'],r['entity_id'],r['amount_paise'],r['currency'],r['status'],r['email'],r['contact'],r['signature_verified'],r['created_at']].map(cell).join(','));}
+  await Clipboard.setData(ClipboardData(text:lines.join('\r\n')));
+  if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Filtered CSV Copied To Clipboard.')));
+ }
+ @override Widget build(BuildContext context){
+  final captured=rows.where((r)=>r['event_type']=='payment.captured').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
+  final refunded=rows.where((r)=>r['event_type']=='refund.processed').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
+  return Scaffold(appBar:AppBar(title:const Text('Razorpay Payment Events'),actions:[
+   IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
+   IconButton(tooltip:'Refresh',onPressed:loading?null:()=>load(),icon:const Icon(Icons.refresh)),
+  ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
+   SizedBox(height:50,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:[
+    _groupChip('all','All',Icons.grid_view_rounded),
+    for(final e in _rpEventGroups.entries)_groupChip(e.key,e.key.replaceAll('_',' ').toUpperCase(),_rpGroupIcons[e.key]??Icons.circle_outlined),
+   ])),const Divider(height:1),
+   Row(children:[
+    Expanded(child:_metric('Events',rows.length.toString())),
+    Expanded(child:_metric('Captured',_evMoney(captured/100))),
+    Expanded(child:_metric('Refunded',_evMoney(refunded/100))),
+    Expanded(child:_metric('Risk',rows.where((r)=>isRisk((r['event_type']??'').toString())).length.toString())),
+   ]),const SizedBox(height:10),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(controller:searchCtrl,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Search Payment ID, Email, Phone…',border:const OutlineInputBorder(),suffixIcon:search.isEmpty?null:IconButton(onPressed:(){searchCtrl.clear();setState(()=>search='');},icon:const Icon(Icons.close))),onChanged:(v)=>setState(()=>search=v))),
+   const SizedBox(height:10),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:DropdownButtonFormField<String>(value:eventType,isExpanded:true,decoration:const InputDecoration(labelText:'Event Name',border:OutlineInputBorder(),prefixIcon:Icon(Icons.filter_list)),items:[const DropdownMenuItem(value:'all',child:Text('All Event Names')),for(final t in eventTypes)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v){setState(()=>eventType=v??'all');load();})),
+   SizedBox(height:44,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
+    for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])
+     Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,onSelected:(_){setState(()=>period=f.$1);load();})),
+   ])),
+   if(error!=null)Padding(padding:const EdgeInsets.all(14),child:Text(error!,style:const TextStyle(color:Colors.red))),
+   if(loading&&rows.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator())),
+   if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(36),child:Center(child:Text('No Events Yet. Verified Razorpay Webhooks Will Appear Here.'))),
+   for(final r in visible)_eventRecord(r),
+   if(loadingMore)const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator())),
+   if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
   ])));
+ }
+ Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,onSelected:(_){setState(()=>{group=key;eventType='all';});load();}));
+ Widget _metric(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Column(children:[Text(value,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]));
+ Widget _eventRecord(Map<String,dynamic> r){
+  final type=(r['event_type']??'Unknown Event').toString(),bad=isRisk(type),amount=(r['amount_paise'] as num?)??0;
+  return InkWell(onTap:()=>_showDetails(r),child:Container(padding:const EdgeInsets.symmetric(horizontal:16,vertical:13),decoration:BoxDecoration(border:Border(bottom:BorderSide(color:Theme.of(context).dividerColor))),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   CircleAvatar(radius:19,backgroundColor:bad?Colors.red.withValues(alpha:.1):Colors.green.withValues(alpha:.1),child:Icon(_rpGroupIcons[(r['category']??'').toString()]??Icons.receipt_long_outlined,color:bad?Colors.red:Colors.green,size:19)),
+   const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Row(children:[Expanded(child:Text(type,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800))),Icon(r['signature_verified']==true?Icons.verified_user_outlined:Icons.gpp_bad_outlined,size:15,color:r['signature_verified']==true?Colors.green:Colors.red)]),
+    Text((r['entity_id']??'—').toString(),style:const TextStyle(fontFamily:'monospace',fontSize:11)),
+    Text([r['status'],r['email']??r['contact']].where((v)=>v!=null&&v.toString().isNotEmpty).join(' · '),style:const TextStyle(fontSize:11,color:Colors.grey)),
+    Text(_evDate(r['created_at']),style:const TextStyle(fontSize:10,color:Colors.grey)),
+   ])),if(amount>0)Text(_evMoney(amount/100),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),const Icon(Icons.chevron_right,size:18),
+  ])));
+ }
+ void _showDetails(Map<String,dynamic> row){
+  showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>DefaultTabController(length:2,child:SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
+   Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.receipt_long_outlined),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Event Details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text(row['event_type']?.toString()??'Razorpay Event',style:const TextStyle(fontSize:12,color:Colors.grey))])),IconButton(onPressed:()=>_copy(row['payload']),icon:const Icon(Icons.copy_all_outlined))])),
+   const TabBar(tabs:[Tab(text:'Details'),Tab(text:'Raw')]),
+   Expanded(child:TabBarView(children:[
+    ListView(padding:const EdgeInsets.all(16),children:[for(final k in ['event_id','event_type','category','account_id','entity_type','entity_id','amount_paise','currency','status','contact','email','error_code','error_description','signature_verified','handled','handler_note','event_created_at','created_at'])if(row[k]!=null)_eventDetail(k,row[k])]),
+    SingleChildScrollView(padding:const EdgeInsets.all(16),child:SelectableText(const JsonEncoder.withIndent('  ').convert(row['payload']??{}),style:const TextStyle(fontFamily:'monospace',fontSize:11))),
+   ])),
+  ])))));
+ }
+ Future<void> _copy(dynamic value)async{await Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(value??{})));if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Raw Event Copied.')));}
 }
-Widget _evMetric(String label,String value)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(value,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]);
 
 class AdminShiprocketEventsPage extends StatefulWidget {
   const AdminShiprocketEventsPage({super.key});
