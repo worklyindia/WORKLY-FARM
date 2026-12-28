@@ -658,7 +658,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     if(entry['kind']=='withdrawal'){
       final status=(row['status']??'pending').toString();
       final color=status=='paid'?Colors.green:status=='rejected'?Colors.red:Colors.orange;
-      return Card(child:ListTile(leading:Icon(status=='paid'?Icons.check_circle:status=='rejected'?Icons.cancel:Icons.hourglass_top,color:color),title:Text('Withdrawal • ${money(row['amount'])} • ${status.toUpperCase()}'),subtitle:Text('${ist(row['created_at'])}${row['utr_reference']==null?'':'\\nUTR: ${row['utr_reference']}'}${row['admin_note']==null?'':'\\nNote: ${row['admin_note']}'}')));
+      return Card(child:ListTile(leading:Icon(status=='paid'?Icons.check_circle:status=='rejected'?Icons.cancel:Icons.hourglass_top,color:color),title:Text('Withdrawal • ${money(row['amount'])} • ${status.toUpperCase()}'),subtitle:Text('${ist(row['created_at'])}${row['utr_reference']==null?'':'\nUTR: ${row['utr_reference']}'}${row['admin_note']==null?'':'\nNote: ${row['admin_note']}'}')));
     }
     final credit=row['transaction_type']=='credit';
     return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(row['description']?.toString()??'Wallet Transaction'),subtitle:Text(ist(row['created_at'])),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));
@@ -695,7 +695,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   ]))),
   const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
   if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
-  for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
+  for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
   ..._combinedWalletHistory(),
 ])));
 }
