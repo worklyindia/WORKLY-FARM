@@ -92,11 +92,11 @@ Deno.serve(async(req)=>{
   let orderId="",amount=0,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
   if(returnId){
    const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
-   if(!rr||!["approved","received","refund_pending"].includes(rr.status))return json({error:"Return must be approved before refund"},409);
+   if(!rr||rr.status!=="received")return json({error:"Refund is blocked until Shiprocket reverse pickup is delivered back and receipt is verified"},409);
    orderId=rr.order_id;returnRequestId=rr.id;amount=Number(input.amount);
   }else if(orderRefundId){
    const {data:rr}=await admin.from("order_refund_requests").select("id,order_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
-   if(!rr||!["approved","refund_pending"].includes(rr.status))return json({error:"Order refund request must be approved before payment"},409);
+   if(!rr||rr.status!=="received")return json({error:"Refund is blocked until the returned product is received and verified"},409);
    orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
   }else{
    const {data:cr}=await admin.from("customer_order_cancellation_requests").select("id,order_id,status").eq("id",cancellationId).maybeSingle();
