@@ -2003,10 +2003,6 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
-        _option(Icons.verified_user_outlined,'Trust & Protection Review',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminTrustReviewPage()))),
-        _option(Icons.store_mall_directory_outlined,'Seller Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSellerWalletWithdrawalsPage()))),
-        _option(Icons.currency_rupee,'Return Refunds',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerRefundsPage()))),
-        _option(Icons.cancel_schedule_send_outlined,'Order Cancellations',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminOrderCancellationsPage()))),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
