@@ -50,7 +50,7 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
     setState(()=>loading=true);
     try {
       final data=await Supabase.instance.client.from('orders')
-        .select('id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at)')
+        .select('id,customer_id,payment_method,status,created_at,order_items(seller_id,seller_profiles(store_name)),shiprocket_shipments(awb_code,current_status,ndr_reason,ndr_payload,ndr_review_status,ndr_last_synced_at,ndr_classification,ndr_buyer_response,ndr_proof_reference,ndr_evidence_source)')
         .order('created_at',ascending:false).limit(100);
       orders=List<Map<String,dynamic>>.from(data);
       orderId=orders.isEmpty?null:orders.first['id'].toString();
@@ -101,14 +101,18 @@ class _AdminTrustReviewPageState extends State<AdminTrustReviewPage> {
           final payload=s['ndr_payload'] is Map ? Map<String,dynamic>.from(s['ndr_payload']) : <String,dynamic>{};
           final history=payload['history'] is List ? (payload['history'] as List) : const [];
           final latest=history.isNotEmpty && history.last is Map ? Map<String,dynamic>.from(history.last as Map) : <String,dynamic>{};
-          final response=latest['sms_response']?.toString();
-          final proof=(latest['proof_recording']??latest['proof_image']??'').toString();
+          final response=(s['ndr_buyer_response']??latest['sms_response']??latest['customer_response'])?.toString();
+          final proof=(s['ndr_proof_reference']??latest['proof_recording']??latest['proof_image']??'').toString();
           return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('AWB: ${s['awb_code']??'Not Available'}',style:const TextStyle(fontWeight:FontWeight.bold)),
             Text('Shipment Status: ${s['current_status']??'Unknown'}'),
             Text('NDR Reason: ${s['ndr_reason']??'Reason Not Returned By Carrier'}'),
+            Text('Automated Triage: ${(s['ndr_classification']??'unknown').toString().replaceAll('_',' ').toUpperCase()}'),
             Text('Buyer Response: ${response??'Not Provided'}'),
             Text('Proof Reference: ${proof.isEmpty?'Not Provided':proof}'),
+            Text('Proof Reference: ${proof.isEmpty?'Not Provided':proof}'),
+            Text('Evidence Source: ${s['ndr_evidence_source']??'Not Available'}'),
+            Text('Last Synced: ${s['ndr_last_synced_at']??'Not Available'}'),
             Text('Review Status: ${s['ndr_review_status']??'Not Synced'}'),
           ])));
         }),
