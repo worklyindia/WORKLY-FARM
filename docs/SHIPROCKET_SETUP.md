@@ -24,12 +24,21 @@ Set its security token to the same value as `SHIPROCKET_WEBHOOK_TOKEN` in the `x
 
 ## Automatic NDR evidence sync
 
-When an authenticated tracking webhook reports an undelivered/NDR event, the webhook requests the shipment's NDR details from Shiprocket's `GET /v1/external/ndr/{AWB}` API and stores the exact reason and raw carrier response on the matching shipment. The Admin Trust & Protection Review screen displays the reason, latest buyer-response field, and any proof reference returned by the carrier.
+When an authenticated tracking webhook reports an undelivered/NDR event, the webhook stores the raw webhook evidence and normalizes available reason, buyer response, proof reference and scan remarks. The Admin Trust & Protection Review screen displays the carrier reason, automated triage category, buyer response, proof reference, evidence source and sync time. Shiprocket may not include every field on every webhook.
 
 **Important safeguards:**
 - An NDR, RTO, generic undelivered status, or carrier remark does not automatically create a trust penalty.
 - Customer-fault events still require Admin verification and an evidence reference. Carrier reasons can be inaccurate or disputed; courier failures and fake-attempt reports must not penalize customers.
-- The NDR sync is best-effort. If the carrier API has not published NDR data yet, credentials are unavailable, or the API is temporarily unavailable, no penalty is created; the next tracking webhook can retry the sync.
+- Evidence quality depends on the fields Shiprocket includes in its tracking webhook. Missing reason, buyer response or proof remains explicitly unavailable; do not infer it.
+- Automated triage labels are candidates only. They never create trust events or restrictions.
+
+## Address validation
+
+The `shiprocket-customer-services` Edge Function exposes the authenticated `validate_address` action. It validates Indian PIN-code format and checks live courier serviceability from each seller pickup PIN to the customer's delivery PIN using Shiprocket's Courier Serviceability API. A serviceable PIN route does not prove that a street address or house number exists; the customer must provide and confirm the full address.
+
+## Reverse pickup
+
+The same authenticated function exposes `create_reverse_pickup`. The customer must own the delivered order, select the seller and a Shiprocket-supported return reason, and have a complete pickup address. It creates a Shiprocket return order, assigns an AWB and requests reverse pickup, then stores the return AWB and response in `shiprocket_returns`. The function prevents duplicate return creation for the same order and seller. A return shipment may incur a Shiprocket charge; the app must display/confirm any applicable return fee before calling this action. If AWB or pickup booking fails after the return order was created, the saved return stays visible for Admin recovery and must not be blindly re-created.
 - No production penalty event is auto-created by this integration.
 
 ## Seller Wallet settlement
