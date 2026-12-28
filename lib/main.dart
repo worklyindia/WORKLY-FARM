@@ -1318,32 +1318,17 @@ class _CartPageState extends State<_CartPage> {
   }
   Future<void> _autoBookDelivery(String orderId) async {
     try {
-      Future<Map<String, dynamic>> book() async {
-        final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
-          'action': 'create_shipment',
-          'order_id': orderId,
-        });
-        final data = response.data is Map
-            ? Map<String, dynamic>.from(response.data as Map)
-            : <String, dynamic>{};
-        if (response.status < 200 || response.status >= 300) {
-          throw Exception(data['error'] ?? 'Automatic Delivery Booking Is Pending');
-        }
-        return data;
+      final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
+        'action': 'create_shipment',
+        'order_id': orderId,
+      });
+      final data = response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : <String, dynamic>{};
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception(data['error'] ?? 'Automatic Delivery Booking Is Pending');
       }
-
-      var data = await book();
-      var shipments = data['shipments'] is List ? data['shipments'] as List : [];
-      var failedPickup = shipments.whereType<Map>().where((row) => row['pickup_status'] == 'failed').toList();
-      if (failedPickup.isNotEmpty) {
-        data = await book();
-        shipments = data['shipments'] is List ? data['shipments'] as List : [];
-        failedPickup = shipments.whereType<Map>().where((row) => row['pickup_status'] == 'failed').toList();
-      }
-      if (failedPickup.isNotEmpty) {
-        final detail = failedPickup.first['pickup_error']?.toString() ?? 'Pickup Booking Is Still Pending.';
-        throw Exception('AWB Is Created, But Pickup Booking Needs Attention: $detail');
-      }
+      final shipments = data['shipments'] is List ? data['shipments'] as List : [];
       final awbPending = shipments.whereType<Map>().where((row) =>
           row['awb_code'] == null || row['awb_code'].toString().isEmpty).toList();
       if (awbPending.isNotEmpty) {
@@ -1355,19 +1340,7 @@ class _CartPageState extends State<_CartPage> {
       );
     }
   }
-  void _refresh() { if (mounted) setState(() => cartFuture = _loadCart()); }
-  Future<void> _changeQuantity(String id, num quantity) async {
-    try {
-      if (quantity <= 0) {
-        await Supabase.instance.client.from('cart_items').delete().eq('id', id);
-      } else {
-        await Supabase.instance.client.from('cart_items').update({'quantity': quantity}).eq('id', id);
-      }
-      _refresh();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cart update failed: $e')));
-    }
-  }
+
   Future<void> _checkout() async {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
