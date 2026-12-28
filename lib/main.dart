@@ -12,7 +12,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'seller_levels.dart';
 import 'customer_levels.dart';
-import 'admin_payment_events.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2596,73 +2595,3 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
   }
 }
 
-Future<void> _createReturnRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  final details = TextEditingController();
-  try {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Request A Return'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
-          TextField(controller: details, maxLines: 3, decoration: const InputDecoration(labelText: 'Details (Optional)')),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (reason.text.trim().isEmpty) throw Exception('Enter A Return Reason.');
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) throw Exception('Sign In Required.');
-    await Supabase.instance.client.from('return_requests').insert({
-      'order_id': orderId, 'customer_id': user.id, 'reason': reason.text.trim(),
-      'description': details.text.trim(),
-    });
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Return Request Submitted.')),
-    );
-  } catch (error) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Return Request Failed: $error')),
-    );
-  } finally {
-    reason.dispose();
-    details.dispose();
-  }
-}
-
-Future<void> _createOrderRefundRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  try {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Request Refund'),
-        content: TextField(controller: reason, maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Refund Reason', hintText: 'Describe The Issue')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (reason.text.trim().length < 5) throw Exception('Enter A Refund Reason With At Least 5 Characters.');
-    await Supabase.instance.client.rpc('request_order_refund', params: {
-      'p_order_id': orderId, 'p_reason': reason.text.trim(),
-    });
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Refund Request Submitted. Admin Review Is Pending.')),
-    );
-  } catch (error) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Refund Request Failed: $error')),
-    );
-  } finally {
-    reason.dispose();
-  }
-}
