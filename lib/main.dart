@@ -1219,11 +1219,48 @@ class _CartPageState extends State<_CartPage> {
   }
   @override
   void dispose() { _razorpay.clear(); super.dispose(); }
-  void _handlePaymentSuccess(PaymentSuccessResponse response) {
+  Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Payment submitted. Waiting for verified Razorpay webhook confirmation.'),
-    ));
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null || response.paymentId == null || response.orderId == null || response.signature == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Payment received by gateway. Verification is pending; do not pay again.'),
+      ));
+      _refresh();
+      return;
+    }
+    try {
+      final result = await http.post(
+        Uri.parse('$supabaseUrl/functions/v1/razorpay-payments/verify-payment'),
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+          'apikey': supabasePublishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'razorpay_order_id': response.orderId,
+          'razorpay_payment_id': response.paymentId,
+          'razorpay_signature': response.signature,
+        }),
+      );
+      final payload = jsonDecode(result.body) as Map<String, dynamic>;
+      if (!mounted) return;
+      if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Payment Verified. Your Order Is Confirmed.'),
+        ));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(payload['error']?.toString() ?? 'Payment verification is pending. Do not pay again.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Payment verification is pending. Do not pay again; your order will be reconciled.'),
+        ));
+      }
+    }
     _refresh();
   }
   void _handlePaymentError(PaymentFailureResponse response) {
