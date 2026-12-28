@@ -110,6 +110,25 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     }
   }
 
+  Future<void> _retryBooking() async {
+    setState(() => busy = true);
+    try {
+      final response = await db.functions.invoke('shiprocket-api', body: {
+        'action': 'create_shipment',
+        'order_id': widget.fulfilment['order_id'].toString(),
+        'seller_id': widget.sellerId,
+      });
+      if (response.status < 200 || response.status >= 300) throw Exception(_map(response.data)['error'] ?? 'Delivery Booking Failed');
+      final data = _map(response.data);
+      final rows = data['shipments'] is List ? data['shipments'] as List : [];
+      if (rows.isEmpty) throw Exception('Delivery Service Did Not Return Shipment Details.');
+      if (mounted) setState(() => shipment = _map(rows.first));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery Booking Created.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Delivery Booking Failed: $e')));
+    } finally { if (mounted) setState(() => busy = false); }
+  }
+
   Future<void> _requestPickup() async {
     setState(() => busy = true);
     try {
@@ -165,7 +184,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         const SizedBox(height: 10),
         for (final label in ['Check Product And Quantity', 'Check Product Quality', 'Pack And Seal The Parcel']) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [const Icon(Icons.check_circle_outline, size: 18), const SizedBox(width: 8), Expanded(child: Text(label))])),
         const SizedBox(height: 10),
-        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy || !booked ? null : _requestPickup, icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Submitting...' : 'Ready For Pickup'))),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : (booked ? _requestPickup : _retryBooking), icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.local_shipping_outlined), label: Text(busy ? 'Please Wait...' : (booked ? 'Ready For Pickup' : 'Retry Delivery Booking')))),
       ]))),
       if (booked) Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Shipment And Pickup', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
