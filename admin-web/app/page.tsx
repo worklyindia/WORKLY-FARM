@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
+import AdminModeration from "./admin-moderation";
 import {createClient,SupabaseClient} from "@supabase/supabase-js";
 type Row=Record<string,any>;
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
@@ -7,7 +8,7 @@ const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
 const ADMIN_EMAIL="gohilvishal7600@gmail.com";
 const logo="https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png";
 const dataTabs=["orders","return_requests","delivery_assignments","payment_transactions"];
-const tabs=["overview","seller-applications","approved-sellers","rejected-sellers","removed-sellers","products","categories","auth-users","top-sellers","shiprocket",...dataTabs];
+const tabs=["overview","seller-applications","approved-sellers","rejected-sellers","removed-sellers","products","categories","auth-users","top-sellers","shiprocket","admin-moderation",...dataTabs];
 const dateLabel=(v:any)=>v?new Date(v).toLocaleString("en-IN"):"—";
 export default function Home(){
  const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
@@ -116,6 +117,7 @@ export default function Home(){
    {shipments.length===0&&<p>No Shiprocket shipments created yet. Orders will appear here after a shipment is created.</p>}</div>
    <h3>Orders waiting for Shiprocket shipment</h3><div className="table">{(data.orders??[]).filter(o=>!shipments.some(sh=>sh.order_id===o.id)).map(o=><article className="record" key={o.id}><div><b>Order #{String(o.id).slice(0,8)}</b><p>₹{o.subtotal} · {o.status} · {dateLabel(o.created_at)}</p></div><button disabled={busy} onClick={()=>void shiprocketAction(o.id,"create_shipment")}>Create shipment</button></article>)}</div>
   </section>:
+  tab==="admin-moderation"?<AdminModeration db={db!}/>:
   tab==="top-sellers"?<section className="panel"><h2>Top sellers</h2>{(data["top-sellers"]??[]).map(s=><article className="record" key={s.seller_id}><div><b>{s.store_name}</b><p>{s.active_products} active products · {s.delivered_orders} delivered orders</p></div><strong>₹{Number(s.gross_sales??0).toLocaleString("en-IN")}</strong></article>)}</section>:
   <section className="panel"><h2>{title(tab)}</h2><div className="table">{(data[tab]??[]).map(r=><article className="record" key={r.id}><div><b>{r.order_id||r.provider_order_id||r.id}</b><p>{r.status||r.payment_status||r.created_at}</p><small>{r.phone||r.reason||r.provider||r.customer_id||""}</small></div>{tab==="return_requests"&&r.status==="requested"&&<div className="actions"><button onClick={()=>update(tab,r.id,{status:"approved"})}>Approve</button><button className="danger" onClick={()=>update(tab,r.id,{status:"rejected"})}>Reject</button></div>}</article>)}</div></section>}
   {sellerDetail&&<div className="modal-backdrop" onClick={()=>setSellerDetail(null)}><section className="panel modal" onClick={e=>e.stopPropagation()}><div className="section-head"><div className="seller-record"><img className="seller-logo" src={sellerDetail.logo_url||""} alt=""/><div><h2>{sellerDetail.store_name}</h2><p>{sellerDetail.owner_name} · {sellerDetail.district}, {sellerDetail.state}</p></div></div><button className="light" onClick={()=>setSellerDetail(null)}>Close</button></div><h3>Sales & Growth</h3><div className="actions">{["Today","7 day","30 day","6 Month","12 Month"].map(r=><button className={growthRange===r?"":"light"} key={r} onClick={()=>void loadSellerGrowth(sellerDetail,r)}>{r}</button>)}</div>{sellerGrowth&&<div className="cards"><article className="panel"><span>Gross sales · {growthRange}</span><strong>₹{Number(sellerGrowth.gross_sales??0).toLocaleString("en-IN")}</strong></article><article className="panel"><span>Delivered orders</span><strong>{sellerGrowth.delivered_orders??0}</strong></article></div>}<h3>Shiprocket pickup contact</h3><p>{sellerDetail.pickup_contact_name||sellerDetail.owner_name||"—"} · {sellerDetail.pickup_phone||"No phone"} · {sellerDetail.pickup_email||"No email"}</p><p>{[sellerDetail.pickup_address_line1,sellerDetail.pickup_address_line2,sellerDetail.pickup_landmark,sellerDetail.pickup_city,sellerDetail.pickup_district,sellerDetail.pickup_state,sellerDetail.pickup_pincode].filter(Boolean).join(", ")||"Pickup address not added"}</p><p>Shiprocket pickup location: {sellerDetail.shiprocket_pickup_location_name||"Not registered"} · {sellerDetail.pickup_address_verified?"Verified":"Not verified"}</p><h3>Seller products</h3>{(sellerDetail.products??[]).map((p:Row)=><p key={p.id}>{p.name} · ₹{p.price}/{p.unit} · {p.status}</p>)}</section></div>}
