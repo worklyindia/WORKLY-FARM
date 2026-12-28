@@ -10,30 +10,6 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const base = "https://apiv2.shiprocket.in/v1/external";
 
-function etaDays(value: unknown, hoursValue?: unknown): number | null {
- const hours=Number(hoursValue);
- if(Number.isFinite(hours)&&hours>=0)return hours/24;
- const s=String(value??"").trim().toLowerCase();
- if(!s)return null;
- if(/same\s*day|today/.test(s))return 0;
- if(/tomorrow|next\s*day/.test(s))return 1;
- const m=s.match(/(\d+(?:\.\d+)?)\s*(hour|hr|day|week)/);
- if(!m)return null;
- const amount=Number(m[1]);
- return /hour|hr/.test(m[2])?amount/24:/week/.test(m[2])?amount*7:amount;
-}
-function meetsSpeed(option: any, preference: string): boolean {
- if(preference==="economy")return true;
- const days=etaDays(option.etd??option.estimated_delivery_days,option.etd_hours);
- if(days===null)return false;
- if(preference==="same_day")return days<1;
- if(preference==="next_day")return days<=1;
- if(preference==="express")return days<=3;
- if(preference==="standard")return days<=5;
- return false;
-}
-
-
 async function getToken() {
   const email = Deno.env.get("SHIPROCKET_API_EMAIL");
   const password = Deno.env.get("SHIPROCKET_API_PASSWORD");
@@ -119,7 +95,7 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,shipping_speed_preference)")
+      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
@@ -215,8 +191,6 @@ Deno.serve(async (req: Request) => {
           const unitPrice = Number(item.unit_price || 0);
           const parcelSubtotal = unitPrice * parcel.units;
           const codAmount = order.payment_method === "cod" ? Number((parcelSubtotal + shippingPerParcel).toFixed(2)) : 0;
-          const speedPreference = String(item.products?.shipping_speed_preference || "standard");
-          if (!["same_day", "next_day", "express", "standard", "economy"].includes(speedPreference)) throw new Error("Product has an invalid delivery speed preference.");
           const rateQuery = new URLSearchParams({
             pickup_postcode: pickupPin, delivery_postcode: String(address.pincode),
             weight: String(parcel.weight), cod: order.payment_method === "cod" ? "1" : "0",
@@ -227,11 +201,9 @@ Deno.serve(async (req: Request) => {
           const rateOptions = (rateResponse.data?.available_courier_companies || rateResponse.available_courier_companies || [])
             .filter((x: any) => Number.isFinite(Number(x.courier_company_id || x.id)) && Number.isFinite(Number(x.rate ?? x.freight_charge)));
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
-          const eligibleCouriers = rateOptions.filter((option: any) => meetsSpeed(option, speedPreference));
-          if (!eligibleCouriers.length) {
-            throw new Error("The selected " + speedPreference.replace("_", " ") + " delivery option is not available for this PIN-code route. No slower service was booked.");
-          }
-          const selectedCourier = [...eligibleCouriers].sort((a: any, b: any) =>
+          // Re-check live rates for this exact parcel and route at booking time.
+          // Choose the lowest available service automatically; no seller speed setting is required.
+          const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
             Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge)
           )[0];
           const payload: Record<string, unknown> = {
