@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'shiprocket_customer_services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -1620,10 +1621,10 @@ class _OrdersPage extends StatelessWidget {
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: Supabase.instance.client.from('orders').select(
         'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-        'order_items(id,quantity,unit_price,products(name,unit,image_paths)),'
+        'order_items(id,seller_id,quantity,unit_price,products(name,unit,image_paths),seller_profiles(store_name)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at)'
+        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,tracking_url,return_reason)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -1714,6 +1715,9 @@ class _OrderDetailsPage extends StatelessWidget {
     final returns=order['return_requests'] as List? ?? [];
     final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
     final refundRequests=order['order_refund_requests'] as List? ?? [];
+    final shiprocketReturns=order['shiprocket_returns'] as List? ?? [];
+    final returnSellers=<String, String>{};
+    for(final raw in items) { if(raw is Map && raw['seller_id']!=null) { final seller=raw['seller_profiles'] is Map ? raw['seller_profiles'] as Map : <String,dynamic>{}; returnSellers[raw['seller_id'].toString()]=(seller['store_name']??'Seller').toString(); } }
     final deliveryTimes=shipments.map((s)=>s is Map?DateTime.tryParse(s['delivered_at']?.toString()??''):null).whereType<DateTime>().toList();
     final latestDelivery=deliveryTimes.isEmpty?null:deliveryTimes.reduce((a,b)=>a.isAfter(b)?a:b);
     final refundWindowOpen=latestDelivery!=null&&DateTime.now().isBefore(latestDelivery.add(const Duration(hours:24)));
@@ -1779,6 +1783,22 @@ class _OrderDetailsPage extends StatelessWidget {
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
+      if(order['status']=='delivered')_section(context,'Shiprocket Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Choose A Return Reason And Confirm The Live Courier Charge Before Booking Reverse Pickup.'),
+        for(final entry in returnSellers.entries) ...[
+          Builder(builder:(context){
+            Map? existing;
+            for(final raw in shiprocketReturns) { if(raw is Map && raw['seller_id']?.toString()==entry.key) { existing=raw; break; } }
+            if(existing!=null) return ListTile(
+              contentPadding:EdgeInsets.zero,
+              title:Text(entry.value,style:const TextStyle(fontWeight:FontWeight.w800)),
+              subtitle:Text('Return: '+(existing['status']??'Processing').toString()+' • AWB: '+(existing['awb_code']??'Pending').toString()),
+              trailing:existing['tracking_url']!=null?IconButton(onPressed:()=>launchUrl(Uri.parse(existing!['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new)):null,
+            );
+            return ShiprocketReversePickupButton(orderId:order['id'].toString(),sellerId:entry.key,sellerName:entry.value);
+          }),
+        ],
+      ])),
       if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
