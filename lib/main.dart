@@ -1585,6 +1585,18 @@ Future<void> _createReturnRequest(BuildContext context, String orderId) async {
   }
 }
 
+Future<void> _createOrderRefundRequest(BuildContext context,String orderId) async {
+ final reason=TextEditingController();
+ try{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Request Refund'),content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'Refund Reason',hintText:'Describe the issue')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit Request'))]));
+  if(ok!=true)return;
+  if(reason.text.trim().length<5)throw Exception('Enter a refund reason with at least 5 characters.');
+  await Supabase.instance.client.rpc('request_order_refund',params:{'p_order_id':orderId,'p_reason':reason.text.trim()});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Refund Request Submitted. Admin Review Is Pending.')));
+ }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Request Failed: $e')));}
+ finally{reason.dispose();}
+}
+
 class _OrdersPage extends StatelessWidget {
   const _OrdersPage();
 
@@ -1606,11 +1618,11 @@ class _OrdersPage extends StatelessWidget {
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
       future: Supabase.instance.client.from('orders').select(
-        'id,status,subtotal,created_at,payment_status,payment_method,delivery_address,'
+        'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
         'order_items(id,quantity,unit_price,products(name,unit,image_paths)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
+        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -1652,7 +1664,7 @@ class _OrdersPage extends StatelessWidget {
                     const SizedBox(height:5),
                     Text(_date(row['created_at']),style:TextStyle(fontSize:11,color:Theme.of(context).colorScheme.onSurfaceVariant)),
                   ])),
-                  Text('₹${(row['subtotal'] as num?)?.toStringAsFixed(2) ?? row['subtotal']}',style:const TextStyle(fontWeight:FontWeight.w900)),
+                  Text('₹${((row['total_amount'] as num?)??(row['subtotal'] as num?)??0).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900)),
                 ]),
                 const SizedBox(height: 11), const Divider(height: 1), const SizedBox(height: 8),
                 Row(children: [
@@ -1699,7 +1711,7 @@ class _OrderDetailsPage extends StatelessWidget {
     final shipments=order['shiprocket_shipments'] as List? ?? [];
     final assignments=order['delivery_assignments'] as List? ?? [];
     final returns=order['return_requests'] as List? ?? [];
-    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
+    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];\n    final refundRequests=order['order_refund_requests'] as List? ?? [];
     final total=(order['subtotal'] as num?)?.toDouble()??0;
     final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
@@ -1757,13 +1769,13 @@ class _OrderDetailsPage extends StatelessWidget {
         for(final raw in sellers) if(raw is Map)_line(context,((raw['seller_profiles'] as Map?)?['store_name']??'Seller').toString(),_title(raw['status'])),
       ])),
       _section(context,'Price Details',Column(children:[
-        _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),const Divider(),
+        _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),\n        _line(context,'Delivery Charge','₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
-      if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
+      if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),\n      if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
-      if(order['status']=='delivered'&&returns.isEmpty)FilledButton.icon(onPressed:()=>_createReturnRequest(context,order['id'].toString()),icon:const Icon(Icons.assignment_return_outlined),label:const Text('Request Return')),
+      if(order['status']=='delivered'&&refundRequests.isEmpty)FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),\n      if(refundRequests.isNotEmpty)const Text('Refund Requests Can Be Submitted Within 24 Hours After Delivery. Approved Refunds Are Credited To Your Wallet.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Text('Status: ${(cancellations.first as Map)['status']}')),
       if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
     ]));
