@@ -19,6 +19,17 @@ Deno.serve(async(req)=>{
   let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
   const eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
   if(event.event==="refund.processed" || event.event==="refund.failed"){
+   const orphanRefund=event.payload?.refund?.entity;
+   if(orphanRefund?.id){
+    const {data:orphan,error:orphanLookupError}=await admin.from("razorpay_orphan_payment_refunds").select("id").eq("provider_refund_id",orphanRefund.id).maybeSingle();
+    if(orphanLookupError)return json({error:"Orphan refund lookup failed"},500);
+    if(orphan){
+     const orphanStatus=event.event==="refund.processed"?"processed":"failed";
+     const {error:orphanUpdateError}=await admin.from("razorpay_orphan_payment_refunds").update({status:orphanStatus,failure_message:orphanRefund.error_description??null,updated_at:new Date().toISOString()}).eq("id",orphan.id);
+     if(orphanUpdateError)return json({error:"Orphan refund status update failed"},500);
+     return json({received:true,orphan_refund:true,status:orphanStatus});
+    }
+   }
    const refund=event.payload?.refund?.entity;
    if(!refund?.id)return json({received:true,ignored:true});
    const {data:record,error:lookupError}=await admin.from("refund_transactions").select("id,order_id,return_request_id,order_refund_request_id,cancellation_request_id,payment_transaction_id,amount").eq("provider_refund_id",refund.id).maybeSingle();
@@ -62,7 +73,44 @@ Deno.serve(async(req)=>{
   const p=event.payload?.payment?.entity;
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
   const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
-  if(error)return json({error:"Payment lookup failed"},500);if(!tx)return json({received:true,unmatched:true});
+  if(error)return json({error:"Payment lookup failed"},500);
+  if(!tx){
+   // Only auto-refund a captured payment that explicitly identifies a Workly order
+   // and whose order row is confirmed absent. Existing orders are reconciled, never refunded.
+   if(event.event!=="payment.captured")return json({received:true,unmatched:true});
+   const hintedOrder=String(p.notes?.workly_order_id??p.receipt??"");
+   if(!/^[0-9a-f-]{36}$/i.test(hintedOrder))return json({received:true,unmatched:true,needs_review:true});
+   const {data:existingOrder,error:orderLookupError}=await admin.from("orders").select("id").eq("id",hintedOrder).maybeSingle();
+   if(orderLookupError)return json({error:"Order reconciliation lookup failed"},500);
+   if(existingOrder)return json({received:true,unmatched:true,order_exists:true,needs_reconciliation:true});
+   if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")return json({error:"Invalid captured amount or currency"},400);
+   const kid=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
+   if(!kid||!keySecret)return json({error:"Razorpay credentials not configured"},503);
+   const amount=Number(p.amount)/100;
+   const {error:insertError}=await admin.from("razorpay_orphan_payment_refunds").insert({
+    provider_order_id:p.order_id,provider_payment_id:p.id,workly_order_id:hintedOrder,amount,currency:"INR",status:"pending",webhook_event_id:eventId
+   });
+   if(insertError){
+    const {data:prior,error:priorError}=await admin.from("razorpay_orphan_payment_refunds").select("id,status,provider_refund_id").eq("provider_payment_id",p.id).maybeSingle();
+    if(priorError||!prior)return json({error:"Could not record orphan payment safely"},500);
+    if(prior.provider_refund_id||prior.status==="processed"||prior.status==="refund_pending")return json({received:true,refund_id:prior.provider_refund_id,status:prior.status,duplicate:true});
+   }
+   const {data:orphan,error:orphanError}=await admin.from("razorpay_orphan_payment_refunds").select("id,status,provider_refund_id").eq("provider_payment_id",p.id).single();
+   if(orphanError||!orphan)return json({error:"Orphan payment record unavailable"},500);
+   if(orphan.provider_refund_id)return json({received:true,refund_id:orphan.provider_refund_id,status:orphan.status,duplicate:true});
+   const refundResponse=await fetch(`https://api.razorpay.com/v1/payments/${p.id}/refund`,{
+    method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+keySecret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":orphan.id},
+    body:JSON.stringify({amount:Number(p.amount),notes:{reason:"Workly order was not created",workly_order_id:hintedOrder}})
+   });
+   const refundBody=await refundResponse.json();
+   if(!refundResponse.ok||!refundBody.id){
+    await admin.from("razorpay_orphan_payment_refunds").update({status:"failed",failure_message:refundBody.error?.description??"Razorpay refund initiation failed",updated_at:new Date().toISOString()}).eq("id",orphan.id);
+    return json({error:"Automatic orphan-payment refund failed; recorded for reconciliation"},502);
+   }
+   const {error:saveRefundError}=await admin.from("razorpay_orphan_payment_refunds").update({status:"refund_pending",provider_refund_id:refundBody.id,updated_at:new Date().toISOString()}).eq("id",orphan.id);
+   if(saveRefundError)return json({error:"Refund created but ledger update failed; reconciliation required"},500);
+   return json({received:true,automatic_refund:true,refund_id:refundBody.id,status:refundBody.status??"pending"});
+  }
   if(Number(p.amount)!==Math.round(Number(tx.amount)*100)||p.currency!=="INR")return json({error:"Amount/currency mismatch"},400);
   if(event.event==="payment.captured"){
    const {error:e}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"captured",signature_verified:true,webhook_event_id:eventId,captured_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",tx.id);
