@@ -32,7 +32,7 @@ class WorklyFarmApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
     return MaterialApp(
-        title: 'Workly Mart',
+        title: 'Workly Farm',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.system,
         theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
@@ -159,7 +159,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       ),
       const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+        Text('Workly Farm',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:19,fontWeight:FontWeight.w800,letterSpacing:.1)),
         Text('Everything Store',maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
@@ -1608,7 +1608,7 @@ class _CartPageState extends State<_CartPage> {
       'amount': payload['amount'],
       'currency': payload['currency'] ?? 'INR',
       'order_id': payload['razorpay_order_id'],
-      'name': 'Workly Mart',
+      'name': 'Workly Farm',
       'description': 'Farm marketplace order',
       'prefill': {'contact': phone, 'email': user.email ?? ''},
       'notes': {'workly_order_id': orderId},
@@ -1784,7 +1784,7 @@ class _AuthSheetState extends State<_AuthSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(registering ? 'Create your account' : 'Welcome to Workly Mart',
+        Text(registering ? 'Create your account' : 'Welcome to Workly Farm',
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         const Text('Sign in to manage your cart and orders.'),
@@ -1801,7 +1801,7 @@ class _AuthSheetState extends State<_AuthSheet> {
         ),
         TextButton(
           onPressed: busy ? null : () => setState(() => registering = !registering),
-          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Mart? Create account'),
+          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Farm? Create account'),
         ),
       ],
     )),
