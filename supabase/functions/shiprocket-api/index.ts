@@ -361,6 +361,7 @@ Deno.serve(async (req: Request) => {
             seller_id: sellerId,
             order_item_id: itemId,
             unit_index: parcel.unitIndex,
+            units_per_parcel: parcel.units,
             parcel_label: String(item.products?.name || "Product") + (parcel.packageType === "single_package" ? " • Combined Package (" + parcel.units + " Units)" : " • Unit " + parcel.unitIndex),
             shiprocket_order_id: String(shipmentData.order_id || ""),
             shipment_id: String(shipmentId),
