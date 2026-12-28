@@ -78,7 +78,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
  @override Widget build(BuildContext context){
   final captured=rows.where((r)=>r['event_type']=='payment.captured').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
   final refunded=rows.where((r)=>r['event_type']=='refund.processed').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
-  return Scaffold(appBar:AppBar(title:const Text('Razorpay Payment Events'),actions:[
+  return Scaffold(appBar:AppBar(title:const Text('Razorpay'),actions:[
    IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
    IconButton(tooltip:'Refresh',onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh)),
   ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
@@ -86,7 +86,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
     _groupChip('all','All',Icons.grid_view_rounded),
     for(final e in _rpEventGroups.entries)_groupChip(e.key,_evTitle(e.key),_rpGroupIcons[e.key]??Icons.circle_outlined),
    ])),const Divider(height:1),
-   Card(margin:const EdgeInsets.fromLTRB(16,10,16,4),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[const Icon(Icons.account_balance_wallet_outlined,size:27),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(balanceLoading?'Loading Balance':walletBalance==null?'Balance Unavailable':_evMoney(((walletBalance?['balance_paise'] as num?)??0)/100),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const Text('Razorpay Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),const Text('Calculated From Verified Payment, Refund And Settlement Events',style:TextStyle(fontSize:10,color:Colors.grey)),if(balanceError!=null)Text(balanceError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.red,fontSize:10))]))]))),
+   Card(margin:const EdgeInsets.fromLTRB(16,10,16,4),child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[Expanded(child:Text(balanceLoading?'…':walletBalance==null?'—':_evMoney(((walletBalance?['balance_paise'] as num?)??0)/100),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900))),IconButton(tooltip:'Refresh Balance',onPressed:balanceLoading?null:loadBalance,icon:const Icon(Icons.refresh))]))),
    Row(children:[
     Expanded(child:_metric('Events',rows.length.toString())),
     Expanded(child:_metric('Captured',_evMoney(captured/100))),
@@ -98,7 +98,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
    Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:DropdownButtonFormField<String>(value:eventType,isExpanded:true,decoration:const InputDecoration(labelText:'Event Name',border:OutlineInputBorder(),prefixIcon:Icon(Icons.filter_list)),items:[const DropdownMenuItem(value:'all',child:Text('All Event Names')),for(final t in eventTypes)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v){setState(()=>eventType=v??'all');load();})),
    SizedBox(height:44,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
     for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])
-     Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,onSelected:(_){setState(()=>period=f.$1);load();})),
+     Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,showCheckmark:false,onSelected:(_){setState(()=>period=f.$1);load();})),
    ])),
    if(error!=null)Padding(padding:const EdgeInsets.all(14),child:Text(error!,style:const TextStyle(color:Colors.red))),
    if(loading&&rows.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator())),
@@ -108,7 +108,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
   ])));
  }
- Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,onSelected:(_){setState(() { group=key; eventType='all'; });load();}));
+ Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,showCheckmark:false,onSelected:(_){setState(() { group=key; eventType='all'; });load();}));
  Widget _metric(String label,String value)=>Padding(padding:const EdgeInsets.symmetric(vertical:14),child:Column(children:[Text(value,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]));
  Widget _eventRecord(Map<String,dynamic> r){
   final type=(r['event_type']??'Unknown Event').toString(),bad=isRisk(type),amount=(r['amount_paise'] as num?)??0;
@@ -183,20 +183,16 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
   }).toList();
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
     Card(child:Padding(padding:const EdgeInsets.all(17),child:Row(children:[
-      const Icon(Icons.account_balance_wallet_outlined,size:30),const SizedBox(width:12),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(balanceLoading?'Loading Balance':balance==null?'Balance Unavailable':_evMoney(balance!),style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),
-        const Text('Shiprocket Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),
-        if(balanceError!=null)Text(balanceError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.red,fontSize:10)),
-      ])),IconButton(onPressed:balanceLoading?null:loadBalance,icon:const Icon(Icons.refresh)),
+      Expanded(child:Text(balanceLoading?'…':balance==null?'—':_evMoney(balance!),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900))),
+      IconButton(tooltip:'Refresh Balance',onPressed:balanceLoading?null:loadBalance,icon:const Icon(Icons.refresh)),
     ]))),
     const SizedBox(height:12),
     Row(children:[Expanded(child:_shipStat('Total',rows.length)),Expanded(child:_shipStat('Processed',rows.where((r)=>r['event_status']=='processed').length)),Expanded(child:_shipStat('Failed',rows.where((r)=>r['event_status']=='failed').length)),Expanded(child:_shipStat('NDR',rows.where((r)=>(r['event_type']??'').toString().toLowerCase().contains('ndr')).length))]),
     const SizedBox(height:12),
     TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search AWB, Order, Status Or Event',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search=v)),
     const SizedBox(height:10),
-    Wrap(spacing:7,runSpacing:7,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])ChoiceChip(label:Text(f.$2),selected:filter==f.$1,onSelected:(_){setState(()=>filter=f.$1);load();})]),
-    SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,onSelected:(_){setState(()=>period=f.$1);load();}))])),
+    SizedBox(height:46,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(f.$2),selected:filter==f.$1,showCheckmark:false,onSelected:(_){setState(()=>filter=f.$1);load();}))])),
+    SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,showCheckmark:false,onSelected:(_){setState(()=>period=f.$1);load();}))])),
     if(loading&&rows.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(28),child:CircularProgressIndicator())),
     if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:const TextStyle(color:Colors.red))),
     if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(28),child:Center(child:Text('No Shiprocket Events Found'))),
