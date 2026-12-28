@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'revos_seller_tools.dart';
+import 'seller_levels.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
@@ -90,6 +91,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
         _tile(Icons.account_balance_wallet_outlined,'Wallet','Available Balance, Sale Credits And Delivery Charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
+        _tile(Icons.workspace_premium_outlined,'Seller Level & Performance','Orders, Refunds, Ratings And Level Progress',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
   }
