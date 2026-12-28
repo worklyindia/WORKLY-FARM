@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'seller_levels.dart';
 import 'customer_levels.dart';
+import 'admin_trust_review.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -1945,6 +1946,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
+        _option(Icons.verified_user_outlined,'Trust & Protection Review',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminTrustReviewPage()))),
         _option(Icons.account_balance_outlined,'Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerWalletWithdrawalsPage()))),
         _option(Icons.store_mall_directory_outlined,'Seller Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSellerWalletWithdrawalsPage()))),
         _option(Icons.currency_rupee,'Return Refunds',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerRefundsPage()))),
