@@ -95,7 +95,7 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)")
+      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,shipping_speed_preference)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
 
@@ -191,6 +191,26 @@ Deno.serve(async (req: Request) => {
           const unitPrice = Number(item.unit_price || 0);
           const parcelSubtotal = unitPrice * parcel.units;
           const codAmount = order.payment_method === "cod" ? Number((parcelSubtotal + shippingPerParcel).toFixed(2)) : 0;
+          const speedPreference = String(item.products?.shipping_speed_preference || "normal");
+          if (!["fast", "normal"].includes(speedPreference)) throw new Error("Product has an invalid delivery speed preference.");
+          const rateQuery = new URLSearchParams({
+            pickup_postcode: pickupPin, delivery_postcode: String(address.pincode),
+            weight: String(parcel.weight), cod: order.payment_method === "cod" ? "1" : "0",
+            declared_value: String(parcelSubtotal), length: String(parcel.length),
+            breadth: String(parcel.breadth), height: String(parcel.height),
+          });
+          const rateResponse = await call("/courier/serviceability/?" + rateQuery.toString());
+          const rateOptions = (rateResponse.data?.available_courier_companies || rateResponse.available_courier_companies || [])
+            .filter((x: any) => Number.isFinite(Number(x.courier_company_id || x.id)) && Number.isFinite(Number(x.rate ?? x.freight_charge)));
+          if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
+          const selectedCourier = [...rateOptions].sort((a: any, b: any) => {
+            if (speedPreference === "fast") {
+              const ah = Number(a.etd_hours ?? (a.etd ? Date.parse(a.etd) : NaN));
+              const bh = Number(b.etd_hours ?? (b.etd ? Date.parse(b.etd) : NaN));
+              if (Number.isFinite(ah) && Number.isFinite(bh) && ah !== bh) return ah - bh;
+            }
+            return Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge);
+          })[0];
           const payload: Record<string, unknown> = {
             mode: "Surface",
             request_pickup: false,
