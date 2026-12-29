@@ -10,12 +10,10 @@ class SellerOrderManagementPage extends StatefulWidget {
 
 class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> with SingleTickerProviderStateMixin {
   final db = Supabase.instance.client;
-  late TabController tabs;
   bool loading = true;
   String? error;
   List<Map<String, dynamic>> orders = [], refunds = [], returns = [];
-  @override void initState() { super.initState(); tabs = TabController(length: 2, vsync: this); load(); }
-  @override void dispose() { tabs.dispose(); super.dispose(); }
+  @override void initState() { super.initState(); load(); }
 
   Future<void> load() async {
     if (mounted) setState(() { loading = true; error = null; });
@@ -38,20 +36,20 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Order Management'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))],
-      bottom: TabBar(controller: tabs, tabs: [Tab(text: 'Orders ${orders.length}'), Tab(text: 'Refunds ${refunds.length + returns.length}') ])),
+    appBar: AppBar(title: const Text('Orders & Refunds'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator())
       : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Could Not Load Order Details: $error')))
-      : TabBarView(controller: tabs, children: [
-        orders.isEmpty ? const Center(child: Text('No Customer Orders Yet')) : RefreshIndicator(
-          onRefresh: load,
-          child: ListView.builder(padding: const EdgeInsets.all(12), itemCount: orders.length, itemBuilder: (context, i) {
+      : orders.isEmpty ? const Center(child: Text('No Orders Or Refund Activity Yet'))
+      : RefreshIndicator(onRefresh: load, child: ListView.builder(
+          padding: const EdgeInsets.all(12), itemCount: orders.length, itemBuilder: (context, i) {
             final f = orders[i], o = _map(f['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
             final allItems = o['order_items'] is List ? o['order_items'] as List : [];
-    final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
+            final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
             final first = items.isNotEmpty ? _map(items.first) : <String, dynamic>{};
             final p = _map(first['products']), images = p['image_paths'] is List ? p['image_paths'] as List : [];
             final code = f['order_id'].toString(), status = f['status']?.toString() ?? 'Processing';
+            final orderRefunds = refunds.where((r) => r['order_id']?.toString() == code).toList();
+            final orderReturns = returns.where((r) => r['order_id']?.toString() == code).toList();
             return Card(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()),
               child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Expanded(child: Text('Order #${_short(code)}', style: const TextStyle(fontWeight: FontWeight.w900))), _status(status)]),
@@ -68,11 +66,37 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                 const SizedBox(height: 8),
                 Text('Customer: ${c['full_name'] ?? a['name'] ?? 'Customer'} • ${c['phone'] ?? a['phone'] ?? 'Contact Not Available'}'),
                 Text('Deliver To: ${_address(a)}', maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (orderRefunds.isNotEmpty || orderReturns.isNotEmpty) ...[
+                  const Divider(height: 22),
+                  for (final r in orderRefunds) Container(
+                    width: double.infinity, margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer.withOpacity(.55), borderRadius: BorderRadius.circular(10)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [const Icon(Icons.currency_exchange, size: 18), const SizedBox(width: 7), const Expanded(child: Text('Refund Request', style: TextStyle(fontWeight: FontWeight.w900))), _status(r['status']?.toString() ?? 'Pending')]),
+                      const SizedBox(height: 5),
+                      Text('Refund Amount: ₹${r['requested_amount'] ?? '—'}'),
+                      Text('Reason: ${r['reason'] ?? 'Not Provided'}'),
+                      Text('Requested: ${r['created_at'] ?? '—'}'),
+                      if (r['reviewed_at'] != null) Text('Reviewed: ${r['reviewed_at']}'),
+                      if (r['admin_note'] != null && r['admin_note'].toString().trim().isNotEmpty) Text('Update: ${r['admin_note']}'),
+                      const Text('Refund Approval And Payment Are Managed By The Marketplace.', style: TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+                  for (final r in orderReturns) Container(
+                    width: double.infinity, margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Return • ${r['return_reference'] ?? 'Request'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      Text('Status: ${r['current_status'] ?? r['status'] ?? 'Pending'}'),
+                      Text('Reason: ${r['return_reason'] ?? '—'}'),
+                      Text('AWB: ${r['awb_code'] ?? 'Not Assigned'}'),
+                      if (r['tracking_url'] != null) SelectableText('Tracking: ${r['tracking_url']}'),
+                    ]),
+                  ),
+                ],
                 Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
               ]))));
           })),
-        _SellerRefundsTab(refunds: refunds, returns: returns, onRefresh: load),
-      ]),
   );
 }
 
