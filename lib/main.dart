@@ -2247,12 +2247,14 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
           if(raw['tracking_url']!=null&&raw['tracking_url'].toString().isNotEmpty)
             Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>launchUrl(Uri.parse(raw['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Open Delivery Tracking'))),
         ],
-        for(final raw in assignments) if(raw is Map)...[
+        for(final raw in assignments) if(raw is Map) Builder(builder:(context){
           final partner=raw['delivery_partner_profiles'] is Map ? raw['delivery_partner_profiles'] as Map : <String,dynamic>{};
-          _line(context,'Delivery Partner',(partner['full_name']??'Not Assigned').toString()),
-          _line(context,'Partner Status',_title(raw['status'])),
-          if(raw['proof_note']!=null)_line(context,'Delivery Note',raw['proof_note'].toString()),
-        ],
+          return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            _line(context,'Delivery Partner',(partner['full_name']??'Not Assigned').toString()),
+            _line(context,'Partner Status',_title(raw['status'])),
+            if(raw['proof_note']!=null)_line(context,'Delivery Note',raw['proof_note'].toString()),
+          ]);
+        }),
       ])),
       _section(context,'Seller Updates',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if(sellers.isEmpty)const Text('Seller Has Not Updated This Order Yet.'),
