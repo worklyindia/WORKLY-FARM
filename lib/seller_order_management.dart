@@ -262,7 +262,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Order #${_short(id)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-        Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${widget.fulfilment['status'] ?? o['status'] ?? 'Processing'}'),
+        Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${isCancelled ? 'Order Cancelled' : (o['status'] ?? widget.fulfilment['status'] ?? 'Processing')}'),
         Text('Payment: ${o['payment_method'] ?? '—'} • ${o['payment_status'] ?? '—'}'),
         Text('Order Total: ₹${o['total_amount'] ?? o['subtotal'] ?? '—'}'),
       ]))),
