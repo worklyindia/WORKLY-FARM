@@ -67,7 +67,7 @@ const sections = [
   ["Advertising, Rankings & User Choices", [
     "Sponsored Listings And Paid Placements Must Be Clearly And Prominently Identified. Search Results Must Not Be Manipulated To Mislead Users In View Of Their Search Query. The Platform Must Publicly Explain, In Plain Language, Its Main Ranking Parameters In Descending Order Of Significance And Their Relative Importance.",
     "Where A Price Reduction Is Announced, Show The Reduced Price And The Lowest Price Charged During The 30 Days Before The Reduction Announcement. From 1 January 2027, The Seller Name Must Appear Clearly And Prominently On Each Invoice In The Same Font Size As The Marketplace Name.",
-    "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. It Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate."
+    "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. It Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate.",
     "Marketplace Customer Information Must Not Be Used To Sell Marketplace-Branded Goods Through Sellers Or To Promote A Seller As Associated With The Marketplace Unless The Affected Customer Has Given Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services; The Statutory Loyalty Or Membership Programme Exception Applies."
   ]],
   ["Pricing, Taxes & Marketplace Charges", [
