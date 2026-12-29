@@ -109,7 +109,7 @@ export default async function LegalPage() {
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
   const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
   let identity:any=null;
-  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_settings").select("business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified").eq("id",1).maybeSingle();identity=result.data;}
+  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_public").select("business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified").eq("id",1).maybeSingle();identity=result.data;}
   const identityComplete=Boolean(identity?.website_url&&identity?.official_address&&identity?.customer_care_email&&identity?.customer_care_phone&&identity?.grievance_officer_name&&identity?.grievance_officer_designation&&identity?.grievance_officer_email&&identity?.grievance_officer_phone);
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
