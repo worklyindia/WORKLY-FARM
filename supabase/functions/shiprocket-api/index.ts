@@ -65,8 +65,8 @@ Deno.serve(async (req: Request) => {
     const isCustomer = !isAdmin && !isSeller;
     const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
     if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
-    const customerPercent=Number(costSettings.customer_percent),sellerPercent=Number(costSettings.seller_percent),worklyMartPercent=Number(costSettings.workly_mart_percent);
-    if(!costSettings.is_enabled||![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must be enabled and total exactly 100%.");
+    const configuredCustomerPercent=Number(costSettings.customer_percent),configuredSellerPercent=Number(costSettings.seller_percent),configuredWorklyMartPercent=Number(costSettings.workly_mart_percent);
+    if(![configuredCustomerPercent,configuredSellerPercent,configuredWorklyMartPercent].every(Number.isFinite)||Math.abs(configuredCustomerPercent+configuredSellerPercent+configuredWorklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must total exactly 100%.");
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
@@ -171,6 +171,9 @@ Deno.serve(async (req: Request) => {
       .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,payment_status,status,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
+    const orderSplit=order.delivery_quote?.delivery_cost_split||{customer_percent:configuredCustomerPercent,seller_percent:configuredSellerPercent,workly_mart_percent:configuredWorklyMartPercent};
+    const customerPercent=Number(orderSplit.customer_percent),sellerPercent=Number(orderSplit.seller_percent),worklyMartPercent=Number(orderSplit.workly_mart_percent);
+    if(![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("This order has an invalid saved delivery cost split.");
     if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
     if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
