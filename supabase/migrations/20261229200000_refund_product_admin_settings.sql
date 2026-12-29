@@ -4,7 +4,7 @@ create table if not exists public.refund_product_settings (
   seller_fault_pays_reverse_pickup boolean not null default true,
   workly_pays_reverse_pickup boolean not null default false,
   refund_original_delivery_on_seller_fault boolean not null default true,
-  refund_original_delivery_on_customer_change_mind boolean not null default false,
+  refund_original_delivery_on_customer_change_mind boolean not null default true,
   deduct_only_verified_actual_reverse_charge boolean not null default true,
   is_enabled boolean not null default true,
   updated_at timestamptz not null default now(),
