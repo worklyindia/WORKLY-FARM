@@ -1905,12 +1905,16 @@ Future<void> _retryCancellationRefund(BuildContext context, String cancellationR
       throw Exception(details ?? 'Razorpay Refund Could Not Be Started.');
     }
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Razorpay Refund Status Checked. Any Eligible Failed Refund Has Been Retried.')),
+      const SnackBar(content: Text('Refund Status Updated. Failed Refunds Are Retried Safely; Completed Refunds Are Not Repeated.')),
     );
+    await _loadFinancialDetails();
   } catch (error) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Refund Retry: $error')),
-    );
+    if (context.mounted) {
+      await _loadFinancialDetails();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Refund Retry: $error')),
+      );
+    }
   }
 }
 
@@ -2474,8 +2478,8 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
             _line(context,'Update',raw['admin_note'].toString()),
         ],
         if(order['status']=='cancelled'&&order['payment_method']?.toString().toLowerCase()=='razorpay'&&order['payment_status']?.toString().toLowerCase()!='refunded'&&cancellations.first is Map)
-          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
-            onPressed:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString()),
+          SizedBox(width:double.infinity,child:FilledButton.icon(
+            onPressed:financialDetailsLoading?null:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString()),
             icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
           )),
       ])),
