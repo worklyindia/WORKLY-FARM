@@ -50,9 +50,9 @@ const sections = [
   ["Legal Business & Contact Information", [
     "Platform / Trade Name: Workly Mart.",
     "Legal Entity / Proprietor Name: Gohil Vishalbhai Muljibhai (Proprietorship).",
-    "Principal / Registered Business Address: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
-    "Website Name And Details, Principal Address Of Headquarters And Every Branch, Customer Care Email, Landline And Mobile Numbers: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
-    "Grievance Officer Name, Designation, Business Email, Landline And Mobile Number: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
+    "Principal / Registered Business Address And All Branch Addresses (Or A Clear Confirmation That There Are No Other Branches) Must Be Added And Verified Before Public Launch.",
+    "Website Name And Details, Customer-Care Email, Landline And Mobile Number Must Be Added And Verified Before Public Launch.",
+    "Grievance Officer Name, Designation, Business Email, Landline And Mobile Number Must Be Added And Verified Before Public Launch.",
     "GSTIN, PAN, FSSAI Licence / Registration And Other Registrations Must Be Displayed Only Where Applicable And Verified."
   ]],
   ["Product, Food Safety & Labelling", [
@@ -109,8 +109,8 @@ export default async function LegalPage() {
   const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
   const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
   let identity:any=null;
-  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_public").select("business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified").eq("id",1).maybeSingle();identity=result.data;}
-  const identityComplete=Boolean(identity?.website_url&&identity?.official_address&&identity?.customer_care_email&&identity?.customer_care_phone&&identity?.grievance_officer_name&&identity?.grievance_officer_designation&&identity?.grievance_officer_email&&identity?.grievance_officer_phone);
+  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_public").select("business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,customer_care_landline,customer_care_mobile,branch_addresses,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,grievance_officer_landline,grievance_officer_mobile,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified").eq("id",1).maybeSingle();identity=result.data;}
+  const identityComplete=Boolean(identity?.website_url&&identity?.official_address&&identity?.customer_care_email&&identity?.branch_addresses&&identity?.customer_care_landline&&identity?.customer_care_mobile&&identity?.customer_care_email&&identity?.grievance_officer_name&&identity?.grievance_officer_designation&&identity?.grievance_officer_email&&identity?.grievance_officer_landline&&identity?.grievance_officer_mobile);
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
       <a href="/" style={{textDecoration:"none"}}>← Back</a>
@@ -135,12 +135,12 @@ export default async function LegalPage() {
           {identity?.website_url&&<p><strong>Website:</strong> <a href={identity.website_url}>{identity.website_url}</a></p>}
           <p><strong>Official Business Address:</strong> {identity?.official_address||"Pending Admin Update"}</p>
           <p><strong>Customer-Care Email:</strong> {identity?.customer_care_email||"Pending Admin Update"}</p>
-          <p><strong>Customer-Care Phone:</strong> {identity?.customer_care_phone||"Pending Admin Update"}</p>
+          <p><strong>Customer-Care Landline:</strong> {identity?.customer_care_landline||"Pending Admin Update"}</p>\n          <p><strong>Customer-Care Mobile:</strong> {identity?.customer_care_mobile||"Pending Admin Update"}</p>
           {identity?.support_hours&&<p><strong>Support Hours:</strong> {identity.support_hours}</p>}
           <p><strong>Grievance Officer:</strong> {identity?.grievance_officer_name||"Pending Admin Update"}</p>
           <p><strong>Designation:</strong> {identity?.grievance_officer_designation||"Grievance Officer"}</p>
           <p><strong>Grievance Officer Email:</strong> {identity?.grievance_officer_email||"Pending Admin Update"}</p>
-          <p><strong>Grievance Officer Contact:</strong> {identity?.grievance_officer_phone||"Pending Admin Update"}</p>
+          <p><strong>Grievance Officer Landline:</strong> {identity?.grievance_officer_landline||"Pending Admin Update"}</p>\n          <p><strong>Grievance Officer Mobile:</strong> {identity?.grievance_officer_mobile||"Pending Admin Update"}</p>
           {identity?.gstin_verified&&identity?.gstin&&<p><strong>GSTIN:</strong> {identity.gstin}</p>}
           {identity?.msme_verified&&identity?.msme_registration_number&&<p><strong>MSME / Udyam Registration:</strong> {identity.msme_registration_number}</p>}
           {identity?.fssai_verified&&identity?.fssai_license_number&&<p><strong>FSSAI Registration:</strong> {identity.fssai_license_number}</p>}
