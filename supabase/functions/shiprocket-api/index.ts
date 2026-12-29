@@ -283,7 +283,8 @@ Deno.serve(async (req: Request) => {
           const unitPrice = Number(item.unit_price || 0);
           const parcelSubtotal = unitPrice * parcel.units;
           const quoteParcel = quoteParcelFor(parcel);
-          const shippingPerParcel = Number(quoteParcel?.customer_share_per_parcel ?? 0);
+          if (!quoteParcel) throw new Error("The saved shared delivery quote does not match this parcel. Refresh checkout delivery rates before booking.");
+          const shippingPerParcel = Number(quoteParcel.customer_share_per_parcel ?? 0);
           const codAmount = order.payment_method === "cod" ? Number((parcelSubtotal + shippingPerParcel).toFixed(2)) : 0;
           const rateQuery = new URLSearchParams({
             pickup_postcode: pickupPin, delivery_postcode: String(address.pincode),
