@@ -143,6 +143,9 @@ export default async function LegalPage() {
           {identity?.fssai_verified&&identity?.fssai_license_number&&<p><strong>FSSAI Registration:</strong> {identity.fssai_license_number}</p>}
         </div>}
       </section>)}
+      <footer aria-label="Workly Mart Legal Links" style={{borderTop:"1px solid #8885",paddingTop:18,marginTop:20,display:"flex",flexWrap:"wrap",gap:12}}>
+        {["About Us","Contact Us","Pricing","Terms & Conditions","Privacy Policy","Refund Policy","Return Policy","Shipping Policy","Payment Policy","Seller Terms","Grievance Redressal","Product Safety","Prohibited Products","Ranking & Sponsored Listings","Disclaimer"].map((label,i)=><a key={label} href={["/about-us","/contact-us","/pricing","/terms-and-conditions","/privacy-policy","/refund-policy","/return-policy","/shipping-policy","/payment-policy","/seller-terms","/grievance-redressal","/product-safety","/prohibited-products","/ranking-and-sponsored-listings","/disclaimer"][i]}>{label}</a>)}
+      </footer>
     </main>
   );
 }
