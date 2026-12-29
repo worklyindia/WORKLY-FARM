@@ -44,7 +44,7 @@ Future<void> printSellerInvoice({
 
   final doc = pw.Document();
   final rows = <List<String>>[];
-  double taxableTotal = 0, taxTotal = 0;
+  double taxableTotal = 0, taxTotal = 0, itemGrossTotal = 0;
   for (var i = 0; i < items.length; i++) {
     final item = items[i];
     final product = _invoiceMap(item['products']);
@@ -59,6 +59,7 @@ Future<void> printSellerInvoice({
     final taxable = lineGross - lineTax;
     taxableTotal += taxable;
     taxTotal += lineTax;
+    itemGrossTotal += lineGross;
     rows.add([
       '${i + 1}', _invoiceText(product['name'], 'Product'),
       _invoiceText(product['hsn_code'], 'Not Provided'),
@@ -68,8 +69,15 @@ Future<void> printSellerInvoice({
       _money(lineTax), _money(lineGross),
     ]);
   }
-  final delivery = _invoiceNumber(order['delivery_fee']);
-  final orderTotal = _invoiceNumber(order['total_amount']);
+  final quote = _invoiceMap(order['delivery_quote']);
+  final rateRows = quote['rates'] is List ? quote['rates'] as List : <dynamic>[];
+  final sellerId = seller['id']?.toString() ?? '';
+  final delivery = rateRows.where((raw) {
+    final rate = _invoiceMap(raw);
+    return rate['seller_id']?.toString() == sellerId &&
+        rate['delivery_payer']?.toString().toLowerCase() == 'customer';
+  }).fold<double>(0, (sum, raw) => sum + _invoiceNumber(_invoiceMap(raw)['estimated_charge']));
+  final orderTotal = itemGrossTotal + delivery;
   final cgst = interstate ? 0.0 : taxTotal / 2;
   final sgst = interstate ? 0.0 : taxTotal / 2;
   final igst = interstate ? taxTotal : 0.0;
@@ -128,7 +136,7 @@ Future<void> printSellerInvoice({
         pw.Divider(),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
           pw.Text('Grand Total', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-          pw.Text(_money(orderTotal > 0 ? orderTotal : taxableTotal + taxTotal + delivery),
+          pw.Text(_money(orderTotal),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
         ]),
       ]))),
