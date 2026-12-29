@@ -92,7 +92,9 @@ class LegalPoliciesPage extends StatelessWidget {
       'Sponsored Listings And Paid Placements Must Be Clearly Identified As Sponsored Or Advertisements. They Must Not Be Presented As Ordinary Organic Search Results.',
       'Search Results Must Be Relevant To The Customer Query And Must Not Be Manipulated In A Misleading Manner. Any Ranking Factors Or Paid Placement Rules Must Be Disclosed As Required.',
       'Where A Price Reduction Is Announced, The Applicable Prior Price And Reduced Price Must Be Displayed As Required By Law. Promotional Claims Must Be Genuine And Verifiable.',
-      'The Platform Must Avoid Dark Patterns Such As False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. Required Periodic Self-Audits And Compliance Disclosures Must Be Completed By The Business.'
+      'The Platform Must Avoid Dark Patterns Such As False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. Required Periodic Self-Audits And Compliance Disclosures Must Be Completed By The Business.',
+      'From 1 January 2027, The 2026 E-Commerce Amendment Also Requires Clear Disclosure Of Principal Seller / Product Ranking Parameters And Their Relative Importance, Seller Name On The Invoice In The Required Prominent Manner, And A Yearly Dark-Pattern Self-Audit With A Prominently Displayed Compliance Certificate.',
+      'Marketplace Customer Information Must Not Be Used For The Specific Seller-Competition Or Seller-Association Purposes Restricted By The Amended Rules Without The Required Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services Outside The Platform Except Where A Legal Exception Applies.'
     ]),
     _Policy('Disclaimer & Legal Notices', Icons.info_outline, [
       'Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
