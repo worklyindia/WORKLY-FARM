@@ -83,7 +83,7 @@ Future<void> printSellerInvoice({
           pw.Text('Store: ${_invoiceText(seller['store_name'], '')}'),
         ])),
         pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
-          pw.Text('Invoice Reference: WM-${cleanId.substring(0, cleanId.length.clamp(0, 12)).toUpperCase()}'),
+          pw.Text('Invoice Reference: WM-${cleanId.substring(0, cleanId.length < 12 ? cleanId.length : 12).toUpperCase()}'),
           pw.Text('Order ID: $orderId'),
           pw.Text('Invoice Date: $invoiceDate'),
           pw.Text('Payment: ${_invoiceText(order['payment_method'], 'Unknown')} / ${_invoiceText(order['payment_status'], 'Unknown')}'),
