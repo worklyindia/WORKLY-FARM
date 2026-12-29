@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'seller_invoice.dart';
 
 class SellerOrderManagementPage extends StatefulWidget {
   const SellerOrderManagementPage({super.key, required this.sellerId});
@@ -19,7 +20,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
     if (mounted) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
-        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,units_per_parcel,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
+        .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,hsn_code,gst_rate,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,units_per_parcel,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
       // Fetch customer login emails through a seller-authorized Edge Function.
       // Auth emails are intentionally not exposed by the public profiles relation.
@@ -168,6 +169,27 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     }
   }
 
+  Future<void> _printInvoice() async {
+    setState(() => busy = true);
+    try {
+      final seller = await db.from('seller_profiles')
+          .select('id,store_name,legal_business_name,billing_address,billing_city,billing_state,billing_pincode,gstin,gst_registered,state')
+          .eq('id', widget.sellerId).single();
+      final order = _map(widget.fulfilment['orders']);
+      final allItems = order['order_items'] is List ? order['order_items'] as List : [];
+      final items = allItems.map((x) => _map(x))
+          .where((x) => x['seller_id']?.toString() == widget.sellerId).toList();
+      if (items.isEmpty) throw Exception('No items belonging to this seller were found.');
+      await printSellerInvoice(seller: Map<String, dynamic>.from(seller), order: order, items: items);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Invoice Could Not Be Generated: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> _retryBooking() async {
     setState(() => busy = true);
     try {
@@ -251,6 +273,12 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         if (c['email'] != null || a['email'] != null) Text('Email: ${c['email'] ?? a['email']}'),
         if (a['delivery_instructions'] != null) Text('Instructions: ${a['delivery_instructions']}'),
       ]))),
+      const SizedBox(height: 12),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(
+        onPressed:busy?null:_printInvoice,
+        icon:const Icon(Icons.picture_as_pdf_outlined),
+        label:const Text('Generate Seller Invoice PDF'),
+      )),
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
       Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
