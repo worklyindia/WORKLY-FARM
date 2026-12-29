@@ -6,7 +6,8 @@ const sections = [
   ["Privacy Policy", [
     "Personal Information Such As Name, Phone, Email, Delivery Address, Order History, Support Messages And Security Logs Is Used To Operate Accounts, Orders, Payments, Delivery, Fraud Prevention And Legal Compliance.",
     "Relevant Order And Delivery Information May Be Shared With The Seller, Delivery Provider And Payment Provider To Complete The Requested Transaction. Workly Farm Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.",
-    "The Final Published Notice Must Identify The Legal Data Fiduciary, Privacy Contact, Retention Periods, User Request Process And Applicable Consent / Security Workflows."
+    "The Published Privacy Notice Must Identify The Legal Data Fiduciary, Privacy Contact, Purposes And Categories Of Data, Retention Periods, Processors / Sharing, Security Safeguards, User Request And Grievance Process, And Applicable Consent Workflows. Do Not Launch With This Placeholder Unresolved.",
+    "The DPDP Commencement Notification Dated 13 November 2025 Has A Phased Schedule: Certain Provisions Began On 13 November 2025, Specified Provisions Began After One Year, And The Main Personal-Data Processing, Notice, Consent, Rights And Security Duties are scheduled after eighteen months (13 May 2027). Implement Each Provision By Its Own Commencement Date."
   ]],
   ["Refund & Cancellation Policy", [
     "Order Cancellation Is Available Only While The Order Is Eligible And Before Confirmed Courier Handover. After Handover, Customers May Use The Eligible Return / Refund Process; Statutory Consumer Rights Are Not Restricted By A Platform Time Limit.",
