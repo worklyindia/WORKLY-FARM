@@ -150,7 +150,7 @@ class LegalPoliciesPage extends StatelessWidget {
       'These Pages Are A Compliance-Oriented Draft And Are Not A Substitute For A Review By An Indian Lawyer, Chartered Accountant Or Relevant Licensing Professional. Requirements Depend On The Actual Legal Entity, Product Categories, Turnover, State And Operating Model.',
       'The Business Must Review And Update These Policies Whenever Applicable Law, Provider Terms, Product Categories Or Business Operations Change.'
     ]),
-  ]);
+  ];
 
   @override
   Widget build(BuildContext context) {
