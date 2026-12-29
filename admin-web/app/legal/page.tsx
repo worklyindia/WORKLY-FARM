@@ -31,20 +31,20 @@ const sections = [
   ]],
   ["Seller Terms & Marketplace Rules", [
     "Sellers Must Complete Required Identity, Business, Bank, Tax And Product Verification, And Enter Into The Required Marketplace Seller Agreement Before Selling.",
-    "Sellers Must Display Accurate Business Name, Geographic Address, Customer Care / Grievance Contact, Applicable GSTIN / PAN, Product Details, Country Of Origin And Required Licences. Total Price And Mandatory Charge Breakup Must Be Clear.",
-    "Sellers Must Honour Orders, Maintain Stock, Issue Required Invoices, Pack Safely, Fulfil Valid Returns / Refunds And Cooperate With Consumer Complaints. Seller Wallet Entries Must Be Supported By Actual Settlement / Invoice Records."
+    "Sellers Must Display Their Business Name (Whether Registered Or Not), Geographic Address, Customer Care Number, Website Details And Email Where Available, Seller Rating Or Aggregated Feedback, And Other Required Seller Information. Applicable Government-Issued Identification Numbers, Including GSTIN Or MSME Registration Number, Must Be Collected And Displayed Where Required.",
+    "Before Purchase, Sellers Must Disclose Country Of Origin, Best-Before / Use-By Date Where Applicable, Return / Refund / Exchange Terms, Warranty / Guarantee, Delivery And Shipping, Return Shipping Cost, Payment Modes, Grievance Process, Product Quantity And All Mandatory Charges. Sellers Must Honour Orders, Maintain Stock, Issue Required Invoices And Pack Safely."
   ]],
   ["Grievance Redressal", [
-    "Customers Can Raise An In-App Support Complaint And Track It Using A Ticket Number. The Grievance Officer Must Acknowledge A Complaint Within 48 Hours, Provide A Copy Of The Recorded Complaint And Redress It Within One Month, As Required By Applicable E-Commerce Rules.",
-    "National Consumer Helpline: 1915 And consumerhelpline.gov.in. Workly Farm Must Complete Any Required NCH Convergence Partnership; Displaying This Contact Does Not Mean Integration Is Already Active.",
+    "Customers Can Raise An In-App Support Complaint And Track It Using A Ticket Number. The Grievance Officer Must Acknowledge A Complaint Within 48 Hours, Provide The Complainant A Copy Of The Complaint As Recorded, And Redress It Within One Month. From 1 January 2027, The Marketplace Must Also Become A Partner In The National Consumer Helpline Convergence Process.",
+    "National Consumer Helpline: 1915 And consumerhelpline.gov.in. The Marketplace Must Become A Partner In The National Consumer Helpline Convergence Process From 1 January 2027; Displaying This Contact Alone Does Not Mean Integration Is Already Active.",
     "The Business Must Publish A Real Grievance Officer Name, Designation, Email And Phone Before Public Launch."
   ]],
   ["Legal Business & Contact Information", [
     "Platform Name: Workly Farm.",
     "Legal Entity Name: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
     "Principal / Registered Business Address: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
-    "Customer Care Email And Mobile: MUST BE ADDED AND TESTED BEFORE PUBLIC LAUNCH.",
-    "Grievance Officer Name, Designation, Email And Mobile: MUST BE ADDED AND TESTED BEFORE PUBLIC LAUNCH.",
+    "Website Name And Details, Principal Address Of Headquarters And Every Branch, Customer Care Email, Landline And Mobile Numbers: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
+    "Grievance Officer Name, Designation, Business Email, Landline And Mobile Number: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
     "GSTIN, PAN, FSSAI Licence / Registration And Other Registrations Must Be Displayed Only Where Applicable And Verified."
   ]],
   ["Product, Food Safety & Labelling", [
@@ -57,9 +57,9 @@ const sections = [
     "A Product May Be Legal To Sell But Not Accepted By A Particular Courier Or Transport Mode. Sellers Must Check Carrier Acceptance Before Booking. Dangerous Chemicals, Insecticides, Fertilisers, Poisons, Flammable Liquids, Aerosols And Other Restricted Goods May Be Refused."
   ]],
   ["Advertising, Rankings & User Choices", [
-    "Sponsored Listings And Paid Placements Must Be Clearly Identified. Search Results Must Not Be Misleadingly Manipulated. Where Required, The Platform Must Disclose Principal Ranking Parameters And Their Relative Importance.",
-    "Where A Price Reduction Is Announced, The Applicable Prior Price And Reduced Price Must Be Displayed. The 2026 E-Commerce Amendment Rules Come Into Force On 1 January 2027 And Include Seller Invoice Prominence, Ranking, Sponsored Listing, Price Reduction And Annual Dark-Pattern Self-Audit Requirements.",
-    "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. Required Annual Self-Audit And Compliance Certificate Must Be Completed And Displayed."
+    "Sponsored Listings And Paid Placements Must Be Clearly And Prominently Identified. Search Results Must Not Be Manipulated To Mislead Users In View Of Their Search Query. The Platform Must Publicly Explain, In Plain Language, Its Main Ranking Parameters In Descending Order Of Significance And Their Relative Importance.",
+    "Where A Price Reduction Is Announced, Show The Reduced Price And The Lowest Price Charged During The 30 Days Before The Reduction Announcement. From 1 January 2027, The Seller Name Must Appear Clearly And Prominently On Each Invoice In The Same Font Size As The Marketplace Name.",
+    "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. It Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate."
   ]],
   ["Disclaimer", [
     "Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Seller Product Claims And Obligations Remain With The Relevant Seller, Without Limiting Platform Liability Under Applicable Law.",
