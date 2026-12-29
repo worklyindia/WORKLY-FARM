@@ -81,7 +81,9 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
             final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
             final first = items.isNotEmpty ? _map(items.first) : <String, dynamic>{};
             final p = _map(first['products']), images = p['image_paths'] is List ? p['image_paths'] as List : [];
-            final code = f['order_id'].toString(), status = f['status']?.toString() ?? 'Processing';
+            final code = f['order_id'].toString();
+            final orderStatus = o['status']?.toString() ?? '';
+            final status = orderStatus.toLowerCase().contains('cancel') ? 'Order Cancelled' : (f['status']?.toString() ?? 'Processing');
             final orderRefunds = refunds.where((r) => r['order_id']?.toString() == code).toList();
             final orderReturns = returns.where((r) => r['order_id']?.toString() == code).toList();
             return Card(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()),
