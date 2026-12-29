@@ -248,11 +248,38 @@ Deno.serve(async(req)=>{
   if(!isAdmin&&(returnId||(!orderRefundId&&!cancellationId)))return json({error:"Customer access is limited to their own refund request"},403);
   const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
   if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
-  let orderId="",amount=0,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
+  let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
   if(returnId){
-   const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
-   if(!rr||rr.status!=="received")return json({error:"Refund is blocked until Shiprocket reverse pickup is delivered back and receipt is verified"},409);
-   orderId=rr.order_id;returnRequestId=rr.id;amount=Number(input.amount);
+   const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description").eq("id",returnId).maybeSingle();
+   if(rrError||!rr||rr.status!=="received")return json({error:"Refund is blocked until reverse pickup is delivered back and receipt is verified"},409);
+   const returnType=String(input.return_type??rr.return_type??"").toLowerCase();
+   if(!["customer_changed_mind","seller_fault"].includes(returnType))return json({error:"Admin must select a valid return reason category"},422);
+   const productBase=Number(input.amount);
+   if(!Number.isFinite(productBase)||productBase<=0)return json({error:"Enter a valid product refund amount"},400);
+   const {data:settings,error:settingsError}=await admin.from("refund_product_settings").select("*").eq("id",1).single();
+   if(settingsError||!settings||settings.is_enabled!==true)return json({error:"Refund Product rules are unavailable or disabled"},503);
+   const {data:order,error:orderError}=await admin.from("orders").select("id,total_amount,subtotal,delivery_fee,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
+   if(orderError||!order)return json({error:"Order details unavailable for refund calculation"},500);
+   const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("return_request_id",returnId).not("reverse_charge","is",null);
+   if(reverseError)return json({error:"Could not verify reverse pickup charge"},500);
+   const verifiedRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&Number(x.reverse_charge)>=0);
+   const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
+   const reverseChargeIsVerified=verifiedRows.length>0;
+   const deliveryFee=Math.max(0,Number(order.delivery_fee??0));
+   const refundDelivery=returnType==="seller_fault"
+     ? settings.refund_original_delivery_on_seller_fault===true
+     : settings.refund_original_delivery_on_customer_change_mind===true;
+   deliveryRefundAmount=refundDelivery?deliveryFee:0;
+   const customerPaysReverse=returnType==="customer_changed_mind"&&settings.customer_changed_mind_pays_reverse_pickup===true;
+   if(customerPaysReverse&&settings.deduct_only_verified_actual_reverse_charge!==false&&reverseChargeIsVerified)
+     reversePickupDeduction=actualReverseCharge;
+   else if(customerPaysReverse&&settings.deduct_only_verified_actual_reverse_charge===false&&reverseChargeIsVerified)
+     reversePickupDeduction=actualReverseCharge;
+   amount=Math.max(0,Math.round((productBase+deliveryRefundAmount-reversePickupDeduction)*100)/100);
+   if(amount<=0)return json({error:"Calculated refund is zero or negative; review the return charge and refund settings"},409);
+   productAmount=productBase;
+   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:reverseChargeIsVerified,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_payer:customerPaysReverse?"customer":(returnType==="seller_fault"&&settings.seller_fault_pays_reverse_pickup===true)?"seller":settings.workly_pays_reverse_pickup===true?"workly_mart":"seller",settings_id:settings.id,settings_updated_at:settings.updated_at};
+   orderId=rr.order_id;returnRequestId=rr.id;
   }else if(orderRefundId){
    const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
    if(rrError||!rr)return json({error:"Refund request not found"},404);
@@ -294,7 +321,9 @@ Deno.serve(async(req)=>{
   let refundRow=existingRefund;
   if(!refundRow){
    const {data:inserted,error:insertError}=await admin.from("refund_transactions").insert({
-    order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
+    order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending",
+    product_amount:returnRequestId?productAmount:null,delivery_refund_amount:returnRequestId?deliveryRefundAmount:null,
+    reverse_pickup_deduction:returnRequestId?reversePickupDeduction:null,policy_snapshot:returnRequestId?refundPolicySnapshot:null
    }).select("id,amount,status,provider_refund_id").single();
    if(insertError)return json({error:"Could not create refund record"},500);
    refundRow=inserted;
@@ -309,7 +338,7 @@ Deno.serve(async(req)=>{
    return json({error:"Razorpay refund failed"},502);
   }
   await admin.from("refund_transactions").update({provider_refund_id:gateway.id,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
-  if(returnRequestId)await admin.from("return_requests").update({status:"refund_pending",updated_at:new Date().toISOString()}).eq("id",returnRequestId);
+  if(returnRequestId)await admin.from("return_requests").update({status:"refund_pending",refund_product_amount:productAmount,refund_delivery_amount:deliveryRefundAmount,reverse_pickup_deduction:reversePickupDeduction,refund_final_amount:amount,refund_policy_snapshot:refundPolicySnapshot,return_type:returnType,updated_at:new Date().toISOString()}).eq("id",returnRequestId);
   if(orderRequestId)await admin.from("order_refund_requests").update({status:"refund_pending",admin_note:"Razorpay refund initiated",reviewed_at:new Date().toISOString()}).eq("id",orderRequestId);
   if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated"}).eq("id",cancelRequestId);
   return json({refund_id:gateway.id,status:gateway.status??"pending"});
