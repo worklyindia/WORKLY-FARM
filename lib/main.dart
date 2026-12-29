@@ -1606,6 +1606,10 @@ class _CartPageState extends State<_CartPage> {
         throw Exception(rateBody['error']?.toString() ?? 'Could Not Calculate Delivery Charge.');
       }
       final rates = rateBody['rates'] is List ? rateBody['rates'] as List : [];
+      final split = rateBody['delivery_cost_split'] is Map ? rateBody['delivery_cost_split'] as Map : const {'customer_percent':25,'seller_percent':50,'workly_mart_percent':25};
+      final customerPercent = (split['customer_percent'] as num?)?.toString() ?? '25';
+      final sellerPercent = (split['seller_percent'] as num?)?.toString() ?? '50';
+      final worklyMartPercent = (split['workly_mart_percent'] as num?)?.toString() ?? '25';
       final subtotal = shippingRows.fold<double>(0, (sum, row) {
         final product = row['products'] is Map ? row['products'] as Map : {};
         return sum + (((product['price'] as num? ?? 0) * (row['quantity'] as num? ?? 0)).toDouble());
@@ -1624,16 +1628,16 @@ class _CartPageState extends State<_CartPage> {
                   children: [
                     Text('${item['store_name'] ?? 'Seller'}', style: const TextStyle(fontWeight: FontWeight.w800)),
                     Text('Courier Estimate: ₹${((item['estimated_charge'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Customer 25%: ₹${((item['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Seller 50%: ₹${((item['seller_delivery_share'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Workly Mart 25%: ₹${((item['workly_mart_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Customer $customerPercent%: ₹${((item['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Seller $sellerPercent%: ₹${((item['seller_delivery_share'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Workly Mart $worklyMartPercent%: ₹${((item['workly_mart_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
                   ],
                 )),
               const Divider(),
               Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
-              Text('Your Delivery Share (25%): ₹${((rateBody['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
-              Text('Seller Share (50%): ₹${((rateBody['seller_delivery_estimate'] as num?) ?? 0).toStringAsFixed(2)}'),
-              Text('Workly Mart Share (25%): ₹${((rateBody['workly_mart_delivery_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
+              Text('Your Delivery Share ($customerPercent%): ₹${((rateBody['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
+              Text('Seller Share ($sellerPercent%): ₹${((rateBody['seller_delivery_estimate'] as num?) ?? 0).toStringAsFixed(2)}'),
+              Text('Workly Mart Share ($worklyMartPercent%): ₹${((rateBody['workly_mart_delivery_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
               const SizedBox(height: 8),
               Text('You Pay: ₹${(subtotal + ((rateBody['customer_delivery_fee'] as num?) ?? 0)).toStringAsFixed(2)}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
