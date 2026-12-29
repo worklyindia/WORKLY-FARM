@@ -333,7 +333,6 @@ class _SellerParcelCard extends StatelessWidget {
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (parcel['label_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['label_url']?.toString(), 'Shipping Label'), icon: const Icon(Icons.print_outlined), label: const Text('Label')),
         if (parcel['manifest_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['manifest_url']?.toString(), 'Pickup Manifest'), icon: const Icon(Icons.description_outlined), label: const Text('Manifest')),
-        if (invoiceUrl != null) OutlinedButton.icon(onPressed: () => onOpen(invoiceUrl, 'Invoice'), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Invoice')),
         if (parcel['tracking_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['tracking_url']?.toString(), 'Tracking'), icon: const Icon(Icons.track_changes), label: const Text('Track')),
       ]),
     ])));
