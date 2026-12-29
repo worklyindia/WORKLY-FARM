@@ -234,11 +234,12 @@ Deno.serve(async(req)=>{
   const {data:user,error:userError}=await client.auth.getUser(token);
   if(userError||!user.user)return json({error:"Invalid session"},401);
   const {data:profile}=await admin.from("profiles").select("role").eq("id",user.user.id).maybeSingle();
-  if(profile?.role!=="admin")return json({error:"Admin access required"},403);
+  const isAdmin=profile?.role==="admin";
   let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const returnId=String(input.return_request_id??""),orderRefundId=String(input.order_refund_request_id??""),cancellationId=String(input.cancellation_request_id??"");
   const targetCount=[returnId,orderRefundId,cancellationId].filter(v=>v.length>0).length;
-  if(targetCount!==1)return json({error:"Provide exactly one approved return, order refund, or cancellation request ID"},400);
+  if(targetCount!==1)return json({error:"Provide exactly one refund request ID"},400);
+  if(!isAdmin&&(!orderRefundId||returnId||cancellationId))return json({error:"Customer access is limited to their own 24-hour order refund"},403);
   const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
   if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
   let orderId="",amount=0,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
@@ -247,8 +248,17 @@ Deno.serve(async(req)=>{
    if(!rr||rr.status!=="received")return json({error:"Refund is blocked until Shiprocket reverse pickup is delivered back and receipt is verified"},409);
    orderId=rr.order_id;returnRequestId=rr.id;amount=Number(input.amount);
   }else if(orderRefundId){
-   const {data:rr}=await admin.from("order_refund_requests").select("id,order_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
-   if(!rr||rr.status!=="refund_pending")return json({error:"Refund is blocked until Shiprocket reverse delivery is received and admin-approved"},409);
+   const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
+   if(rrError||!rr)return json({error:"Refund request not found"},404);
+   if(!isAdmin&&rr.customer_id!==user.user.id)return json({error:"This refund request does not belong to you"},403);
+   if(rr.status!=="refund_pending")return json({error:"Refund request is not ready for payment"},409);
+   if(!isAdmin){
+    const {data:ord}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
+    const {data:shipments}=await admin.from("shiprocket_shipments").select("delivered_at").eq("order_id",rr.order_id).not("delivered_at","is",null).order("delivered_at",{ascending:false}).limit(1);
+    const deliveredAt=shipments?.[0]?.delivered_at?new Date(shipments[0].delivered_at).getTime():0;
+    if(!ord||ord.customer_id!==user.user.id||ord.status!=="delivered"||ord.payment_method!=="razorpay"||!["paid","captured","completed","success"].includes(String(ord.payment_status).toLowerCase())||!deliveredAt||Date.now()>deliveredAt+24*60*60*1000)
+      return json({error:"Automatic refund is available only for your Razorpay-paid delivered order within 24 hours"},409);
+   }
    orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
   }else{
    const {data:cr}=await admin.from("customer_order_cancellation_requests").select("id,order_id,status").eq("id",cancellationId).maybeSingle();
