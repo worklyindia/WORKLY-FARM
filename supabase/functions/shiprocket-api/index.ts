@@ -305,10 +305,7 @@ Deno.serve(async (req: Request) => {
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
           // Re-check live rates for this exact parcel and route at booking time.
           // Prefer the lowest real courier quote; ETA is the tie-breaker.
-          const lowestCourier = [...rateOptions].sort((a: any, b: any) =>
-            Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge) || etaHours(a) - etaHours(b)
-          )[0];
-          // Prefer the courier shown in the saved checkout quote. If it is no longer serviceable, use the cheapest live alternative.
+          // Use only the courier shown in the saved checkout quote; never silently switch to a different-priced courier.
           const selectedCourier = rateOptions.find((x: any) =>
             String(x.courier_company_id || x.id) === String(quoteParcel.courier_id)
           );
