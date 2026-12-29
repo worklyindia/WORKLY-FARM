@@ -2,7 +2,7 @@ name: Flutter checks and Android APK # validates current product detail UI and W
 
 on:
   push:
-    branches: [main]
+    branches: [main, automatic-trust-protection]
   pull_request:
     branches: [main]
   workflow_dispatch:
