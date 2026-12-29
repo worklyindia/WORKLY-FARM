@@ -239,7 +239,7 @@ Deno.serve(async(req)=>{
   const returnId=String(input.return_request_id??""),orderRefundId=String(input.order_refund_request_id??""),cancellationId=String(input.cancellation_request_id??"");
   const targetCount=[returnId,orderRefundId,cancellationId].filter(v=>v.length>0).length;
   if(targetCount!==1)return json({error:"Provide exactly one refund request ID"},400);
-  if(!isAdmin&&(!orderRefundId||returnId||cancellationId))return json({error:"Customer access is limited to their own 24-hour order refund"},403);
+  if(!isAdmin&&(returnId||(!orderRefundId&&!cancellationId)))return json({error:"Customer access is limited to their own refund request"},403);
   const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
   if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
   let orderId="",amount=0,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
@@ -261,11 +261,14 @@ Deno.serve(async(req)=>{
    }
    orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
   }else{
-   const {data:cr}=await admin.from("customer_order_cancellation_requests").select("id,order_id,status").eq("id",cancellationId).maybeSingle();
-   if(!cr||cr.status!=="approved")return json({error:"Cancellation request must be approved before refund"},409);
+   const {data:cr,error:crError}=await admin.from("customer_order_cancellation_requests").select("id,order_id,customer_id,status").eq("id",cancellationId).maybeSingle();
+   if(crError||!cr||cr.status!=="approved")return json({error:"Cancellation request is not ready for refund"},409);
    orderId=cr.order_id;cancelRequestId=cr.id;
-   const {data:o}=await admin.from("orders").select("total_amount,subtotal,delivery_fee").eq("id",orderId).maybeSingle();
-   amount=Number(o?.total_amount??(Number(o?.subtotal??0)+Number(o?.delivery_fee??0)));
+   const {data:o,error:oError}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status,total_amount,subtotal,delivery_fee").eq("id",orderId).maybeSingle();
+   if(oError||!o)return json({error:"Cancelled order not found"},404);
+   if(!isAdmin&&(o.customer_id!==user.user.id||o.status!=="cancelled"))return json({error:"This cancellation does not belong to you or is not cancelled"},403);
+   if(String(o.payment_method||"").toLowerCase()!=="razorpay"||!["paid","captured","completed","success"].includes(String(o.payment_status||"").toLowerCase()))return json({error:"Only captured Razorpay payments can be refunded. COD orders do not require a payment refund."},409);
+   amount=Number(o.total_amount??(Number(o.subtotal??0)+Number(o.delivery_fee??0)));
   }
   if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
   const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).in("status",["captured","partially_refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
