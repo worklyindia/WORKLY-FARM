@@ -17,6 +17,7 @@ import 'support_page.dart';
 import 'faq_page.dart';
 import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
+import 'admin_refund_product_settings.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2665,6 +2666,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin Moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
         _option(Icons.payments_outlined,'Shared Cost',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage()))),
+        _option(Icons.assignment_return_outlined,'Refund Product',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminRefundProductSettingsPage()))),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
