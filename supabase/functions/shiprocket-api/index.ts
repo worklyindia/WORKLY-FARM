@@ -63,6 +63,10 @@ Deno.serve(async (req: Request) => {
     const isAdmin = profile?.role === "admin";
     const isSeller = profile?.role === "seller";
     const isCustomer = !isAdmin && !isSeller;
+    const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
+    if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
+    const customerPercent=Number(costSettings.customer_percent),sellerPercent=Number(costSettings.seller_percent),worklyMartPercent=Number(costSettings.workly_mart_percent);
+    if(!costSettings.is_enabled||![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must be enabled and total exactly 100%.");
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
@@ -303,7 +307,7 @@ Deno.serve(async (req: Request) => {
           )[0];
           const actualCourierRate = Number(selectedCourier.rate ?? selectedCourier.freight_charge);
           const customerShareAtCheckout = shippingPerParcel;
-          const sellerShareAtBooking = Number((actualCourierRate * 0.50).toFixed(2));
+          const sellerShareAtBooking = Number((actualCourierRate * sellerPercent / 100).toFixed(2));
           const worklyMartShareAtBooking = Number((actualCourierRate - customerShareAtCheckout - sellerShareAtBooking).toFixed(2));
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
@@ -400,7 +404,7 @@ Deno.serve(async (req: Request) => {
             delivery_charge_source: "booking_rate_estimate",
             delivery_charge_breakdown: {
               source: "live_shiprocket_serviceability_at_booking",
-              split_rule: { customer_percent: 25, seller_percent: 50, workly_mart_percent: 25 },
+              split_rule: { customer_percent: customerPercent, seller_percent: sellerPercent, workly_mart_percent: worklyMartPercent },
               customer_share_locked_at_checkout: customerShareAtCheckout,
               seller_share_at_booking: sellerShareAtBooking,
               workly_mart_share_at_booking: worklyMartShareAtBooking,
