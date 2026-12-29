@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LegalPoliciesPage extends StatelessWidget {
   const LegalPoliciesPage({super.key});
@@ -101,6 +102,34 @@ class LegalPoliciesPage extends StatelessWidget {
       'From 1 January 2027, The Seller Name Must Appear Clearly And Prominently On Each Invoice In The Same Font Size As The Marketplace Name. The Platform Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate.',
       'Marketplace Customer Information Must Not Be Used To Sell Marketplace-Branded Goods Through Sellers Or To Promote A Seller As Associated With The Marketplace Unless The Affected Customer Has Given Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services; The Statutory Loyalty Or Membership Programme Exception Applies.'
     ]),
+    _Policy('Pricing, Taxes & Marketplace Charges', Icons.price_change_outlined, [
+      'All Product Prices Must Be Displayed In Indian Rupees (INR). Applicable Taxes, Delivery Charges, COD Charges And Other Mandatory Fees Must Be Clearly Disclosed Before The Customer Places The Order.',
+      'No Hidden Fee, Drip Pricing, Basket Sneaking Or Unrequested Add-On Is Permitted. Optional Services Must Require A Separate, Express Customer Choice.',
+      'Seller Commission, Platform Fees, Payment Processing Costs And Seller Settlement Deductions Must Be Disclosed In The Seller Agreement And Seller Dashboard Before They Apply. Every Deduction Must Be Supported By The Applicable Agreement And Actual Transaction / Invoice.',
+      'Where A Discounted Price Is Advertised, The Prior Price Must Be Calculated And Displayed In Accordance With Applicable Law, Including The 30-Day Lowest Prior Price Rule Effective 1 January 2027.'
+    ]),
+    _Policy('Payment Security & Chargebacks', Icons.security_outlined, [
+      'Full Card Data, CVV, UPI PIN, OTP And Netbanking Password Must Be Entered Only In The Payment Provider Secure Checkout. Workly Mart Support Must Never Ask A Customer To Share Them.',
+      'An Order Is Confirmed As Prepaid Only After Server-Side Verification Of The Payment Provider Signed Webhook Or Authoritative API Status. A Browser Redirect Or Screenshot Alone Is Not Proof Of Payment.',
+      'If A Payment Is Debited But The Order Is Not Confirmed, Contact Workly Mart With The Order Reference And Payment Reference. Duplicate Or Failed Transactions Must Be Reconciled Before A Refund Is Initiated.',
+      'Customers May Contact Their Bank Or Payment Provider About An Unauthorised Transaction Or Chargeback. Workly Mart Will Preserve Order, Delivery, Consent And Support Evidence And Respond Through The Applicable Dispute Process.'
+    ]),
+    _Policy('Invoices, Tax & Seller Disclosures', Icons.receipt_long_outlined, [
+      'The Seller Must Issue A Correct Invoice Or Bill Of Supply As Required By Applicable Tax Law And Must Provide Accurate Seller Identity, Address, Product, Quantity, Price, Tax And Marketplace Details.',
+      'The Marketplace Must Display Seller Business Name, Geographic Address, Customer Care Details And Other Required Seller Information At The Appropriate Pre-Purchase Stage. Seller Information Must Be Supplied To A Customer After Purchase On A Valid Written Request Where Required.',
+      'GSTIN, MSME Registration, FSSAI Licence And Other Government Identification Numbers Must Be Collected Or Displayed Only Where Applicable And Verified. Workly Mart Must Not Claim A Registration That The Proprietorship Does Not Hold.',
+      'From 1 January 2027, The Seller Name Must Be Displayed On Each Invoice Clearly And Prominently In The Same Font Size As The Marketplace Name.'
+    ]),
+    _Policy('Account Closure & Personal Data Requests', Icons.person_remove_outlined, [
+      'Customers May Contact Support To Request Account Closure Or Exercise Applicable Personal-Data Rights. Requests Must Be Verified Before Action Is Taken.',
+      'Account Closure Does Not Automatically Erase Transaction, Tax, Fraud-Prevention, Dispute Or Other Records That Must Be Retained Under Applicable Law. Data No Longer Required Must Be Deleted Or De-Identified According To The Applicable Retention Schedule.',
+      'The Privacy Notice Must Explain The Actual Request Channel, Verification Steps, Retention Exceptions And Expected Handling Process. Do Not Promise Instant Or Absolute Erasure Where Legal Retention Duties Apply.'
+    ]),
+    _Policy('Warranty & Product Complaints', Icons.verified_user_outlined, [
+      'Any Manufacturer Or Seller Warranty / Guarantee, Its Duration, Coverage, Exclusions And Claim Contact Must Be Disclosed On The Product Page Before Purchase Where Applicable.',
+      'A Warranty Does Not Replace Statutory Remedies For Goods That Are Defective, Deficient, Spurious Or Materially Different From Their Description.',
+      'Customers Should Raise Product Complaints Through Help & Support With The Order Reference, Issue Description And Supporting Photos Or Documents. Workly Mart Will Route The Case To The Responsible Seller And Track The Resolution.'
+    ]),
     _Policy('Disclaimer & Legal Notices', Icons.info_outline, [
       'Workly Mart Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
       'Delivery Estimates, Availability And Tracking Events Depend On Seller And Delivery Partner Systems. A Tracking Status May Be Delayed Or Corrected When The Delivery Partner Sends Updated Information.',
@@ -179,6 +208,36 @@ class _PolicyDetailPage extends StatelessWidget {
         children: [
           Text(policy.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
           const SizedBox(height: 16),
+          if (policy.title == 'Contact & Business Information')
+            FutureBuilder<Map<String, dynamic>?>(
+              future: Supabase.instance.client.from('business_identity_settings').select('business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone').eq('id', 1).maybeSingle(),
+              builder: (context, snapshot) {
+                final data = snapshot.data ?? <String, dynamic>{};
+                Widget line(String label, String? value) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('$label: ${(value == null || value.trim().isEmpty) ? 'Pending Admin Update' : value}', style: const TextStyle(height: 1.5)),
+                );
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: snapshot.connectionState == ConnectionState.waiting
+                      ? const LinearProgressIndicator()
+                      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          line('Business Name', data['business_name']?.toString() ?? 'Workly Mart'),
+                          line('Business Type', data['business_type']?.toString() ?? 'Proprietorship'),
+                          line('Proprietor', data['proprietor_name']?.toString() ?? 'Gohil Vishalbhai Muljibhai'),
+                          line('Official Business Address', data['official_address']?.toString()),
+                          line('Customer-Care Email', data['customer_care_email']?.toString()),
+                          line('Customer-Care Phone', data['customer_care_phone']?.toString()),
+                          line('Grievance Officer', data['grievance_officer_name']?.toString()),
+                          line('Designation', data['grievance_officer_designation']?.toString()),
+                          line('Grievance Officer Email', data['grievance_officer_email']?.toString()),
+                          line('Grievance Officer Contact', data['grievance_officer_phone']?.toString()),
+                        ]),
+                  ),
+                );
+              },
+            ),
           for (var i = 0; i < policy.paragraphs.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 15),
