@@ -305,13 +305,17 @@ Deno.serve(async (req: Request) => {
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
           // Re-check live rates for this exact parcel and route at booking time.
           // Prefer the lowest real courier quote; ETA is the tie-breaker.
-          const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
+          const lowestCourier = [...rateOptions].sort((a: any, b: any) =>
             Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge) || etaHours(a) - etaHours(b)
           )[0];
+          // Prefer the courier shown in the saved checkout quote. If it is no longer serviceable, use the cheapest live alternative.
+          const selectedCourier = rateOptions.find((x: any) =>
+            String(x.courier_company_id || x.id) === String(quoteParcel.courier_id)
+          ) || lowestCourier;
           const actualCourierRate = Number(selectedCourier.rate ?? selectedCourier.freight_charge);
-          const customerShareAtCheckout = shippingPerParcel;
-          const sellerShareAtBooking = Number((actualCourierRate * sellerPercent / 100).toFixed(2));
-          const worklyMartShareAtBooking = Number((actualCourierRate - customerShareAtCheckout - sellerShareAtBooking).toFixed(2));
+          const customerShareAtCheckout = Math.min(shippingPerParcel, actualCourierRate);
+          const sellerShareAtBooking = Math.min(Number((actualCourierRate * sellerPercent / 100).toFixed(2)), Number((actualCourierRate - customerShareAtCheckout).toFixed(2)));
+          const worklyMartShareAtBooking = Math.max(0, Number((actualCourierRate - customerShareAtCheckout - sellerShareAtBooking).toFixed(2)));
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
             courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
