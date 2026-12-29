@@ -35,6 +35,9 @@ Future<void> printSellerInvoice({
   final invoiceDate = createdAt == null ? 'Date Not Available' :
       '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
   final sellerState = _invoiceText(seller['billing_state'], _invoiceText(seller['state'], ''));
+  if (gstRegistered && (sellerState.isEmpty || buyerState.isEmpty)) {
+    throw Exception('Seller billing state and customer delivery state are required to determine the GST type.');
+  }
   final buyerState = _invoiceText(address['state'], '');
   final interstate = sellerState.isNotEmpty && buyerState.isNotEmpty &&
       sellerState.toLowerCase() != buyerState.toLowerCase();
@@ -48,7 +51,10 @@ Future<void> printSellerInvoice({
     final quantity = _invoiceNumber(item['quantity']);
     final unitPrice = _invoiceNumber(item['unit_price']);
     final lineGross = quantity * unitPrice;
-    final rate = _invoiceNumber(product['gst_rate']);
+    final rate = gstRegistered ? _invoiceNumber(product['gst_rate']) : 0.0;
+    if (gstRegistered && (rate <= 0 || product['gst_price_inclusive'] != true || _invoiceText(product['hsn_code'], '').isEmpty)) {
+      throw Exception('GST-registered sellers must enter each product HSN code and GST rate, and confirm that the listed price includes GST, before issuing this invoice.');
+    }
     final lineTax = rate > 0 ? lineGross * rate / (100 + rate) : 0.0;
     final taxable = lineGross - lineTax;
     taxableTotal += taxable;
@@ -64,13 +70,15 @@ Future<void> printSellerInvoice({
   }
   final delivery = _invoiceNumber(order['delivery_fee']);
   final orderTotal = _invoiceNumber(order['total_amount']);
-  final taxLabel = interstate ? 'IGST' : 'CGST + SGST';
+  final cgst = interstate ? 0.0 : taxTotal / 2;
+  final sgst = interstate ? 0.0 : taxTotal / 2;
+  final igst = interstate ? taxTotal : 0.0;
 
   doc.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4,
     margin: const pw.EdgeInsets.all(28),
     build: (context) => [
-      pw.Text(gstRegistered ? 'TAX INVOICE' : 'SELLER INVOICE',
+      pw.Text('SELLER INVOICE',
           style: pw.TextStyle(fontSize: 19, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 8),
       pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
@@ -113,7 +121,9 @@ Future<void> printSellerInvoice({
       pw.SizedBox(height: 12),
       pw.Align(alignment: pw.Alignment.centerRight, child: pw.SizedBox(width: 245, child: pw.Column(children: [
         _summary('Taxable Value', taxableTotal),
-        _summary('GST Total ($taxLabel)', taxTotal),
+        if (interstate) _summary('IGST', igst),
+        if (!interstate) _summary('CGST', cgst),
+        if (!interstate) _summary('SGST', sgst),
         _summary('Delivery Charge', delivery),
         pw.Divider(),
         pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
