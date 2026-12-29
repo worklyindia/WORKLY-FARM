@@ -80,7 +80,7 @@ const sections = [
     "Payment Credentials Such As Full Card Data, CVV, UPI PIN, OTP And Netbanking Password Must Be Entered Only In The Payment Provider's Secure Checkout. Workly Mart Support Must Never Ask A Customer To Share Them.",
     "An Order Is Confirmed As Prepaid Only After Server-Side Verification Of The Payment Provider's Signed Webhook Or Authoritative API Status. A Browser Redirect Or Screenshot Alone Is Not Proof Of Payment.",
     "If A Payment Is Debited But The Order Is Not Confirmed, The Customer Should Contact Workly Mart With The Order Reference And Payment Reference. Duplicate Or Failed Transactions Must Be Reconciled Before A Refund Is Initiated.",
-    "Customers May Contact Their Bank Or Payment Provider About A Chargeback Or Unauthorised Transaction. Workly Mart Will Preserve Order, Delivery, Consent And Support Evidence And Respond Through The Applicable Dispute Process. A Chargeback Does Not Remove Any Statutory Consumer Rights."
+    "Customers May Contact Their Bank Or Payment Provider About A Chargeback Or Unauthorised Transaction. Workly Mart Will Preserve Order, Delivery, Consent And Support Evidence And Respond Through The Applicable Dispute Process. A Chargeback Does Not Remove Any Statutory Consumer Rights.",
     "Razorpay Or Another Payment Provider Facilitates Payment Processing; Product Delivery, Order Cancellation, Return Eligibility And Merchant Refund Decisions Must Be Raised With Workly Mart Through The Published Customer-Care Channel. Use The Payment Provider's Official Support / Refund-Tracking Process For Payment-Reference Or Bank-Credit Questions After A Refund Has Been Initiated."
   ]],
   ["Invoices, Tax & Seller Disclosures", [
