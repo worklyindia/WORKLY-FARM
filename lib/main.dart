@@ -2115,11 +2115,47 @@ class _OrderDetailsPage extends StatefulWidget {
 class _OrderDetailsPageState extends State<_OrderDetailsPage> {
   late Map<String, dynamic> order;
   bool cancellationBusy = false;
+  bool financialDetailsLoading = true;
+  List<Map<String, dynamic>> paymentTransactions = [];
+  List<Map<String, dynamic>> refundTransactions = [];
+  List<Map<String, dynamic>> cancellationRecords = [];
 
   @override
   void initState() {
     super.initState();
     order = Map<String, dynamic>.from(widget.order);
+    _loadFinancialDetails();
+  }
+
+  Future<void> _loadFinancialDetails() async {
+    final db = Supabase.instance.client;
+    final orderId = order['id']?.toString();
+    if (orderId == null || orderId.isEmpty) {
+      if (mounted) setState(() => financialDetailsLoading = false);
+      return;
+    }
+    try {
+      final results = await Future.wait([
+        db.from('payment_transactions')
+            .select('id,provider,provider_order_id,provider_payment_id,amount,currency,status,created_at,captured_at')
+            .eq('order_id', orderId).order('created_at', ascending: false),
+        db.from('refund_transactions')
+            .select('id,provider,provider_refund_id,amount,status,failure_message,created_at,updated_at')
+            .eq('order_id', orderId).order('created_at', ascending: false),
+        db.from('customer_order_cancellation_requests')
+            .select('id,reason,status,admin_note,created_at,reviewed_at')
+            .eq('order_id', orderId).order('created_at', ascending: false),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        paymentTransactions = List<Map<String, dynamic>>.from(results[0] as List);
+        refundTransactions = List<Map<String, dynamic>>.from(results[1] as List);
+        cancellationRecords = List<Map<String, dynamic>>.from(results[2] as List);
+        financialDetailsLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => financialDetailsLoading = false);
+    }
   }
 
   String _title(dynamic v) => (v ?? 'Pending').toString().replaceAll('_',' ').split(' ')
@@ -2143,14 +2179,15 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
   @override Widget build(BuildContext context) {
     final items=order['order_items'] is List?order['order_items'] as List:<dynamic>[];
     final address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{};
-    final sellers=order['seller_order_fulfillments'] as List? ?? [];
-    final shipments=order['shiprocket_shipments'] as List? ?? [];
-    final assignments=order['delivery_assignments'] as List? ?? [];
-    final returns=order['return_requests'] as List? ?? [];
-    final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
-    final refundRequests=order['order_refund_requests'] as List? ?? [];
-    final codPayouts=order['cod_refund_payouts'] as List? ?? [];
-    final shiprocketReturns=order['shiprocket_returns'] as List? ?? [];
+    List<dynamic> safeList(dynamic value) => value is List ? value : value is Map ? [value] : <dynamic>[];
+    final sellers=safeList(order['seller_order_fulfillments']);
+    final shipments=safeList(order['shiprocket_shipments']);
+    final assignments=safeList(order['delivery_assignments']);
+    final returns=safeList(order['return_requests']);
+    final cancellations=cancellationRecords.isNotEmpty ? cancellationRecords : safeList(order['customer_order_cancellation_requests']);
+    final refundRequests=safeList(order['order_refund_requests']);
+    final codPayouts=safeList(order['cod_refund_payouts']);
+    final shiprocketReturns=safeList(order['shiprocket_returns']);
     final parcelHandedOver=shipments.any((raw){
       if(raw is! Map)return false;
       final status=(raw['current_status']??'').toString().toLowerCase().replaceAll('_',' ').replaceAll('-',' ');
@@ -2166,7 +2203,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
     final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
     return Scaffold(appBar:AppBar(title:const Text('Order Details')),body:ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
       _section(context,'Order Summary',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('Order #${order['id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
+        Text('Order #${(order['id']?.toString() ?? '').length >= 8 ? order['id'].toString().substring(0,8) : order['id']?.toString() ?? 'Not Available'}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
         const SizedBox(height:8),
         _line(context,'Order Date',_date(order['created_at'])),
         _line(context,'Order Status',_title(order['status'])),
@@ -2220,6 +2257,42 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         if(sellers.isEmpty)const Text('Seller Has Not Updated This Order Yet.'),
         for(final raw in sellers) if(raw is Map)_line(context,((raw['seller_profiles'] as Map?)?['store_name']??'Seller').toString(),_title(raw['status'])),
       ])),
+      _section(context,'Payment Details',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        _line(context,'Payment Method',_title(order['payment_method'])),
+        _line(context,'Payment Status',_title(order['payment_status'])),
+        if(paymentTransactions.isEmpty && financialDetailsLoading)
+          const Text('Loading Payment Transaction Details...'),
+        for(final payment in paymentTransactions)...[
+          _line(context,'Payment Provider',_title(payment['provider'])),
+          _line(context,'Transaction Status',_title(payment['status'])),
+          _line(context,'Paid Amount','₹${((payment['amount'] as num?) ?? 0).toStringAsFixed(2)} ${payment['currency'] ?? 'INR'}'),
+          if(payment['provider_payment_id']!=null)
+            _line(context,'Payment Reference',payment['provider_payment_id'].toString()),
+        ],
+        if(refundTransactions.isNotEmpty)...[
+          const Divider(),
+          const Text('Refund Transactions',style:TextStyle(fontWeight:FontWeight.w800)),
+          for(final refund in refundTransactions)...[
+            _line(context,'Refund Status',_title(refund['status'])),
+            _line(context,'Refund Amount','₹${((refund['amount'] as num?) ?? 0).toStringAsFixed(2)}'),
+            _line(context,'Refund Provider',_title(refund['provider'])),
+            if(refund['provider_refund_id']!=null)
+              _line(context,'Refund Reference',refund['provider_refund_id'].toString()),
+            if(refund['failure_message']!=null && refund['failure_message'].toString().isNotEmpty)
+              _line(context,'Refund Note',refund['failure_message'].toString()),
+          ],
+        ] else if(order['status']=='cancelled' && order['payment_method']?.toString().toLowerCase()=='razorpay' && order['payment_status']?.toString().toLowerCase()!='refunded' && !financialDetailsLoading)
+          const Text('Refund Transaction Is Not Recorded Yet. Please Check Again Or Contact Workly Mart Support.'),
+        if(financialDetailsLoading)
+          const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator()),
+        Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+          onPressed:financialDetailsLoading?null:(){
+            setState(()=>financialDetailsLoading=true);
+            _loadFinancialDetails();
+          },
+          icon:const Icon(Icons.refresh),label:const Text('Refresh Payment / Refund Status'),
+        )),
+      ])),
       _section(context,'Price Details',Column(children:[
         _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),
         _line(context,'Delivery Charge',((order['delivery_fee'] as num?)??0)<=0?'FREE':'₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
@@ -2258,14 +2331,28 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
       if(order['payment_method']?.toString().toLowerCase()=='cod'&&shiprocketReturns.any((r)=>r is Map&&RegExp(r'picked up|picked-up|pickup completed|in transit|shipped|delivered',caseSensitive:false).hasMatch((r['current_status']??'').toString()))&&codPayouts.isEmpty)
         const Text('Bank Details Can Be Submitted After Shiprocket Confirms Return Pickup. Refund Payment Will Follow Return Receipt And COD Settlement Verification.'),
       if(refundRequests.isNotEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
-      if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('Status: ${(cancellations.first as Map)['status']}'),
-        if(order['status']=='cancelled'&&order['payment_method']=='razorpay'&&order['payment_status']!='refunded')
+      if(cancellations.isNotEmpty)_section(context,'Cancellation Details',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        for(final raw in cancellations) if(raw is Map)...[
+          _line(context,'Request Status',_title(raw['status'])),
+          if(raw['reason']!=null)_line(context,'Reason',raw['reason'].toString()),
+          if(raw['created_at']!=null)_line(context,'Requested On',_date(raw['created_at'])),
+          if(raw['admin_note']!=null && raw['admin_note'].toString().isNotEmpty)
+            _line(context,'Update',raw['admin_note'].toString()),
+        ],
+        if(order['status']=='cancelled'&&order['payment_method']?.toString().toLowerCase()=='razorpay'&&order['payment_status']?.toString().toLowerCase()!='refunded'&&cancellations.first is Map)
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
             onPressed:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString()),
             icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
           )),
       ])),
+      if(order['status']=='cancelled' && cancellations.isEmpty)
+        _section(context,'Cancellation Details',const Text('This Order Is Cancelled. Cancellation Request Details Are Not Available Yet.')),
+      if(order['status']=='cancelled')
+        const Card(child:Padding(padding:EdgeInsets.all(14),child:Row(children:[
+          Icon(Icons.check_circle,color:Colors.green),
+          SizedBox(width:10),
+          Expanded(child:Text('This Order Has Been Cancelled. Payment And Refund Status Are Shown Above.')),
+        ]))),
       if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)
         OutlinedButton.icon(
           onPressed: cancellationBusy ? null : () async {
@@ -2273,13 +2360,16 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
             final requestId = await _createCancellationRequest(context, order['id'].toString());
             if (!mounted) return;
             if (requestId != null) {
-              final updated = List<dynamic>.from(order['customer_order_cancellation_requests'] as List? ?? []);
+              final updated = List<dynamic>.from(order['customer_order_cancellation_requests'] is List
+                  ? order['customer_order_cancellation_requests'] as List : <dynamic>[]);
               updated.add({'id': requestId, 'status': 'approved'});
               setState(() {
                 order['status'] = 'cancelled';
                 order['customer_order_cancellation_requests'] = updated;
+                cancellationRecords = updated.whereType<Map>().map((v) => Map<String, dynamic>.from(v)).toList();
                 cancellationBusy = false;
               });
+              await _loadFinancialDetails();
             } else {
               setState(() => cancellationBusy = false);
             }
