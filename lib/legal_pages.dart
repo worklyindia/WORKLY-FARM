@@ -1,0 +1,190 @@
+import 'package:flutter/material.dart';
+
+class LegalPoliciesPage extends StatelessWidget {
+  const LegalPoliciesPage({super.key});
+
+  static const _pages = <_Policy>[
+    _Policy('Terms Of Use', Icons.description_outlined, [
+      'These Terms Govern Access To And Use Of Workly Farm. By Browsing, Registering, Placing An Order Or Selling Through The Platform, You Agree To These Terms.',
+      'Workly Farm Provides A Marketplace Where Independent Sellers List Products. Unless A Product Listing Clearly States Otherwise, The Seller Is Responsible For Product Accuracy, Quality, Packaging, Applicable Licences And Fulfilment. Workly Farm Facilitates Marketplace Discovery, Payments And Delivery Workflows.',
+      'Customers Must Provide Accurate Contact And Delivery Details, Review Product Information And Confirm Orders Through An Explicit Action. No Pre-Ticked Consent Or Unrequested Add-On Must Be Used.',
+      'Prices, Taxes, Delivery Charges, Return Costs, Product Quantity, Best-Before Dates And Other Mandatory Product Information Must Be Displayed Before Purchase Where Applicable.',
+      'Workly Farm May Restrict Listings Or accounts for fraud, unlawful goods, safety concerns, abuse or breach of these Terms, while preserving order records and applicable consumer rights.',
+      'Nothing In These Terms Excludes Rights Or Remedies That Cannot Be Excluded Under Indian Law. If A Term Conflicts With Applicable Law, The Law Prevails.'
+    ]),
+    _Policy('Privacy Policy', Icons.privacy_tip_outlined, [
+      'Workly Farm Uses Personal Information To Create Accounts, Process Orders, Arrange Delivery, Provide Customer Support, Prevent Fraud, Process Refunds And Meet Legal Obligations.',
+      'Information May Include Name, Phone Number, Email, Delivery Address, Order Details, Seller Details, Device And Security Logs, Support Messages And Payment Status. Workly Farm Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.',
+      'Information Needed For Delivery Is Shared With The Relevant Seller And Delivery Service Provider. Payment Information Needed To Complete A Transaction Is Shared With The Payment Provider. Information May Also Be Disclosed Where Required By Law Or A Valid Legal Request.',
+      'Access Is Limited By Role And Security Controls. Customers Can Request Access, Correction Or Deletion Subject To Legal, accounting, fraud-prevention And order-record retention requirements.',
+      'Do Not Send Passwords, OTPs, Card PINs Or UPI PINs To Customer Support. Report Suspected Account Or Data Security Incidents Through The Contact And Grievance Channels.',
+      'The Final Published Policy Must Identify The Data Fiduciary, Its Privacy Contact, Applicable Retention Periods, Grievance Contact And Any Required Consent Or Notice Workflows.'
+    ]),
+    _Policy('Refund & Cancellation Policy', Icons.currency_rupee, [
+      'Customers May Request Cancellation While An Order Is Still Eligible And Before The Delivery Courier Has Taken Handover. Once Courier Handover Is Confirmed, The Customer Cancellation Option Is Disabled; Eligible Return Or Refund Rights Remain Available Under This Policy And Applicable Law.',
+      'For Prepaid Orders, An Approved Refund Is Initiated Through The Original Razorpay Payment Transaction Or Original Payment Source. Workly Farm Does Not Promise A Bank Credit Date Controlled By The Customer Bank, Card Network Or Payment Provider. The Refund Reference And Status Are Shown When Available.',
+      'For Cash On Delivery Orders, A Customer Can Submit Bank Account Or UPI Details After A Confirmed Return Pickup. The Payout Is Not Released Merely Because Details Were Submitted. The Returned Parcel Must Be Received And The COD Remittance / Settlement Must Be Verified Before An Admin Approves The Payout.',
+      'COD Refund Payouts Are Manually Transferred To The Verified Bank Account Or UPI Destination. The Transfer Reference / UTR Is Recorded In The Order Refund Details. Never Share OTP, UPI PIN Or Card PIN To Receive A Refund.',
+      'A Refund Request Is Reviewed Against The Order, Return Reason, Product Evidence, Delivery Events And Seller Response. Approved Refunds Are Processed Within A Reasonable Period And Applicable Legal / Payment-System Requirements.',
+      'The Seller Wallet May Be Debited For A Seller-Responsible Refund And Applicable Actual Return Charges Under The Seller Agreement. A Negative Seller Wallet Balance May Be Carried Forward And Offset Against Future Seller Credits. This Internal Seller Settlement Does Not Reduce The Customer Refund Entitlement.',
+      'No Customer-Facing Refund Or Cancellation Charge Will Be Imposed Unless It Is Lawful, Fair, Clearly Disclosed Before Purchase And Permitted For The Specific Case. Statutory Consumer Remedies Are Not Restricted By A Platform Time Limit.'
+    ]),
+    _Policy('Return & Replacement Policy', Icons.assignment_return_outlined, [
+      'Return Eligibility, Return Window, Product Exceptions And Any Customer-Payable Return Shipping Cost Must Be Shown On The Product Page Before Checkout.',
+      'Products That Are Damaged, Defective, Incorrect, Spurious, Incomplete Or Materially Different From Their Listing Must Be Reviewed For A Remedy In Accordance With Applicable Law. A Seller Cannot Reject A Valid Consumer Remedy Merely By Displaying A No-Return Label.',
+      'For A Change-Of-Mind Return, A Return May Be Accepted Only Where The Product Listing Offers That Option And The Customer Accepts Any Clearly Disclosed Return Shipping Cost Before The Request.',
+      'For Wrong, Damaged Or Defective Products, The Seller Bears The Applicable Reverse Delivery Charge Where The Seller Is Responsible, Subject To Evidence And Applicable Law. Any Charge Is Based On The Actual Verifiable Delivery Invoice, Not An Invented Flat Amount.',
+      'Customers Should Submit Clear Photos Or Video, Order Details And A Short Reason. Keep The Product, Original Packaging, Accessories And Labels Until The Return Is Completed.',
+      'A Return Pickup Is Arranged Only After Eligibility And Pickup Address Checks. Refund Approval Depends On The Return Workflow, Receipt / inspection Where Relevant, And Applicable Consumer Rights.'
+    ]),
+    _Policy('Shipping & Delivery Policy', Icons.local_shipping_outlined, [
+      'Workly Farm Currently Supports Domestic India Orders Only. International Shipping Is Not Available Until It Is Explicitly Enabled And Disclosed.',
+      'Delivery Availability, Estimated Delivery Date, Delivery Fee And Available Speed Options Are Shown At Checkout Or On The Product Page Where Supported. Estimates Are Not Guaranteed Delivery Commitments.',
+      'Delivery Is Arranged Through Available Delivery Partners. The Customer-Facing Platform Uses The Term Delivery. A Tracking Number, Tracking Link And Status Are Shown When The Delivery Partner Supplies Them.',
+      'A Seller Must Provide Accurate Pickup Address, Contact Details, Package Weight, Dimensions, Product Description And Required Documents. The Seller Must Pack Products Safely And Hand Them Over Only Against A Valid Pickup / Handover Record.',
+      'Delivery Charges May Vary By Pickup And Delivery PIN Code, Distance, Weight, Dimensions, Serviceability, COD, Speed And Applicable Taxes. The Actual Delivery Invoice Is Used For Seller Settlement Where Reconciliation Is Supported.',
+      'If Delivery Fails, The Customer Should Keep Their Phone Available And Contact Support. NDR, Reattempt, RTO, Lost Parcel And Damage Claims Are Handled Using Delivery Partner Events And Evidence.'
+    ]),
+    _Policy('Payments & Cash On Delivery', Icons.payments_outlined, [
+      'Available Payment Methods Are Displayed At Checkout. Online Payments Are Processed By The Configured Payment Provider. Workly Farm Receives Payment Status And Transaction References Needed To Manage The Order.',
+      'Do Not Share Card PIN, CVV, OTP, Netbanking Password Or UPI PIN With Anyone. Workly Farm Support Will Never Ask For These Credentials.',
+      'An Order Is Treated As Prepaid Only After Server-Side Payment Verification. A Client-Side Success Screen Alone Is Not Proof Of Payment.',
+      'COD Availability Depends On Delivery Serviceability, Seller Settings, Risk Checks And Provider Support. COD Collection And Remittance Must Be Reconciled Before A COD Refund Payout Is Marked Paid.',
+      'Payment Fees, Taxes, Delivery Charges And Any Other Mandatory Charges Must Be Shown Before The Customer Confirms The Order. No Hidden Fee Is Added After Confirmation.'
+    ]),
+    _Policy('Seller Terms & Marketplace Rules', Icons.storefront_outlined, [
+      'Sellers Must Complete The Required Identity, Business, Bank, Tax And Product Verification Requested For Their Business Type. Approval Is Not A Government Licence Or A Guarantee Of Product Quality.',
+      'Sellers Must Provide Accurate Legal / Trade Name, Address, Customer Care Contact, Grievance Contact, Applicable GSTIN / PAN, Product Information, Country Of Origin And Required Licences.',
+      'Sellers Must Have The Required Marketplace Agreement, Honour Orders, Keep Stock Accurate, Issue Required Invoices, Pack And Dispatch Safely, Handle Valid Returns And Refunds, And Cooperate With Consumer Complaints.',
+      'Sellers Must Display Total Product Price And A Clear Breakup Of Taxes, Delivery And Other Compulsory Charges. Return Shipping Costs And Warranty / Guarantee Terms Must Be Accurate And Visible Before Purchase.',
+      'Seller Wallet Entries Are Ledger Records, Not A Bank Account. Delivery, Return And Refund Debits Must Be Supported By Actual Transaction / Invoice Evidence And The Seller Agreement. Negative Balances May Be Offset Against Future Credits As Disclosed To The Seller.',
+      'Workly Farm May Suspend Listings Or Seller Access For Counterfeit, Unsafe, Prohibited, Misleading Or Unlawful Products, Repeated Non-Fulfilment, Fraud Or Legal Requests.'
+    ]),
+    _Policy('Grievance Redressal', Icons.support_agent_outlined, [
+      'For An Order, Payment, Delivery, Return, Refund, Privacy Or Seller Complaint, Use The In-App Help / Support Channel And Keep The Complaint Ticket Number.',
+      'The Grievance Officer Must Acknowledge A Consumer Complaint Within 48 Hours, Provide A Copy Of The Complaint As Recorded, And Endeavour To Resolve It Within One Month Of Receipt, In Accordance With Applicable E-Commerce Rules.',
+      'A Complaint Should Include The Order ID, Registered Phone Or Email, Issue Category, Relevant Dates And Supporting Evidence. Do Not Include Passwords, OTPs, UPI PINs Or Full Card Details.',
+      'National Consumer Helpline: 1915 Or consumerhelpline.gov.in. Workly Farm Must Complete Any Required NCH Convergence / Partnership Process; A Link Here Does Not Mean That Integration Has Already Been Completed.',
+      'The Business Must Publish The Grievance Officer Name, Designation, Business Email And Phone Number Before Launch. These Details Must Be Kept Current.'
+    ]),
+    _Policy('Contact & Business Information', Icons.contact_support_outlined, [
+      'Platform Name: Workly Farm.',
+      'Legal Entity Name: To Be Supplied And Verified By The Business Owner Before Public Launch.',
+      'Registered / Principal Business Address: To Be Supplied And Verified Before Public Launch.',
+      'Customer Care Email And Phone: Must Be Added And Tested Before Public Launch.',
+      'Grievance Officer Name, Designation, Email And Phone: Must Be Added And Tested Before Public Launch.',
+      'GSTIN, PAN, FSSAI Licence / Registration And Other Registrations: Display Only Where Applicable And After Verification. Do Not Publish Placeholder Or Unverified Numbers.',
+      'The Platform Must Not Be Treated As Legally Ready Until All Required Business Identity And Contact Fields Above Are Completed.'
+    ]),
+    _Policy('Product, Food Safety & Labelling', Icons.verified_outlined, [
+      'Sellers Must List Only Products They Are Legally Permitted To Sell And Must Obtain All Licences / Registrations Applicable To Their Product And Business.',
+      'For Food Products, Sellers Must Comply With Applicable FSSAI Requirements, Food Labelling, Hygiene, Storage, Packaging, Batch, Net Quantity, Best-Before / Use-By And Traceability Requirements.',
+      'For Packaged Commodities, Sellers Must Provide Applicable Legal Metrology Declarations Such As Manufacturer / Packer Details, Generic Product Name, Net Quantity, MRP, Consumer Care Details And Country Of Origin Where Required.',
+      'Product Photos, Descriptions, Grade, Variety, Unit, Quantity, Price, Origin And Availability Must Be Truthful. Do Not Claim Organic, Certified, Chemical-Free Or Similar Status Without Valid Supporting Evidence.',
+      'Workly Farm May Request Licence Details, Invoices, Labelling Images Or Other Evidence And May Hide A Listing While A Safety Or Compliance Concern Is Reviewed.'
+    ]),
+    _Policy('Prohibited & Restricted Products', Icons.gpp_bad_outlined, [
+      'Do Not List Illegal Goods, Counterfeit Goods, Stolen Goods, Hazardous Or Restricted Chemicals, Weapons, Explosives, Controlled Drugs, Tobacco / Nicotine Products Or Any Other Product Prohibited By Applicable Law Or Delivery / Payment Provider Rules.',
+      'Restricted Food, Agricultural Inputs, Seeds, Fertilisers, Pesticides, Medicines, Alcohol And Other Regulated Categories May Be Listed Only If Workly Farm Has Enabled The Category And The Seller Has All Required Licences And Approvals.',
+      'Sellers Must Not Use Misleading Health, Safety, Origin, Certification Or Performance Claims. Workly Farm May Remove Listings And Report Suspected Illegal Activity To Competent Authorities Where Required.'
+    ]),
+    _Policy('Advertising, Rankings & User Choices', Icons.campaign_outlined, [
+      'Sponsored Listings And Paid Placements Must Be Clearly Identified As Sponsored Or Advertisements. They Must Not Be Presented As Ordinary Organic Search Results.',
+      'Search Results Must Be Relevant To The Customer Query And Must Not Be Manipulated In A Misleading Manner. Any Ranking Factors Or Paid Placement Rules Must Be Disclosed As Required.',
+      'Where A Price Reduction Is Announced, The Applicable Prior Price And Reduced Price Must Be Displayed As Required By Law. Promotional Claims Must Be Genuine And Verifiable.',
+      'The Platform Must Avoid Dark Patterns Such As False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. Required Periodic Self-Audits And Compliance Disclosures Must Be Completed By The Business.'
+    ]),
+    _Policy('Disclaimer & Legal Notices', Icons.info_outline, [
+      'Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
+      'Delivery Estimates, Availability And Tracking Events Depend On Seller And Delivery Partner Systems. A Tracking Status May Be Delayed Or Corrected When The Delivery Partner Sends Updated Information.',
+      'These Pages Are A Compliance-Oriented Draft And Are Not A Substitute For A Review By An Indian Lawyer, Chartered Accountant Or Relevant Licensing Professional. Requirements Depend On The Actual Legal Entity, Product Categories, Turnover, State And Operating Model.',
+      'The Business Must Review And Update These Policies Whenever Applicable Law, Provider Terms, Product Categories Or Business Operations Change.'
+    ]),
+  ]);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Legal & Policies')),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.policy_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Policies For Customers And Sellers\nRead The Rules That Apply To Orders, Payments, Delivery, Returns And Marketplace Use.',
+                      style: TextStyle(fontWeight: FontWeight.w600, height: 1.45),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final page in _pages)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: Icon(page.icon, color: Theme.of(context).colorScheme.primary),
+                title: Text(page.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(builder: (_) => _PolicyDetailPage(policy: page)),
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            'Important: Business Identity, Address, Customer Care And Grievance Officer Details Must Be Completed And Verified Before Public Launch.',
+            style: TextStyle(color: Theme.of(context).colorScheme.error, fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Policy {
+  const _Policy(this.title, this.icon, this.paragraphs);
+  final String title;
+  final IconData icon;
+  final List<String> paragraphs;
+}
+
+class _PolicyDetailPage extends StatelessWidget {
+  const _PolicyDetailPage({required this.policy});
+  final _Policy policy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(policy.title)),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          Text(policy.title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 16),
+          for (var i = 0; i < policy.paragraphs.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 15),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${i + 1}. ', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800)),
+                  Expanded(child: Text(policy.paragraphs[i], style: const TextStyle(height: 1.5))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
