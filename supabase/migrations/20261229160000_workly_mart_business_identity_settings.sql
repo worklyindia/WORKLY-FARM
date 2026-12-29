@@ -25,6 +25,7 @@ drop policy if exists "Admins insert business identity" on public.business_ident
 create policy "Admins insert business identity" on public.business_identity_settings for insert to authenticated with check (private.is_admin_user());
 drop policy if exists "Admins update business identity" on public.business_identity_settings;
 create policy "Admins update business identity" on public.business_identity_settings for update to authenticated using (private.is_admin_user()) with check (private.is_admin_user());
+revoke all on table public.business_identity_settings from anon, public;
 grant select on public.business_identity_settings to anon, authenticated;
 grant insert, update on public.business_identity_settings to authenticated;
 insert into public.business_identity_settings (id) values (1) on conflict (id) do nothing;
