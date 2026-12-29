@@ -97,7 +97,12 @@ const sections = [
   ]]
 ];
 
-export default async function LegalPage() {\n  const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";\n  const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";\n  let identity:any=null;\n  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_settings").select("business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone").eq("id",1).maybeSingle();identity=result.data;}
+export default async function LegalPage() {
+  const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
+  const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
+  let identity:any=null;
+  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_settings").select("business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone").eq("id",1).maybeSingle();identity=result.data;}
+  const identityComplete=Boolean(identity?.official_address&&identity?.customer_care_email&&identity?.customer_care_phone&&identity?.grievance_officer_name&&identity?.grievance_officer_email&&identity?.grievance_officer_phone);
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
       <a href="/" style={{textDecoration:"none"}}>← Back</a>
@@ -112,6 +117,18 @@ export default async function LegalPage() {\n  const supabaseUrl=process.env.NEX
       {sections.map(([title, paragraphs])=><section key={title as string} id={String(title).toLowerCase().replace(/[^a-z0-9]+/g,"-")} style={{padding:"18px 0",borderTop:"1px solid #8884"}}>
         <h2 style={{fontSize:21,fontWeight:750}}>{title as string}</h2>
         {(paragraphs as string[]).map((p,i)=><p key={i} style={{lineHeight:1.7,margin:"10px 0"}}>{p}</p>)}
+        {title==="Legal Business & Contact Information"&&<div style={{lineHeight:1.8,marginTop:12}}>
+          <p><strong>Business Name:</strong> {identity?.business_name||"Workly Mart"}</p>
+          <p><strong>Business Type:</strong> {identity?.business_type||"Proprietorship"}</p>
+          <p><strong>Proprietor:</strong> {identity?.proprietor_name||"Gohil Vishalbhai Muljibhai"}</p>
+          <p><strong>Official Business Address:</strong> {identity?.official_address||"Pending Admin Update"}</p>
+          <p><strong>Customer-Care Email:</strong> {identity?.customer_care_email||"Pending Admin Update"}</p>
+          <p><strong>Customer-Care Phone:</strong> {identity?.customer_care_phone||"Pending Admin Update"}</p>
+          <p><strong>Grievance Officer:</strong> {identity?.grievance_officer_name||"Pending Admin Update"}</p>
+          <p><strong>Designation:</strong> {identity?.grievance_officer_designation||"Grievance Officer"}</p>
+          <p><strong>Grievance Officer Email:</strong> {identity?.grievance_officer_email||"Pending Admin Update"}</p>
+          <p><strong>Grievance Officer Contact:</strong> {identity?.grievance_officer_phone||"Pending Admin Update"}</p>
+        </div>}
       </section>)}
     </main>
   );
