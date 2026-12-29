@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+Future<Map<String, dynamic>?> _loadBusinessIdentity() async {
+  try {
+    return await Supabase.instance.client.from('business_identity_settings').select('business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone').eq('id', 1).maybeSingle();
+  } catch (_) {
+    return null;
+  }
+}
+
 class LegalPoliciesPage extends StatelessWidget {
   const LegalPoliciesPage({super.key});
 
@@ -210,7 +218,7 @@ class _PolicyDetailPage extends StatelessWidget {
           const SizedBox(height: 16),
           if (policy.title == 'Contact & Business Information')
             FutureBuilder<Map<String, dynamic>?>(
-              future: Supabase.instance.client.from('business_identity_settings').select('business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone').eq('id', 1).maybeSingle(),
+              future: _loadBusinessIdentity(),
               builder: (context, snapshot) {
                 final data = snapshot.data ?? <String, dynamic>{};
                 Widget line(String label, String? value) => Padding(
