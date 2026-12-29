@@ -26,3 +26,12 @@ alter table public.business_identity_settings
  add column if not exists gstin_verified boolean not null default false,
  add column if not exists msme_verified boolean not null default false,
  add column if not exists fssai_verified boolean not null default false;
+revoke all on table public.business_identity_settings from anon, public;
+grant select on table public.business_identity_settings to authenticated;
+grant select (
+ business_name,business_type,proprietor_name,website_url,support_hours,official_address,
+ customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,
+ grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,
+ fssai_license_number,gstin_verified,msme_verified,fssai_verified,updated_at
+) on table public.business_identity_settings to anon;
+grant insert, update on table public.business_identity_settings to authenticated;
