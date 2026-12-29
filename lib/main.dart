@@ -2065,6 +2065,11 @@ class _OrderDetailsPage extends StatelessWidget {
     final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
     final refundRequests=order['order_refund_requests'] as List? ?? [];
     final shiprocketReturns=order['shiprocket_returns'] as List? ?? [];
+    final parcelHandedOver=shipments.any((raw){
+      if(raw is! Map)return false;
+      final status=(raw['current_status']??'').toString().toLowerCase().replaceAll('_',' ').replaceAll('-',' ');
+      return status.contains('picked up')||status.contains('in transit')||status.contains('out for delivery')||status.contains('delivered');
+    });
     final returnSellers=<String, String>{};
     for(final raw in items) { if(raw is Map && raw['seller_id']!=null) { final seller=raw['seller_profiles'] is Map ? raw['seller_profiles'] as Map : <String,dynamic>{}; returnSellers[raw['seller_id'].toString()]=(seller['store_name']??'Seller').toString(); } }
     final deliveryTimes=shipments.map((s)=>s is Map?DateTime.tryParse(s['delivered_at']?.toString()??''):null).whereType<DateTime>().toList();
@@ -2158,6 +2163,7 @@ class _OrderDetailsPage extends StatelessWidget {
       if(refundRequests.isNotEmpty)const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Text('Status: ${(cancellations.first as Map)['status']}')),
       if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
+      if(parcelHandedOver)const Padding(padding:EdgeInsets.only(top:8),child:Text('Cancellation Is No Longer Available Because The Parcel Has Been Handed Over To The Delivery Partner.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
     ]));
   }
 }
