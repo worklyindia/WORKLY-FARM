@@ -1925,6 +1925,33 @@ Future<void> _createReturnRequest(BuildContext context, String orderId) async {
   }
 }
 
+Future<void> _submitCodRefundDetails(BuildContext context,String orderId) async {
+ final holder=TextEditingController(),bank=TextEditingController(),account=TextEditingController(),ifsc=TextEditingController(),upi=TextEditingController();
+ try{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   title:const Text('COD Refund Details'),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    const Text('Enter Your UPI ID Or Bank Account Details. Refund Will Be Processed After Return And COD Settlement Verification.'),
+    TextField(controller:upi,decoration:const InputDecoration(labelText:'UPI ID (Optional)')),
+    const Divider(),
+    TextField(controller:holder,decoration:const InputDecoration(labelText:'Account Holder Name')),
+    TextField(controller:bank,decoration:const InputDecoration(labelText:'Bank Name')),
+    TextField(controller:account,decoration:const InputDecoration(labelText:'Account Number'),keyboardType:TextInputType.number),
+    TextField(controller:ifsc,decoration:const InputDecoration(labelText:'IFSC Code'),textCapitalization:TextCapitalization.characters),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit'))],
+  ));
+  if(ok!=true)return;
+  final db=Supabase.instance.client;
+  final result=await db.rpc('submit_cod_refund_payout_details',params:{
+   'p_order_id':orderId,'p_account_holder':holder.text.trim(),'p_bank_name':bank.text.trim(),
+   'p_account_number':account.text.trim(),'p_ifsc_code':ifsc.text.trim().toUpperCase(),'p_upi_id':upi.text.trim(),
+  });
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD Refund Details Submitted. Reference: ${result.toString().substring(0,8)}')));
+ }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD Refund Submission Failed: $e')));}
+ finally{holder.dispose();bank.dispose();account.dispose();ifsc.dispose();upi.dispose();}
+}
+
 Future<void> _createOrderRefundRequest(BuildContext context,String orderId) async {
  final reason=TextEditingController();
  try{
@@ -2179,8 +2206,12 @@ class _OrderDetailsPage extends StatelessWidget {
       if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
-      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty)FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
-      if(refundRequests.isNotEmpty)const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
+      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received'))
+        FilledButton.icon(onPressed:()=>_submitCodRefundDetails(context,order['id'].toString()),icon:const Icon(Icons.account_balance),label:const Text('Submit COD Refund Bank Details')),
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received'))
+        const Text('COD Refund Will Be Paid After COD Settlement Verification. Workly Farm Will Update The UPI / Bank Transfer UTR Here Through Your Refund Status.'),
+      if(refundRequests.isNotEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Status: ${(cancellations.first as Map)['status']}'),
         if(order['status']=='cancelled'&&order['payment_method']=='razorpay'&&order['payment_status']!='refunded')
