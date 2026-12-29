@@ -18,7 +18,8 @@ class LegalPoliciesPage extends StatelessWidget {
       'Information Needed For Delivery Is Shared With The Relevant Seller And Delivery Service Provider. Payment Information Needed To Complete A Transaction Is Shared With The Payment Provider. Information May Also Be Disclosed Where Required By Law Or A Valid Legal Request.',
       'Access Is Limited By Role And Security Controls. Customers Can Request Access, Correction Or Deletion Subject To Legal, accounting, fraud-prevention And order-record retention requirements.',
       'Do Not Send Passwords, OTPs, Card PINs Or UPI PINs To Customer Support. Report Suspected Account Or Data Security Incidents Through The Contact And Grievance Channels.',
-      'The Final Published Policy Must Identify The Data Fiduciary, Its Privacy Contact, Applicable Retention Periods, Grievance Contact And Any Required Consent Or Notice Workflows.'
+      'The Final Published Policy Must Identify The Data Fiduciary, Its Privacy Contact, Applicable Retention Periods, Grievance Contact And Any Required Consent Or Notice Workflows.',
+      'India Has Notified A Phased Commencement Schedule For The Digital Personal Data Protection Act, 2023 And DPDP Rules, 2025. The Business Must Implement Each Applicable Notice, Consent, Security, Retention, Data-Principal Rights And Grievance Requirement By Its Statutory Commencement Date; Do Not Describe All Provisions As Already In Force Before Their Scheduled Date.'
     ]),
     _Policy('Refund & Cancellation Policy', Icons.currency_rupee, [
       'Customers May Request Cancellation While An Order Is Still Eligible And Before The Delivery Courier Has Taken Handover. Once Courier Handover Is Confirmed, The Customer Cancellation Option Is Disabled; Eligible Return Or Refund Rights Remain Available Under This Policy And Applicable Law.',
