@@ -13,6 +13,7 @@ import 'seller_portal.dart';
 import 'seller_levels.dart';
 import 'customer_levels.dart';
 import 'legal_pages.dart';
+import 'support_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2355,6 +2356,7 @@ class _AccountPage extends StatelessWidget {
       const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
       const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
       const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage())),icon:const Icon(Icons.policy_outlined),label:const Text('Legal & Policies'))),
+      const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage())),icon:const Icon(Icons.support_agent_outlined),label:const Text('Help & Support'))),
     ]))));
     return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
   }
@@ -2389,6 +2391,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.insights_outlined,'Performance',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.policy_outlined,'Legal & Policies',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage()))),
+      _option(Icons.support_agent_outlined,'Help & Support',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage()))),
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
