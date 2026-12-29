@@ -230,11 +230,17 @@ Deno.serve(async(req)=>{
  if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund" || req.headers.get("x-action")==="create-refund" || actionBody?.action==="create-refund"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
-  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
-  const {data:user,error:userError}=await client.auth.getUser(token);
-  if(userError||!user.user)return json({error:"Invalid session"},401);
-  const {data:profile}=await admin.from("profiles").select("role").eq("id",user.user.id).maybeSingle();
-  const isAdmin=profile?.role==="admin";
+  const isInternalService=token===service;
+  let user:any=null;
+  let isAdmin=isInternalService;
+  if(!isInternalService){
+   const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+   const {data:userData,error:userError}=await client.auth.getUser(token);
+   if(userError||!userData.user)return json({error:"Invalid session"},401);
+   user=userData.user;
+   const {data:profile}=await admin.from("profiles").select("role").eq("id",user.id).maybeSingle();
+   isAdmin=profile?.role==="admin";
+  }
   let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const returnId=String(input.return_request_id??""),orderRefundId=String(input.order_refund_request_id??""),cancellationId=String(input.cancellation_request_id??"");
   const targetCount=[returnId,orderRefundId,cancellationId].filter(v=>v.length>0).length;
@@ -250,13 +256,13 @@ Deno.serve(async(req)=>{
   }else if(orderRefundId){
    const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
    if(rrError||!rr)return json({error:"Refund request not found"},404);
-   if(!isAdmin&&rr.customer_id!==user.user.id)return json({error:"This refund request does not belong to you"},403);
+   if(!isAdmin&&rr.customer_id!==user.id)return json({error:"This refund request does not belong to you"},403);
    if(rr.status!=="refund_pending")return json({error:"Refund request is not ready for payment"},409);
    if(!isAdmin){
     const {data:ord}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
     const {data:shipments}=await admin.from("shiprocket_shipments").select("delivered_at").eq("order_id",rr.order_id).not("delivered_at","is",null).order("delivered_at",{ascending:false}).limit(1);
     const deliveredAt=shipments?.[0]?.delivered_at?new Date(shipments[0].delivered_at).getTime():0;
-    if(!ord||ord.customer_id!==user.user.id||ord.status!=="delivered"||ord.payment_method!=="razorpay"||!["paid","captured","completed","success"].includes(String(ord.payment_status).toLowerCase())||!deliveredAt||Date.now()>deliveredAt+24*60*60*1000)
+    if(!ord||ord.customer_id!==user.id||ord.status!=="delivered"||ord.payment_method!=="razorpay"||!["paid","captured","completed","success"].includes(String(ord.payment_status).toLowerCase())||!deliveredAt||Date.now()>deliveredAt+24*60*60*1000)
       return json({error:"Automatic refund is available only for your Razorpay-paid delivered order within 24 hours"},409);
    }
    orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
@@ -266,7 +272,7 @@ Deno.serve(async(req)=>{
    orderId=cr.order_id;cancelRequestId=cr.id;
    const {data:o,error:oError}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status,total_amount,subtotal,delivery_fee").eq("id",orderId).maybeSingle();
    if(oError||!o)return json({error:"Cancelled order not found"},404);
-   if(!isAdmin&&(o.customer_id!==user.user.id||o.status!=="cancelled"))return json({error:"This cancellation does not belong to you or is not cancelled"},403);
+   if(!isAdmin&&(o.customer_id!==user.id||o.status!=="cancelled"))return json({error:"This cancellation does not belong to you or is not cancelled"},403);
    if(String(o.payment_method||"").toLowerCase()!=="razorpay"||!["paid","captured","completed","success"].includes(String(o.payment_status||"").toLowerCase()))return json({error:"Only captured Razorpay payments can be refunded. COD orders do not require a payment refund."},409);
    amount=Number(o.total_amount??(Number(o.subtotal??0)+Number(o.delivery_fee??0)));
   }
