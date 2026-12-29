@@ -57,15 +57,15 @@ class LegalPoliciesPage extends StatelessWidget {
     ]),
     _Policy('Seller Terms & Marketplace Rules', Icons.storefront_outlined, [
       'Sellers Must Complete The Required Identity, Business, Bank, Tax And Product Verification Requested For Their Business Type. Approval Is Not A Government Licence Or A Guarantee Of Product Quality.',
-      'Sellers Must Provide Accurate Legal / Trade Name, Address, Customer Care Contact, Grievance Contact, Applicable GSTIN / PAN, Product Information, Country Of Origin And Required Licences.',
+      'Sellers Must Display Their Business Name (Whether Registered Or Not), Geographic Address, Customer Care Number, Website Details And Email Where Available, Seller Rating Or Aggregated Feedback, And Other Required Seller Information. Applicable Government-Issued Identification Numbers, Including GSTIN Or MSME Registration Number, Must Be Collected And Displayed Where Required.',
       'Sellers Must Have The Required Marketplace Agreement, Honour Orders, Keep Stock Accurate, Issue Required Invoices, Pack And Dispatch Safely, Handle Valid Returns And Refunds, And Cooperate With Consumer Complaints.',
-      'Sellers Must Display Total Product Price And A Clear Breakup Of Taxes, Delivery And Other Compulsory Charges. Return Shipping Costs And Warranty / Guarantee Terms Must Be Accurate And Visible Before Purchase.',
+      'Before Purchase, Sellers Must Disclose Country Of Origin, Best-Before / Use-By Date Where Applicable, Return / Refund / Exchange Terms, Warranty / Guarantee, Delivery And Shipping, Return Shipping Cost, Payment Modes, Grievance Process, Product Quantity And All Mandatory Charges.',
       'Seller Wallet Entries Are Ledger Records, Not A Bank Account. Delivery, Return And Refund Debits Must Be Supported By Actual Transaction / Invoice Evidence And The Seller Agreement. Negative Balances May Be Offset Against Future Credits As Disclosed To The Seller.',
       'Workly Farm May Suspend Listings Or Seller Access For Counterfeit, Unsafe, Prohibited, Misleading Or Unlawful Products, Repeated Non-Fulfilment, Fraud Or Legal Requests.'
     ]),
     _Policy('Grievance Redressal', Icons.support_agent_outlined, [
       'For An Order, Payment, Delivery, Return, Refund, Privacy Or Seller Complaint, Use The In-App Help / Support Channel And Keep The Complaint Ticket Number.',
-      'The Grievance Officer Must Acknowledge A Consumer Complaint Within 48 Hours, Provide A Copy Of The Complaint As Recorded, And Endeavour To Resolve It Within One Month Of Receipt, In Accordance With Applicable E-Commerce Rules.',
+      'The Grievance Officer Must Acknowledge A Consumer Complaint Within 48 Hours, Provide The Complainant A Copy Of The Complaint As Recorded, And Redress It Within One Month Of Receipt. From 1 January 2027, The Marketplace Must Also Become A Partner In The National Consumer Helpline Convergence Process.',
       'A Complaint Should Include The Order ID, Registered Phone Or Email, Issue Category, Relevant Dates And Supporting Evidence. Do Not Include Passwords, OTPs, UPI PINs Or Full Card Details.',
       'National Consumer Helpline: 1915 Or consumerhelpline.gov.in. Workly Farm Must Complete Any Required NCH Convergence / Partnership Process; A Link Here Does Not Mean That Integration Has Already Been Completed.',
       'The Business Must Publish The Grievance Officer Name, Designation, Business Email And Phone Number Before Launch. These Details Must Be Kept Current.'
@@ -74,8 +74,8 @@ class LegalPoliciesPage extends StatelessWidget {
       'Platform Name: Workly Farm.',
       'Legal Entity Name: To Be Supplied And Verified By The Business Owner Before Public Launch.',
       'Registered / Principal Business Address: To Be Supplied And Verified Before Public Launch.',
-      'Customer Care Email And Phone: Must Be Added And Tested Before Public Launch.',
-      'Grievance Officer Name, Designation, Email And Phone: Must Be Added And Tested Before Public Launch.',
+      'Website Name And Details, Principal Address Of Headquarters And Every Branch, Customer Care Email, Landline And Mobile Numbers: Must Be Added And Verified Before Public Launch.',
+      'Grievance Officer Name, Designation, Business Email, Landline And Mobile Number: Must Be Added And Tested Before Public Launch.',
       'GSTIN, PAN, FSSAI Licence / Registration And Other Registrations: Display Only Where Applicable And After Verification. Do Not Publish Placeholder Or Unverified Numbers.',
       'The Platform Must Not Be Treated As Legally Ready Until All Required Business Identity And Contact Fields Above Are Completed.'
     ]),
@@ -94,11 +94,11 @@ class LegalPoliciesPage extends StatelessWidget {
     ]),
     _Policy('Advertising, Rankings & User Choices', Icons.campaign_outlined, [
       'Sponsored Listings And Paid Placements Must Be Clearly Identified As Sponsored Or Advertisements. They Must Not Be Presented As Ordinary Organic Search Results.',
-      'Search Results Must Be Relevant To The Customer Query And Must Not Be Manipulated In A Misleading Manner. Any Ranking Factors Or Paid Placement Rules Must Be Disclosed As Required.',
-      'Where A Price Reduction Is Announced, The Applicable Prior Price And Reduced Price Must Be Displayed As Required By Law. Promotional Claims Must Be Genuine And Verifiable.',
+      'Search Results Must Not Be Manipulated To Mislead Users In View Of Their Search Query. The Platform Must Publicly Explain, In Plain And Intelligible Language, Its Main Ranking Parameters In Descending Order Of Significance And The Relative Importance Of Those Parameters.',
+      'Where A Price Reduction Is Announced, Show The Reduced Price And The Lowest Price Charged During The 30 Days Before The Reduction Announcement. Promotional Claims Must Be Genuine And Verifiable.',
       'The Platform Must Avoid Dark Patterns Such As False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. Required Periodic Self-Audits And Compliance Disclosures Must Be Completed By The Business.',
-      'From 1 January 2027, The 2026 E-Commerce Amendment Also Requires Clear Disclosure Of Principal Seller / Product Ranking Parameters And Their Relative Importance, Seller Name On The Invoice In The Required Prominent Manner, And A Yearly Dark-Pattern Self-Audit With A Prominently Displayed Compliance Certificate.',
-      'Marketplace Customer Information Must Not Be Used For The Specific Seller-Competition Or Seller-Association Purposes Restricted By The Amended Rules Without The Required Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services Outside The Platform Except Where A Legal Exception Applies.'
+      'From 1 January 2027, The Seller Name Must Appear Clearly And Prominently On Each Invoice In The Same Font Size As The Marketplace Name. The Platform Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate.',
+      'Marketplace Customer Information Must Not Be Used To Sell Marketplace-Branded Goods Through Sellers Or To Promote A Seller As Associated With The Marketplace Unless The Affected Customer Has Given Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services; The Statutory Loyalty Or Membership Programme Exception Applies.'
     ]),
     _Policy('Disclaimer & Legal Notices', Icons.info_outline, [
       'Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
