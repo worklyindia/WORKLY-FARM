@@ -339,7 +339,7 @@ Deno.serve(async(req)=>{
   if(returnRequestId)await admin.from("return_requests").update({status:"refund_pending",refund_product_amount:productAmount,refund_delivery_amount:deliveryRefundAmount,reverse_pickup_deduction:reversePickupDeduction,refund_final_amount:amount,refund_policy_snapshot:refundPolicySnapshot,return_type:returnType,updated_at:new Date().toISOString()}).eq("id",returnRequestId);
   if(orderRequestId)await admin.from("order_refund_requests").update({status:"refund_pending",admin_note:"Razorpay refund initiated",reviewed_at:new Date().toISOString()}).eq("id",orderRequestId);
   if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated"}).eq("id",cancelRequestId);
-  return json({refund_id:gateway.id,status:gateway.status??"pending"});
+  return json({refund_id:gateway.id,status:gateway.status??"pending",refund_amount:amount,product_amount:returnRequestId?productAmount:null,delivery_refund_amount:returnRequestId?deliveryRefundAmount:null,reverse_pickup_deduction:returnRequestId?reversePickupDeduction:null});
  }
  if(path.endsWith("/verify-payment") || new URL(req.url).searchParams.get("action")==="verify-payment"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
