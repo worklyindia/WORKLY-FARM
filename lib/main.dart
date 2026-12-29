@@ -1992,6 +1992,7 @@ class _OrdersPageState extends State<_OrdersPage> {
   }
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
+    if (!supabaseConfigured) return <Map<String, dynamic>>[];
     final result = await Supabase.instance.client.from('orders').select(
       'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
       'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
