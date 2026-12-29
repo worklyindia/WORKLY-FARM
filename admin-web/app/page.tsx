@@ -111,6 +111,29 @@ export default function Home(){
  const title=(v:string)=>v.replaceAll("-"," ").replaceAll("_"," ");
  if(!url||!key)return <main className="wrap"><h1>WORKLY FARM Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
  if(!user)return <main className="login"><section className="panel"><img src={logo} alt="WORKLY FARM logo" width="76" height="76" style={{objectFit:"contain"}}/><h1>WORKLY FARM</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small><p><a href="/legal" style={{color:"var(--accent,#176b3a)",fontWeight:700}}>Legal & Policies</a></p></section></main>;
+ const codRefundPanel = (
+  <section className="panel">
+   <h2>COD Refund Payouts</h2>
+   <p>Verify COD remittance and complete the UPI / bank transfer before marking a payout paid. The seller wallet is debited only after the UTR is recorded.</p>
+   <div className="table">
+    {(data.cod_refund_payouts??[]).map(r=>(
+     <article className="record" key={r.id}>
+      <div>
+       <b>Order #{String(r.order_id).slice(0,8)} · ₹{Number(r.amount).toFixed(2)}</b>
+       <p>Customer: {r.customer_id} · Status: {r.status} · {dateLabel(r.created_at)}</p>
+       <p>{r.upi_id ? "UPI: "+r.upi_id : "Bank: "+(r.account_holder||"")+" · "+(r.bank_name||"")+" · A/C "+(r.account_number||"")+" · IFSC "+(r.ifsc_code||"")}</p>
+       {r.utr_reference ? <small>UTR: {r.utr_reference}</small> : null}
+      </div>
+      {r.status==="pending" ? <div className="actions">
+       <button disabled={busy} onClick={()=>void reviewCodRefund(r,"paid")}>Mark Paid</button>
+       <button className="danger" disabled={busy} onClick={()=>void reviewCodRefund(r,"rejected")}>Reject</button>
+      </div> : null}
+     </article>
+    ))}
+    {(data.cod_refund_payouts??[]).length===0 ? <p>No COD refund payout requests.</p> : null}
+   </div>
+  </section>
+ );
  return <main className="wrap">
   <header><div className="brand"><img src={logo} alt="WORKLY FARM logo" width="48" height="48" style={{objectFit:"contain"}}/><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div></div><div className="head-actions"><button className="light" onClick={load} disabled={busy}>Refresh</button><button className="light" onClick={logout}>Sign out</button></div></header>
   <nav>{tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setSearch("");if(t==="auth-users"&&authUsers.length===0)void loadAuthUsers();}}>{t==="admin-moderation"?"Admin Moderation":title(t)}</button>)}</nav>
@@ -128,12 +151,8 @@ export default function Home(){
      <input type="number" min="0" step="0.01" placeholder="Final billed charge ₹ (required)" value={draft.delivery_charge??""} onChange={e=>setChargeDraft(sh.id,"delivery_charge",e.target.value)}/>
      <div className="actions"><input type="number" min="0" step="0.01" placeholder="Freight ₹ (optional)" value={draft.freight??""} onChange={e=>setChargeDraft(sh.id,"freight",e.target.value)}/><input type="number" min="0" step="0.01" placeholder="Tax ₹ (optional)" value={draft.tax??""} onChange={e=>setChargeDraft(sh.id,"tax",e.target.value)}/><input type="number" min="0" step="0.01" placeholder="COD ₹ (optional)" value={draft.cod??""} onChange={e=>setChargeDraft(sh.id,"cod",e.target.value)}/><input type="number" min="0" step="0.01" placeholder="Other ₹ (optional)" value={draft.other??""} onChange={e=>setChargeDraft(sh.id,"other",e.target.value)}/></div>
      <input placeholder="Notes (optional)" value={draft.note??""} onChange={e=>setChargeDraft(sh.id,"note",e.target.value)}/>
-     <button disabled={busy} onClick={()=>void reconcileCharge(sh)}>Verify invoice & settle seller wallet</button>
-    </div>:null}
-    {sh.delivery_charge_confirmed_at&&<small>Verified {dateLabel(sh.delivery_charge_confirmed_at)} · Source: {sh.delivery_charge_source||"—"}</small>}
-   </div><div className="actions">{!sh.shipment_id?<button disabled={busy} onClick={()=>void shiprocketAction(sh.order_id,"create_shipment")}>Create shipment</button>:<><button className="light" disabled={busy} onClick={()=>void shiprocketAction(sh.order_id,"refresh_tracking")}>Refresh tracking</button><button disabled={busy} onClick={()=>void shiprocketAction(sh.order_id,"request_pickup")}>Request pickup</button></>}</div></article>})}
-   {shipments.length===0&&<p>No Shiprocket shipments created yet. Orders will appear here after a shipment is created.</p>}</div>
-   <h3>Orders waiting for Shiprocket shipment</h3><div className="table">{(data.orders??[]).filter(o=>!shipments.some(sh=>sh.order_id===o.id)).map(o=><article className="record" key={o.id}><div><b>Order #{String(o.id).slice(0,8)}</b><p>₹{o.subtotal} · {o.status} · {dateLabel(o.created_at)}</p></div><button disabled={busy} onClick={()=>void shiprocketAction(o.id,"create_shipment")}>Create shipment</button></article>)}</div>
+     <button disabled={busy} onClick={()=>void reconcileCharge(s  tab==="cod-refunds"?codRefundPanel:
+ated_at)}</p></div><button disabled={busy} onClick={()=>void shiprocketAction(o.id,"create_shipment")}>Create shipment</button></article>)}</div>
   </section>:
   tab==="cod-refunds"?<section className="panel"><h2>COD Refund Payouts</h2><p>Verify COD remittance and complete the UPI / bank transfer before marking a payout paid. The seller wallet is debited only after the UTR is recorded.</p><div className="table">{(data.cod_refund_payouts??[]).map(r=><article className="record" key={r.id}><div><b>Order #{String(r.order_id).slice(0,8)} · ₹{Number(r.amount).toFixed(2)}</b><p>Customer: {r.customer_id} · Status: {r.status} · {dateLabel(r.created_at)}</p><p>{r.upi_id?"UPI: "+r.upi_id:"Bank: "+(r.account_holder||"")+" · "+(r.bank_name||"")+" · A/C "+(r.account_number||"")+" · IFSC "+(r.ifsc_code||"")}</p>{r.utr_reference&&<small>UTR: {r.utr_reference}</small>}</div>{r.status==="pending"&&<div className="actions"><button disabled={busy} onClick={()=>void reviewCodRefund(r,"paid")}>Mark Paid</button><button className="danger" disabled={busy} onClick={()=>void reviewCodRefund(r,"rejected")}>Reject</button></div>}</article>})}{(data.cod_refund_payouts??[]).length===0&&<p>No COD refund payout requests.</p>}</div></section>:
   tab==="shiprocket-events"?<ShiprocketEvents db={db!} onBack={()=>setTab("overview")}/>:
