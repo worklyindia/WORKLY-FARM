@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'support_page.dart';
 
 class FaqPage extends StatefulWidget {
   const FaqPage({super.key});
@@ -82,7 +83,7 @@ class _FaqPageState extends State<FaqPage> {
             title: const Text('Still Need Help?', style: TextStyle(fontWeight: FontWeight.w800)),
             subtitle: const Text('Contact Workly Mart Customer Support.'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.pop(context),
+            onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SupportPage())),
           )),
         ],
       ),
