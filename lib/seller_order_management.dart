@@ -173,7 +173,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     setState(() => busy = true);
     try {
       final seller = await db.from('seller_profiles')
-          .select('id,store_name,legal_business_name,billing_address,billing_city,billing_state,billing_pincode,gstin,gst_registered,state')
+          .select('id,seller_code,store_name,legal_business_name,billing_address,billing_city,billing_state,billing_pincode,gstin,gst_registered,state')
           .eq('id', widget.sellerId).single();
       final order = _map(widget.fulfilment['orders']);
       final allItems = order['order_items'] is List ? order['order_items'] as List : [];
