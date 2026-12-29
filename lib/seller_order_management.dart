@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,10 +15,18 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
   bool loading = true;
   String? error;
   List<Map<String, dynamic>> orders = [], refunds = [], returns = [];
-  @override void initState() { super.initState(); load(); }
+  Timer? _refreshTimer;
+  @override void initState() {
+    super.initState();
+    load();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted && !loading) load(showLoading: false);
+    });
+  }
+  @override void dispose() { _refreshTimer?.cancel(); super.dispose(); }
 
-  Future<void> load() async {
-    if (mounted) setState(() { loading = true; error = null; });
+  Future<void> load({bool showLoading = true}) async {
+    if (mounted && showLoading) setState(() { loading = true; error = null; });
     try {
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
         .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,delivery_quote,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,hsn_code,gst_rate,gst_price_inclusive,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,units_per_parcel,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
