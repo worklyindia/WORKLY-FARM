@@ -43,9 +43,9 @@ class LegalPoliciesPage extends StatelessWidget {
       'Delivery Availability, Estimated Delivery Date, Delivery Fee And Available Speed Options Are Shown At Checkout Or On The Product Page Where Supported. Estimates Are Not Guaranteed Delivery Commitments.',
       'Delivery Is Arranged Through Available Delivery Partners. The Customer-Facing Platform Uses The Term Delivery. A Tracking Number, Tracking Link And Status Are Shown When The Delivery Partner Supplies Them.',
       'A Seller Must Provide Accurate Pickup Address, Contact Details, Package Weight, Dimensions, Product Description And Required Documents. The Seller Must Pack Products Safely And Hand Them Over Only Against A Valid Pickup / Handover Record.',
-      'Delivery Charges May Vary By Pickup And Delivery PIN Code, Distance, Weight, Dimensions, Serviceability, COD, Speed And Applicable Taxes. The Actual Delivery Invoice Is Used For Seller Settlement Where Reconciliation Is Supported.,
+      'Delivery Charges May Vary By Pickup And Delivery PIN Code, Distance, Weight, Dimensions, Serviceability, COD, Speed And Applicable Taxes. The Actual Delivery Invoice Is Used For Seller Settlement Where Reconciliation Is Supported.',
       'COD Collections Are Remitted To The Merchant According To The Delivery Partner Account Settlement Cycle And Reconciliation Rules; A Delivered Scan Does Not Mean The COD Amount Is Already Credited. Workly Farm Must Verify The Remittance Before Authorising A COD Customer Refund.',
-      'Sellers Must Preserve Pickup Manifests, Package Photos, Delivery Proof And Tracking Records. Damage, Tampering, Shortage, Fake Delivery And Loss Claims Must Be Raised Within The Applicable Courier Claim Window; Late Claims May Be Rejected Under The Carrier Agreement.'',
+      'Sellers Must Preserve Pickup Manifests, Package Photos, Delivery Proof And Tracking Records. Damage, Tampering, Shortage, Fake Delivery And Loss Claims Must Be Raised Within The Applicable Courier Claim Window; Late Claims May Be Rejected Under The Carrier Agreement.',
       'If Delivery Fails, The Customer Should Keep Their Phone Available And Contact Support. NDR, Reattempt, RTO, Lost Parcel And Damage Claims Are Handled Using Delivery Partner Events And Evidence.'
     ]),
     _Policy('Payments & Cash On Delivery', Icons.payments_outlined, [
@@ -88,7 +88,7 @@ class LegalPoliciesPage extends StatelessWidget {
     ]),
     _Policy('Prohibited & Restricted Products', Icons.gpp_bad_outlined, [
       'Do Not List Illegal Goods, Counterfeit Goods, Stolen Goods, Hazardous Or Restricted Chemicals, Weapons, Explosives, Controlled Drugs, Tobacco / Nicotine Products Or Any Other Product Prohibited By Applicable Law Or Delivery / Payment Provider Rules.',
-      'Restricted Food, Agricultural Inputs, Seeds, Fertilisers, Pesticides, Medicines, Alcohol And Other Regulated Categories May Be Listed Only If Workly Farm Has Enabled The Category And The Seller Has All Required Licences And Approvals.'
+      'Restricted Food, Agricultural Inputs, Seeds, Fertilisers, Pesticides, Medicines, Alcohol And Other Regulated Categories May Be Listed Only If Workly Farm Has Enabled The Category And The Seller Has All Required Licences And Approvals.',
       'A Product May Be Legal To Sell But Still Be Unacceptable For A Particular Courier Or Transport Mode. Sellers Must Check Carrier Acceptance Before Listing Or Booking. Dangerous Chemicals, Insecticides, Fertilisers, Poisons, Flammable Liquids, Aerosols, Batteries And Other Restricted Goods May Be Refused By Delivery Partners.',
       'Sellers Must Not Use Misleading Health, Safety, Origin, Certification Or Performance Claims. Workly Farm May Remove Listings And Report Suspected Illegal Activity To Competent Authorities Where Required.'
     ]),
