@@ -63,6 +63,34 @@ const sections = [
     "Where A Price Reduction Is Announced, Show The Reduced Price And The Lowest Price Charged During The 30 Days Before The Reduction Announcement. From 1 January 2027, The Seller Name Must Appear Clearly And Prominently On Each Invoice In The Same Font Size As The Marketplace Name.",
     "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. It Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate."
   ]],
+  ["Pricing, Taxes & Marketplace Charges", [
+    "All Product Prices Must Be Displayed In Indian Rupees (INR). Applicable Taxes, Delivery Charges, COD Charges And Other Mandatory Fees Must Be Clearly Disclosed Before The Customer Places The Order.",
+    "No Hidden Fee, Drip Pricing, Basket Sneaking Or Unrequested Add-On Is Permitted. Any Optional Service Must Require A Separate, Express Customer Choice.",
+    "Seller Commission, Platform Fees, Payment Processing Costs And Seller Settlement Deductions Must Be Disclosed In The Seller Agreement And Seller Dashboard Before They Apply. Workly Mart Must Not Invent Or Display A Charge That Is Not Supported By The Applicable Agreement Or Actual Invoice.",
+    "Where A Discounted Price Is Advertised, The Prior Price Must Be Calculated And Displayed In Accordance With Applicable Law, Including The 30-Day Lowest Prior Price Rule Effective 1 January 2027."
+  ]],
+  ["Payment Security, Failed Payments & Chargebacks", [
+    "Payment Credentials Such As Full Card Data, CVV, UPI PIN, OTP And Netbanking Password Must Be Entered Only In The Payment Provider's Secure Checkout. Workly Mart Support Must Never Ask A Customer To Share Them.",
+    "An Order Is Confirmed As Prepaid Only After Server-Side Verification Of The Payment Provider's Signed Webhook Or Authoritative API Status. A Browser Redirect Or Screenshot Alone Is Not Proof Of Payment.",
+    "If A Payment Is Debited But The Order Is Not Confirmed, The Customer Should Contact Workly Mart With The Order Reference And Payment Reference. Duplicate Or Failed Transactions Must Be Reconciled Before A Refund Is Initiated.",
+    "Customers May Contact Their Bank Or Payment Provider About A Chargeback Or Unauthorised Transaction. Workly Mart Will Preserve Order, Delivery, Consent And Support Evidence And Respond Through The Applicable Dispute Process. A Chargeback Does Not Remove Any Statutory Consumer Rights."
+  ]],
+  ["Invoices, Tax & Seller Disclosures", [
+    "The Seller Must Issue A Correct Invoice Or Bill Of Supply As Required By Applicable Tax Law And Must Provide Accurate Seller Identity, Address, Product, Quantity, Price, Tax And Marketplace Details.",
+    "The Marketplace Must Display Seller Business Name, Geographic Address, Customer Care Details And Other Required Seller Information At The Appropriate Pre-Purchase Stage. Seller Information Must Be Supplied To A Customer After Purchase On A Valid Written Request Where Required.",
+    "GSTIN, MSME Registration, FSSAI Licence And Other Government Identification Numbers Must Be Collected Or Displayed Only Where Applicable And Verified. Workly Mart Must Not Claim That A Proprietorship Has A Registration It Does Not Hold.",
+    "From 1 January 2027, The Seller Name Must Be Displayed On Each Invoice Clearly And Prominently In The Same Font Size As The Marketplace Name."
+  ]],
+  ["Account Closure & Personal Data Requests", [
+    "Customers May Contact Support To Request Account Closure Or Exercise Applicable Personal-Data Rights. Requests Must Be Verified Before Action Is Taken.",
+    "Account Closure Does Not Automatically Erase Transaction, Tax, Fraud-Prevention, Dispute Or Other Records That Must Be Retained Under Applicable Law. Data No Longer Required Must Be Deleted Or De-Identified According To The Applicable Retention Schedule.",
+    "The Privacy Notice Must Explain The Actual Request Channel, Verification Steps, Retention Exceptions And Expected Handling Process. Do Not Promise Instant Or Absolute Erasure Where Legal Retention Duties Apply."
+  ]],
+  ["Warranty, Guarantee & Product Complaints", [
+    "Any Manufacturer Or Seller Warranty / Guarantee, Its Duration, Coverage, Exclusions And Claim Contact Must Be Disclosed On The Product Page Before Purchase Where Applicable.",
+    "A Warranty Does Not Replace Statutory Remedies For Goods That Are Defective, Deficient, Spurious Or Materially Different From Their Description.",
+    "Customers Should Raise Product Complaints Through Help & Support With The Order Reference, Issue Description And Supporting Photos Or Documents. Workly Mart Will Route The Case To The Responsible Seller And Track The Resolution."
+  ]],
   ["Disclaimer", [
     "Workly Mart Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Seller Product Claims And Obligations Remain With The Relevant Seller, Without Limiting Platform Liability Under Applicable Law.",
     "These Policies Are A Compliance-Oriented Draft, Not Legal Advice Or A Government / Provider Approval. Requirements Depend On The Actual Legal Entity, State, Turnover, Product Categories, Licences And Operating Model. Obtain Review From An Indian Lawyer And Relevant Tax / Licensing Professional Before Launch."
@@ -76,7 +104,7 @@ export default async function LegalPage() {\n  const supabaseUrl=process.env.NEX
       <h1 style={{fontSize:30,fontWeight:800,marginTop:20}}>Workly Mart · Legal & Policies</h1>
       <p style={{lineHeight:1.6,opacity:.8}}>Customer And Seller Policies For Orders, Payments, Delivery, Returns, Privacy And Marketplace Use.</p>
       <div style={{padding:16,border:"1px solid #d97706",borderRadius:12,margin:"20px 0",lineHeight:1.6}}>
-        <strong>Launch Requirement:</strong> Legal Entity Name, Principal Address, Customer Care Contacts And Grievance Officer Details Must Be Completed And Verified Before Public Launch. Do Not Publish Placeholder Or Unverified Registration Numbers.
+        <strong>{identityComplete?"Business Contact Details":"Launch Requirement"}:</strong> {identityComplete?"Business identity and grievance contacts are populated from Admin settings. Verify that they are accurate before launch.":"Official address, customer-care contacts and Grievance Officer details are still incomplete in Admin settings. Complete and verify them before public launch."}
       </div>
       <nav aria-label="Legal policy contents" style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:24}}>
         {sections.map(([title])=><a key={title as string} href={"#"+String(title).toLowerCase().replace(/[^a-z0-9]+/g,"-")} style={{padding:"7px 10px",border:"1px solid #8885",borderRadius:20,fontSize:13}}>{title as string}</a>)}
