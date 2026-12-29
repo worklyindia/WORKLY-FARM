@@ -1997,7 +1997,7 @@ class _OrdersPage extends StatelessWidget {
         'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
+        'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
       ).order('created_at', ascending: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -2111,6 +2111,7 @@ class _OrderDetailsPage extends StatelessWidget {
     final returns=order['return_requests'] as List? ?? [];
     final cancellations=order['customer_order_cancellation_requests'] as List? ?? [];
     final refundRequests=order['order_refund_requests'] as List? ?? [];
+    final codPayouts=order['cod_refund_payouts'] as List? ?? [];
     final shiprocketReturns=order['shiprocket_returns'] as List? ?? [];
     final parcelHandedOver=shipments.any((raw){
       if(raw is! Map)return false;
@@ -2207,10 +2208,17 @@ class _OrderDetailsPage extends StatelessWidget {
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
       if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
-      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received'))
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received')&&codPayouts.isEmpty)
         FilledButton.icon(onPressed:()=>_submitCodRefundDetails(context,order['id'].toString()),icon:const Icon(Icons.account_balance),label:const Text('Submit COD Refund Bank Details')),
-      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received'))
-        const Text('COD Refund Will Be Paid After COD Settlement Verification. Workly Farm Will Update The UPI / Bank Transfer UTR Here Through Your Refund Status.'),
+      if(codPayouts.isNotEmpty)_section(context,'COD Refund Payout',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        for(final raw in codPayouts)if(raw is Map)...[
+          _line(context,'Refund Status',_title(raw['status'])),
+          _line(context,'Refund Amount','₹${((raw['amount'] as num?)??0).toStringAsFixed(2)}'),
+          if(raw['utr_reference']!=null)_line(context,'UPI / Bank UTR',raw['utr_reference'].toString()),
+        ],
+      ])),
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received')&&codPayouts.isEmpty)
+        const Text('COD Refund Will Be Paid After COD Settlement Verification. Workly Farm Will Update Your Refund Status Here.'),
       if(refundRequests.isNotEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Status: ${(cancellations.first as Map)['status']}'),
