@@ -207,6 +207,19 @@ Deno.serve(async (req: Request) => {
       if (!selected || !Number.isFinite(confirmedRate) || Number(confirmedRate.toFixed(2)) !== Number(selected.rate.toFixed(2))) {
         return json({ error: "Return courier quote changed or charge confirmation is missing. Refresh the quote and confirm the exact amount.", return_couriers: options }, 409);
       }
+      // Create or reuse the order-level return record so the final reverse-delivery
+      // webhook can trigger the Razorpay refund automatically.
+      const { data: priorReturn, error: priorReturnError } = await db.from("return_requests")
+        .select("id,status").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
+      if (priorReturnError) throw priorReturnError;
+      if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
+      if (!priorReturn) {
+        const { error: returnInsertError } = await db.from("return_requests").insert({
+          order_id: orderId, customer_id: auth.user.id, reason: chosenReason,
+          description: "Reverse pickup booked through Delivery service.", status: "approved",
+        });
+        if (returnInsertError) throw returnInsertError;
+      }
       const ref = ("WFR" + orderId.replace(/-/g,"").slice(0,20) + sellerId.replace(/-/g,"").slice(0,8)).slice(0,48);
       const { error: insertError } = await db.from("shiprocket_returns").insert({
         order_id: orderId, seller_id: sellerId, customer_id: auth.user.id,
