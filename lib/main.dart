@@ -2288,8 +2288,15 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
     final latestDelivery=deliveryTimes.isEmpty?null:deliveryTimes.reduce((a,b)=>a.isAfter(b)?a:b);
     final refundWindowOpen=latestDelivery!=null&&DateTime.now().isBefore(latestDelivery.add(const Duration(hours:24)));
     final total=(order['subtotal'] as num?)?.toDouble()??0;
-    final addressLine=[address['address_line1'],address['address_line2'],address['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
-    final cityLine=[address['city'],address['district'],address['state'],address['pincode']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', ');
+    String addressText(dynamic value) => (value ?? '').toString().trim();
+    final addressParts=[address['address_line1'],address['address_line2'],address['landmark']].map(addressText).where((v)=>v.isNotEmpty).toList();
+    final addressLine=addressParts.isNotEmpty?addressParts.join(', '):addressText(address['address']);
+    final cityParts=<String>[];
+    for(final value in [address['city'],address['district'],address['state'],address['pincode']]) {
+      final part=addressText(value);
+      if(part.isNotEmpty && !cityParts.any((existing)=>existing.toLowerCase()==part.toLowerCase())) cityParts.add(part);
+    }
+    final cityLine=cityParts.join(', ');
     return Scaffold(appBar:AppBar(title:const Text('Order Details')),body:ListView(padding:const EdgeInsets.fromLTRB(14,12,14,28),children:[
       _section(context,'Order Summary',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Order #${(order['id']?.toString() ?? '').length >= 8 ? order['id'].toString().substring(0,8) : order['id']?.toString() ?? 'Not Available'}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
@@ -2320,7 +2327,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         for(final raw in items) if(raw is Map) _OrderItemReview(orderItem:Map<String,dynamic>.from(raw),orderStatus:order['status']?.toString()??''),
       ])),
       _section(context,'Delivery Address',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        _line(context,'Name',address['recipient_name']?.toString()??''),
+        _line(context,'Name',addressText(address['recipient_name']??address['name'])),
         _line(context,'Phone',address['phone']?.toString()??''),
         _line(context,'Address',addressLine),_line(context,'City',cityLine),
         if(address['is_test_order']==true) const Text('TEST ORDER • DO NOT SHIP',style:TextStyle(color:Colors.orange,fontWeight:FontWeight.w900)),
