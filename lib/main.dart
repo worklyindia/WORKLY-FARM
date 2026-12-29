@@ -1975,8 +1975,32 @@ Future<void> _createOrderRefundRequest(BuildContext context,String orderId) asyn
  finally{reason.dispose();}
 }
 
-class _OrdersPage extends StatelessWidget {
+class _OrdersPage extends StatefulWidget {
   const _OrdersPage();
+
+  @override
+  State<_OrdersPage> createState() => _OrdersPageState();
+}
+
+class _OrdersPageState extends State<_OrdersPage> {
+  late Future<List<Map<String, dynamic>>> ordersFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    ordersFuture = _loadOrders();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadOrders() async {
+    final result = await Supabase.instance.client.from('orders').select(
+      'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
+      'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
+      'seller_order_fulfillments(status,seller_profiles(store_name)),'
+      'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
+      'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
+    ).order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(result);
+  }
 
   String _title(dynamic value) => (value ?? 'Pending').toString().replaceAll('_', ' ')
       .split(' ').map((v) => v.isEmpty ? v : '${v[0].toUpperCase()}${v.substring(1)}').join(' ');
@@ -1995,13 +2019,7 @@ class _OrdersPage extends StatelessWidget {
       return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'Your Orders', subtitle: 'Sign In To View Your Purchases.');
     }
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Supabase.instance.client.from('orders').select(
-        'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
-        'seller_order_fulfillments(status,seller_profiles(store_name)),'
-        'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-        'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
-      ).order('created_at', ascending: false),
+      future: ordersFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
         if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders Unavailable', subtitle: 'Please Try Again Later.');
@@ -2023,7 +2041,10 @@ class _OrdersPage extends StatelessWidget {
               ? _title((shipments.first as Map)['current_status'] ?? 'Shipment Created')
               : delivery.isNotEmpty ? 'Delivery ${_title((delivery.first as Map)['status'])}' : 'Delivery Tracking Not Available Yet';
             return Card(clipBehavior: Clip.antiAlias, child: InkWell(
-              onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _OrderDetailsPage(order: row))),
+              onTap: () async {
+                await Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) => _OrderDetailsPage(order: row)));
+                if (mounted) setState(() => ordersFuture = _loadOrders());
+              },
               child: Padding(padding: const EdgeInsets.all(13), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   Text('Order #${row['id'].toString().substring(0,8)}', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -2083,9 +2104,23 @@ class _OrderItemReviewState extends State<_OrderItemReview>{
   ],
  ])));}
 }
-class _OrderDetailsPage extends StatelessWidget {
+class _OrderDetailsPage extends StatefulWidget {
   const _OrderDetailsPage({required this.order});
   final Map<String,dynamic> order;
+
+  @override
+  State<_OrderDetailsPage> createState() => _OrderDetailsPageState();
+}
+
+class _OrderDetailsPageState extends State<_OrderDetailsPage> {
+  late Map<String, dynamic> order;
+  bool cancellationBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    order = Map<String, dynamic>.from(widget.order);
+  }
 
   String _title(dynamic v) => (v ?? 'Pending').toString().replaceAll('_',' ').split(' ')
       .map((x)=>x.isEmpty?x:'${x[0].toUpperCase()}${x.substring(1)}').join(' ');
@@ -2231,7 +2266,29 @@ class _OrderDetailsPage extends StatelessWidget {
             icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
           )),
       ])),
-      if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
+      if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)
+        OutlinedButton.icon(
+          onPressed: cancellationBusy ? null : () async {
+            setState(() => cancellationBusy = true);
+            final requestId = await _createCancellationRequest(context, order['id'].toString());
+            if (!mounted) return;
+            if (requestId != null) {
+              final updated = List<dynamic>.from(order['customer_order_cancellation_requests'] as List? ?? []);
+              updated.add({'id': requestId, 'status': 'approved'});
+              setState(() {
+                order['status'] = 'cancelled';
+                order['customer_order_cancellation_requests'] = updated;
+                cancellationBusy = false;
+              });
+            } else {
+              setState(() => cancellationBusy = false);
+            }
+          },
+          icon: cancellationBusy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.cancel_outlined),
+          label: Text(cancellationBusy ? 'Cancelling...' : 'Request Order Cancellation'),
+        ),
       if(parcelHandedOver)const Padding(padding:EdgeInsets.only(top:8),child:Text('Cancellation Is No Longer Available Because The Parcel Has Been Handed Over To The Delivery Partner.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
     ]));
   }
@@ -2713,8 +2770,9 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
 }
 
 
-Future<void> _createCancellationRequest(BuildContext context, String orderId) async {
+Future<String?> _createCancellationRequest(BuildContext context, String orderId) async {
   final reason = TextEditingController();
+  String? createdRequestId;
   try {
     final ok = await showDialog<bool>(
       context: context,
@@ -2727,7 +2785,7 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true) return null;
     if (reason.text.trim().isEmpty) throw Exception('Enter A Cancellation Reason.');
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) throw Exception('Sign In Required.');
@@ -2735,6 +2793,7 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
       'request_customer_order_cancellation',
       params: {'p_order_id': orderId, 'p_reason': reason.text.trim()},
     );
+    createdRequestId = requestId.toString();
     final order = await Supabase.instance.client.from('orders')
       .select('payment_method,payment_status').eq('id', orderId).single();
     final razorpayPaid = (order['payment_method']?.toString().toLowerCase() == 'razorpay') &&
@@ -2749,17 +2808,19 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
         throw Exception('Order Cancelled. Razorpay Refund Needs Retry: ${details ?? 'Contact Workly Support.'}');
       }
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order Cancelled. Razorpay Refund Initiated To Your Original Payment Method.')),
+        const SnackBar(content: Text('Order Cancelled Successfully. Razorpay Refund Initiated To Your Original Payment Method.')),
       );
     } else {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order Cancelled Successfully. No Payment Refund Is Required For COD.')),
+        const SnackBar(content: Text('Order Cancelled Successfully.')),
       );
     }
+    return createdRequestId;
   } catch (error) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Cancellation: $error')),
     );
+    return createdRequestId;
   } finally {
     reason.dispose();
   }
