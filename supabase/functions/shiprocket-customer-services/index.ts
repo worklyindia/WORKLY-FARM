@@ -213,12 +213,14 @@ Deno.serve(async (req: Request) => {
         .select("id,status").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
       if (priorReturnError) throw priorReturnError;
       if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
+      let returnRequestId = priorReturn?.id ?? null;
       if (!priorReturn) {
-        const { error: returnInsertError } = await db.from("return_requests").insert({
+        const { data: insertedReturn, error: returnInsertError } = await db.from("return_requests").insert({
           order_id: orderId, customer_id: auth.user.id, reason: chosenReason,
           description: "Reverse pickup booked through Delivery service.", status: "approved",
-        });
+        }).select("id").single();
         if (returnInsertError) throw returnInsertError;
+        returnRequestId = insertedReturn.id;
       }
       const ref = ("WFR" + orderId.replace(/-/g,"").slice(0,20) + sellerId.replace(/-/g,"").slice(0,8)).slice(0,48);
       const { error: insertError } = await db.from("shiprocket_returns").insert({
@@ -269,6 +271,18 @@ Deno.serve(async (req: Request) => {
         updated_at: new Date().toISOString(),
       }).eq("return_reference", ref).select().single();
       if (saveError) throw saveError;
+      if (returnRequestId) {
+        const { error: ledgerShipmentError } = await db.from("shiprocket_return_shipments").upsert({
+          return_request_id: returnRequestId, order_id: orderId, seller_id: sellerId,
+          shiprocket_order_id: clean(data.order_id), shipment_id: String(shipmentId),
+          awb_code: awb || null, current_status: "pickup_requested",
+          reverse_charge: Number(selected.rate.toFixed(2)),
+          charge_source: "shiprocket_serviceability_booking_quote",
+          raw_payload: { quote: selected, create: created, assign_awb: awbResult, pickup: pickupResult },
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "return_request_id,seller_id" });
+        if (ledgerShipmentError) throw ledgerShipmentError;
+      }
       return json({ created: true, return: saved });
     }
 
