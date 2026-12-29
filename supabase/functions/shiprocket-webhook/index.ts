@@ -90,17 +90,17 @@ Deno.serve(async(req:Request)=>{
      const {data:returnChargeSettlement,error:returnChargeSettlementError}=await db.rpc("settle_seller_wallet_return_charges",{p_order_id:returnRow.order_id});
      if(returnChargeSettlementError)throw returnChargeSettlementError;
      console.log("Seller return delivery charge settlement",returnChargeSettlement);
-     const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id").eq("order_id",returnRow.order_id).maybeSingle();
+     const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id,return_type").eq("order_id",returnRow.order_id).maybeSingle();
      if(rrLookupError)throw rrLookupError;
      if(returnRequest){
       const {error:rrError}=await db.from("return_requests").update({status:"received",updated_at:new Date().toISOString(),admin_note:"Reverse delivery received back from courier. Automatic Razorpay refund started."}).eq("id",returnRequest.id);
       if(rrError)throw rrError;
-      const {data:order,error:orderError}=await db.from("orders").select("id,total_amount,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
+      const {data:order,error:orderError}=await db.from("orders").select("id,subtotal,delivery_fee,total_amount,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
       if(orderError)throw orderError;
       if(order&&String(order.payment_method||"").toLowerCase()==="razorpay"&&["paid","captured","completed","success"].includes(String(order.payment_status||"").toLowerCase())){
        const refundResponse=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/razorpay-payments",{
         method:"POST",headers:{"Authorization":"Bearer "+Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),"Content-Type":"application/json"},
-        body:JSON.stringify({action:"create-refund",return_request_id:returnRequest.id,amount:Number(order.total_amount)})
+        body:JSON.stringify({action:"create-refund",return_request_id:returnRequest.id,amount:Number(order.subtotal),return_type:returnRequest.return_type||"seller_fault"})
        });
        const refundBody=await refundResponse.json().catch(()=>({}));
        if(!refundResponse.ok)throw new Error(refundBody.error||"Automatic Razorpay return refund could not be started");
