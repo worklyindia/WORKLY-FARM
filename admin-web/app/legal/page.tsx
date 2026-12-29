@@ -108,7 +108,7 @@ export default async function LegalPage() {
   const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
   let identity:any=null;
   if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_settings").select("business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified").eq("id",1).maybeSingle();identity=result.data;}
-  const identityComplete=Boolean(identity?.official_address&&identity?.customer_care_email&&identity?.customer_care_phone&&identity?.grievance_officer_name&&identity?.grievance_officer_email&&identity?.grievance_officer_phone);
+  const identityComplete=Boolean(identity?.website_url&&identity?.official_address&&identity?.customer_care_email&&identity?.customer_care_phone&&identity?.grievance_officer_name&&identity?.grievance_officer_email&&identity?.grievance_officer_phone);
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
       <a href="/" style={{textDecoration:"none"}}>← Back</a>
@@ -127,9 +127,9 @@ export default async function LegalPage() {
         <h2 style={{fontSize:21,fontWeight:750}}>{title as string}</h2>
         {(paragraphs as string[]).map((p,i)=><p key={i} style={{lineHeight:1.7,margin:"10px 0"}}>{p}</p>)}
         {title==="Legal Business & Contact Information"&&<div style={{lineHeight:1.8,marginTop:12}}>
-          <p><strong>Business Name:</strong> {identity?.business_name||"Workly Mart"}</p>
+          <p><strong>Trade / Business Name:</strong> {identity?.business_name||"Workly Mart"}</p>
           <p><strong>Business Type:</strong> {identity?.business_type||"Proprietorship"}</p>
-          <p><strong>Proprietor:</strong> {identity?.proprietor_name||"Gohil Vishalbhai Muljibhai"}</p>
+          <p><strong>Legal Name / Proprietor:</strong> {identity?.proprietor_name||"Gohil Vishalbhai Muljibhai"}</p>
           {identity?.website_url&&<p><strong>Website:</strong> <a href={identity.website_url}>{identity.website_url}</a></p>}
           <p><strong>Official Business Address:</strong> {identity?.official_address||"Pending Admin Update"}</p>
           <p><strong>Customer-Care Email:</strong> {identity?.customer_care_email||"Pending Admin Update"}</p>
