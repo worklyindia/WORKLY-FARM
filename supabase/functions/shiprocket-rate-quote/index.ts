@@ -42,6 +42,10 @@ Deno.serve(async(req:Request)=>{
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
+  if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
+  const customerPercent=Number(costSettings.customer_percent),sellerPercent=Number(costSettings.seller_percent),worklyMartPercent=Number(costSettings.workly_mart_percent);
+  if(!costSettings.is_enabled||![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must be enabled and total exactly 100%.");
   if(destinationCountry!=="IN"&&body.action!=="seller_product_quote"){
    const {data:cart,error:cartError}=await db.from("cart_items").select("quantity,products(id,name,price,hsn_code,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,seller_id)").eq("user_id",who.user.id);
    if(cartError)throw cartError;if(!cart?.length)return json({error:"Your cart is empty."},422);
@@ -138,8 +142,8 @@ Deno.serve(async(req:Request)=>{
     // Prefer the lowest real courier quote; ETA is the tie-breaker.
     const selected=[...valid].sort((a:any,b:any)=>a.rate-b.rate||etaHours(a)-etaHours(b))[0];
     const unitRate=Number(selected.rate.toFixed(2));
-    const customerSharePerParcel=Number((unitRate*0.25).toFixed(2));
-    const sellerSharePerParcel=Number((unitRate*0.50).toFixed(2));
+    const customerSharePerParcel=Number((unitRate*customerPercent/100).toFixed(2));
+    const sellerSharePerParcel=Number((unitRate*sellerPercent/100).toFixed(2));
     const platformSharePerParcel=Number((unitRate-customerSharePerParcel-sellerSharePerParcel).toFixed(2));
     parcelRates.push({parcel_group:index+1,parcel_count:parcel.count,package_type:parcel.package_type,units_per_parcel:parcel.units_per_parcel,weight_kg:parcel.weight,length_cm:parcel.length,breadth_cm:parcel.breadth,height_cm:parcel.height,estimated_charge_per_parcel:unitRate,estimated_charge:Number((unitRate*parcel.count).toFixed(2)),customer_share_per_parcel:customerSharePerParcel,seller_share_per_parcel:sellerSharePerParcel,workly_mart_share_per_parcel:platformSharePerParcel,customer_share:Number((customerSharePerParcel*parcel.count).toFixed(2)),seller_share:Number((sellerSharePerParcel*parcel.count).toFixed(2)),workly_mart_share:Number((platformSharePerParcel*parcel.count).toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:Number.isFinite(etaHours(selected))?etaHours(selected):null,delivery_mode:selected.mode});
    }
@@ -163,7 +167,7 @@ Deno.serve(async(req:Request)=>{
   const worklyMartSubsidy=Number(rates.reduce((s,x)=>s+Number(x.workly_mart_subsidy||0),0).toFixed(2));
   const totalCourierCost=Number(rates.reduce((s,x)=>s+Number(x.estimated_charge||0),0).toFixed(2));
   const cartItems=cart.map((row:any)=>({product_id:row.products.id,quantity:Number(row.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
-  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,workly_mart_delivery_subsidy:worklyMartSubsidy,total_courier_estimate:totalCourierCost,delivery_cost_split:{customer_percent:25,seller_percent:50,workly_mart_percent:25},rates,address_validation:{delivery_pincode:pin,format_valid:true,all_seller_routes_serviceable:rates.length===groups.size,checks:rates.map((r:any)=>({seller_id:r.seller_id,serviceable:true,courier:r.courier,estimated_delivery:r.estimated_delivery}))},cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
+  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,workly_mart_delivery_subsidy:worklyMartSubsidy,total_courier_estimate:totalCourierCost,delivery_cost_split:{customer_percent:customerPercent,seller_percent:sellerPercent,workly_mart_percent:worklyMartPercent},rates,address_validation:{delivery_pincode:pin,format_valid:true,all_seller_routes_serviceable:rates.length===groups.size,checks:rates.map((r:any)=>({seller_id:r.seller_id,serviceable:true,courier:r.courier,estimated_delivery:r.estimated_delivery}))},cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
   const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
   if(saveError)throw saveError;
   return json({quote_id:saved.id,...quote,expires_at:saved.expires_at});
