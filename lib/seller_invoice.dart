@@ -35,10 +35,10 @@ Future<void> printSellerInvoice({
   final invoiceDate = createdAt == null ? 'Date Not Available' :
       '${createdAt.day.toString().padLeft(2, '0')}/${createdAt.month.toString().padLeft(2, '0')}/${createdAt.year}';
   final sellerState = _invoiceText(seller['billing_state'], _invoiceText(seller['state'], ''));
+  final buyerState = _invoiceText(address['state'], '');
   if (gstRegistered && (sellerState.isEmpty || buyerState.isEmpty)) {
     throw Exception('Seller billing state and customer delivery state are required to determine the GST type.');
   }
-  final buyerState = _invoiceText(address['state'], '');
   final interstate = sellerState.isNotEmpty && buyerState.isNotEmpty &&
       sellerState.toLowerCase() != buyerState.toLowerCase();
 
