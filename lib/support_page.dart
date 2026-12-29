@@ -132,7 +132,7 @@ class _SupportPageState extends State<SupportPage> {
           Text('Create A Support Request', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
-            value: _category,
+            initialValue: _category,
             decoration: const InputDecoration(labelText: 'Issue Type', border: OutlineInputBorder()),
             items: _categories.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
             onChanged: _sending ? null : (v) { if (v != null) setState(() => _category = v); },
