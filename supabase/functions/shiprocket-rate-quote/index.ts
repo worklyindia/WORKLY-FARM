@@ -135,7 +135,8 @@ Deno.serve(async(req:Request)=>{
     const options=rd.data?.available_courier_companies||rd.available_courier_companies||[];
     const valid=options.map((x:any)=>({courier_id:x.courier_company_id||x.id||null,rate:Number(x.rate??x.freight_charge??NaN),courier:String(x.courier_name||"Delivery Partner"),etd:x.etd||x.estimated_delivery_days||null,etd_hours:x.etd_hours??null,mode:x.mode===1?"Air":x.mode===0?"Surface":(x.mode||"Not Provided")})).filter((x:any)=>Number.isFinite(x.rate)&&x.rate>=0);
     if(!valid.length)throw new Error("No delivery service is available for seller pickup PIN "+pickup+" to your PIN "+pin+" (parcel group "+(index+1)+").");
-    const selected=[...valid].sort((a:any,b:any)=>etaHours(a)-etaHours(b)||a.rate-b.rate)[0];
+    // Prefer the lowest real courier quote; ETA is the tie-breaker.
+    const selected=[...valid].sort((a:any,b:any)=>a.rate-b.rate||etaHours(a)-etaHours(b))[0];
     const unitRate=Number(selected.rate.toFixed(2));
     parcelRates.push({parcel_group:index+1,parcel_count:parcel.count,package_type:parcel.package_type,units_per_parcel:parcel.units_per_parcel,weight_kg:parcel.weight,length_cm:parcel.length,breadth_cm:parcel.breadth,height_cm:parcel.height,estimated_charge_per_parcel:unitRate,estimated_charge:Number((unitRate*parcel.count).toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:Number.isFinite(etaHours(selected))?etaHours(selected):null,delivery_mode:selected.mode});
    }
