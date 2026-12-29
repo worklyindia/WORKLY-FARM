@@ -34,7 +34,7 @@ class WorklyFarmApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
     return MaterialApp(
-        title: 'Workly Farm',
+        title: 'Workly Mart',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.system,
         theme: ThemeData(
@@ -214,7 +214,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       ),
       const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        Text('Workly Farm',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+        Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:19,fontWeight:FontWeight.w800,letterSpacing:.1)),
         Text('Everything Store',maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
@@ -1166,7 +1166,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         title: const Row(children: [
           Icon(Icons.agriculture, color: Color(0xFF176B3A), size: 28),
           SizedBox(width: 8),
-          Text('WORKLY FARM', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
+          Text('WORKLY MART', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.4)),
         ]),
         actions: [
           IconButton(
@@ -1672,7 +1672,7 @@ class _CartPageState extends State<_CartPage> {
       'amount': payload['amount'],
       'currency': payload['currency'] ?? 'INR',
       'order_id': payload['razorpay_order_id'],
-      'name': 'Workly Farm',
+      'name': 'Workly Mart',
       'description': 'Farm marketplace order',
       'prefill': {'contact': phone, 'email': user.email ?? ''},
       'notes': {'workly_order_id': orderId},
@@ -1848,7 +1848,7 @@ class _AuthSheetState extends State<_AuthSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(registering ? 'Create your account' : 'Welcome to Workly Farm',
+        Text(registering ? 'Create your account' : 'Welcome to Workly Mart',
           style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         const Text('Sign in to manage your cart and orders.'),
@@ -1865,7 +1865,7 @@ class _AuthSheetState extends State<_AuthSheet> {
         ),
         TextButton(
           onPressed: busy ? null : () => setState(() => registering = !registering),
-          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Farm? Create account'),
+          child: Text(registering ? 'Already have an account? Sign in' : 'New to Workly Mart? Create account'),
         ),
       ],
     )),
@@ -2352,7 +2352,7 @@ class _AccountPage extends StatelessWidget {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
     if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
-      const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+      const Text('Welcome to WORKLY MART',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
       const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
       const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage())),icon:const Icon(Icons.policy_outlined),label:const Text('Legal & Policies'))),
@@ -2392,7 +2392,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.policy_outlined,'Legal & Policies',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage()))),
       _option(Icons.support_agent_outlined,'Help & Support',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage()))),
-      _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
+      _option(Icons.storefront_outlined,'Sell on WORKLY MART',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
       ],
