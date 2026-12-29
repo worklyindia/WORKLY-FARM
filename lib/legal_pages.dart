@@ -5,26 +5,26 @@ class LegalPoliciesPage extends StatelessWidget {
 
   static const _pages = <_Policy>[
     _Policy('Terms Of Use', Icons.description_outlined, [
-      'These Terms Govern Access To And Use Of Workly Farm. By Browsing, Registering, Placing An Order Or Selling Through The Platform, You Agree To These Terms.',
-      'Workly Farm Provides A Marketplace Where Independent Sellers List Products. Unless A Product Listing Clearly States Otherwise, The Seller Is Responsible For Product Accuracy, Quality, Packaging, Applicable Licences And Fulfilment. Workly Farm Facilitates Marketplace Discovery, Payments And Delivery Workflows.',
+      'These Terms Govern Access To And Use Of Workly Mart. By Browsing, Registering, Placing An Order Or Selling Through The Platform, You Agree To These Terms.',
+      'Workly Mart Provides A Marketplace Where Independent Sellers List Products. Unless A Product Listing Clearly States Otherwise, The Seller Is Responsible For Product Accuracy, Quality, Packaging, Applicable Licences And Fulfilment. Workly Mart Facilitates Marketplace Discovery, Payments And Delivery Workflows.',
       'Customers Must Provide Accurate Contact And Delivery Details, Review Product Information And Confirm Orders Through An Explicit Action. No Pre-Ticked Consent Or Unrequested Add-On Must Be Used.',
       'Prices, Taxes, Delivery Charges, Return Costs, Product Quantity, Best-Before Dates And Other Mandatory Product Information Must Be Displayed Before Purchase Where Applicable.',
-      'Workly Farm May Restrict Listings Or accounts for fraud, unlawful goods, safety concerns, abuse or breach of these Terms, while preserving order records and applicable consumer rights.',
+      'Workly Mart May Restrict Listings Or accounts for fraud, unlawful goods, safety concerns, abuse or breach of these Terms, while preserving order records and applicable consumer rights.',
       'Nothing In These Terms Excludes Rights Or Remedies That Cannot Be Excluded Under Indian Law. If A Term Conflicts With Applicable Law, The Law Prevails.'
     ]),
     _Policy('Privacy Policy', Icons.privacy_tip_outlined, [
-      'Workly Farm Uses Personal Information To Create Accounts, Process Orders, Arrange Delivery, Provide Customer Support, Prevent Fraud, Process Refunds And Meet Legal Obligations.',
-      'Information May Include Name, Phone Number, Email, Delivery Address, Order Details, Seller Details, Device And Security Logs, Support Messages And Payment Status. Workly Farm Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.',
+      'Workly Mart Uses Personal Information To Create Accounts, Process Orders, Arrange Delivery, Provide Customer Support, Prevent Fraud, Process Refunds And Meet Legal Obligations.',
+      'Information May Include Name, Phone Number, Email, Delivery Address, Order Details, Seller Details, Device And Security Logs, Support Messages And Payment Status. Workly Mart Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.',
       'Information Needed For Delivery Is Shared With The Relevant Seller And Delivery Service Provider. Payment Information Needed To Complete A Transaction Is Shared With The Payment Provider. Information May Also Be Disclosed Where Required By Law Or A Valid Legal Request.',
       'Access Is Limited By Role And Security Controls. Customers Can Request Access, Correction Or Deletion Subject To Legal, accounting, fraud-prevention And order-record retention requirements.',
       'Do Not Send Passwords, OTPs, Card PINs Or UPI PINs To Customer Support. Report Suspected Account Or Data Security Incidents Through The Contact And Grievance Channels.',
       'The Final Published Policy Must Identify The Data Fiduciary, Its Privacy Contact, Applicable Retention Periods, Grievance Contact And Any Required Consent Or Notice Workflows.',
       'India Has Notified A Phased Commencement Schedule For The Digital Personal Data Protection Act, 2023 And DPDP Rules, 2025. The Business Must Implement Each Applicable Notice, Consent, Security, Retention, Data-Principal Rights And Grievance Requirement By Its Statutory Commencement Date; Do Not Describe All Provisions As Already In Force Before Their Scheduled Date.',
-      'The DPDP Commencement Notification Dated 13 November 2025 Brings Different Provisions Into Force In Phases: Certain Provisions From 13 November 2025, Specified Provisions After One Year, And The Main Processing, Notice, Consent, Rights And Security Duties After Eighteen Months (13 May 2027). Workly Farm Must Track The Exact Commencement Of Each Applicable Provision.'
+      'The DPDP Commencement Notification Dated 13 November 2025 Brings Different Provisions Into Force In Phases: Certain Provisions From 13 November 2025, Specified Provisions After One Year, And The Main Processing, Notice, Consent, Rights And Security Duties After Eighteen Months (13 May 2027). Workly Mart Must Track The Exact Commencement Of Each Applicable Provision.'
     ]),
     _Policy('Refund & Cancellation Policy', Icons.currency_rupee, [
       'Customers May Request Cancellation While An Order Is Still Eligible And Before The Delivery Courier Has Taken Handover. Once Courier Handover Is Confirmed, The Customer Cancellation Option Is Disabled; Eligible Return Or Refund Rights Remain Available Under This Policy And Applicable Law.',
-      'For Prepaid Orders, An Approved Refund Is Initiated Through The Original Razorpay Payment Transaction Or Original Payment Source. Workly Farm Does Not Promise A Bank Credit Date Controlled By The Customer Bank, Card Network Or Payment Provider. The Refund Reference And Status Are Shown When Available.',
+      'For Prepaid Orders, An Approved Refund Is Initiated Through The Original Razorpay Payment Transaction Or Original Payment Source. Workly Mart Does Not Promise A Bank Credit Date Controlled By The Customer Bank, Card Network Or Payment Provider. The Refund Reference And Status Are Shown When Available.',
       'For Cash On Delivery Orders, A Customer Can Submit Bank Account Or UPI Details After A Confirmed Return Pickup. The Payout Is Not Released Merely Because Details Were Submitted. The Returned Parcel Must Be Received And The COD Remittance / Settlement Must Be Verified Before An Admin Approves The Payout.',
       'COD Refund Payouts Are Manually Transferred To The Verified Bank Account Or UPI Destination. The Transfer Reference / UTR Is Recorded In The Order Refund Details. Never Share OTP, UPI PIN Or Card PIN To Receive A Refund.',
       'A Refund Request Is Reviewed Against The Order, Return Reason, Product Evidence, Delivery Events And Seller Response. Approved Refunds Are Processed Within A Reasonable Period And Applicable Legal / Payment-System Requirements.',
@@ -40,18 +40,18 @@ class LegalPoliciesPage extends StatelessWidget {
       'A Return Pickup Is Arranged Only After Eligibility And Pickup Address Checks. Refund Approval Depends On The Return Workflow, Receipt / inspection Where Relevant, And Applicable Consumer Rights.'
     ]),
     _Policy('Shipping & Delivery Policy', Icons.local_shipping_outlined, [
-      'Workly Farm Currently Supports Domestic India Orders Only. International Shipping Is Not Available Until It Is Explicitly Enabled And Disclosed.',
+      'Workly Mart Currently Supports Domestic India Orders Only. International Shipping Is Not Available Until It Is Explicitly Enabled And Disclosed.',
       'Delivery Availability, Estimated Delivery Date, Delivery Fee And Available Speed Options Are Shown At Checkout Or On The Product Page Where Supported. Estimates Are Not Guaranteed Delivery Commitments.',
       'Delivery Is Arranged Through Available Delivery Partners. The Customer-Facing Platform Uses The Term Delivery. A Tracking Number, Tracking Link And Status Are Shown When The Delivery Partner Supplies Them.',
       'A Seller Must Provide Accurate Pickup Address, Contact Details, Package Weight, Dimensions, Product Description And Required Documents. The Seller Must Pack Products Safely And Hand Them Over Only Against A Valid Pickup / Handover Record.',
       'Delivery Charges May Vary By Pickup And Delivery PIN Code, Distance, Weight, Dimensions, Serviceability, COD, Speed And Applicable Taxes. The Actual Delivery Invoice Is Used For Seller Settlement Where Reconciliation Is Supported.',
-      'COD Collections Are Remitted To The Merchant According To The Delivery Partner Account Settlement Cycle And Reconciliation Rules; A Delivered Scan Does Not Mean The COD Amount Is Already Credited. Workly Farm Must Verify The Remittance Before Authorising A COD Customer Refund.',
+      'COD Collections Are Remitted To The Merchant According To The Delivery Partner Account Settlement Cycle And Reconciliation Rules; A Delivered Scan Does Not Mean The COD Amount Is Already Credited. Workly Mart Must Verify The Remittance Before Authorising A COD Customer Refund.',
       'Sellers Must Preserve Pickup Manifests, Package Photos, Delivery Proof And Tracking Records. Damage, Tampering, Shortage, Fake Delivery And Loss Claims Must Be Raised Within The Applicable Courier Claim Window; Late Claims May Be Rejected Under The Carrier Agreement.',
       'If Delivery Fails, The Customer Should Keep Their Phone Available And Contact Support. NDR, Reattempt, RTO, Lost Parcel And Damage Claims Are Handled Using Delivery Partner Events And Evidence.'
     ]),
     _Policy('Payments & Cash On Delivery', Icons.payments_outlined, [
-      'Available Payment Methods Are Displayed At Checkout. Online Payments Are Processed By The Configured Payment Provider. Workly Farm Receives Payment Status And Transaction References Needed To Manage The Order.',
-      'Do Not Share Card PIN, CVV, OTP, Netbanking Password Or UPI PIN With Anyone. Workly Farm Support Will Never Ask For These Credentials.',
+      'Available Payment Methods Are Displayed At Checkout. Online Payments Are Processed By The Configured Payment Provider. Workly Mart Receives Payment Status And Transaction References Needed To Manage The Order.',
+      'Do Not Share Card PIN, CVV, OTP, Netbanking Password Or UPI PIN With Anyone. Workly Mart Support Will Never Ask For These Credentials.',
       'An Order Is Treated As Prepaid Only After Server-Side Payment Verification. A Client-Side Success Screen Alone Is Not Proof Of Payment.',
       'COD Availability Depends On Delivery Serviceability, Seller Settings, Risk Checks And Provider Support. COD Collection And Remittance Must Be Reconciled Before A COD Refund Payout Is Marked Paid.',
       'Payment Fees, Taxes, Delivery Charges And Any Other Mandatory Charges Must Be Shown Before The Customer Confirms The Order. No Hidden Fee Is Added After Confirmation.'
@@ -62,18 +62,18 @@ class LegalPoliciesPage extends StatelessWidget {
       'Sellers Must Have The Required Marketplace Agreement, Honour Orders, Keep Stock Accurate, Issue Required Invoices, Pack And Dispatch Safely, Handle Valid Returns And Refunds, And Cooperate With Consumer Complaints.',
       'Before Purchase, Sellers Must Disclose Country Of Origin, Best-Before / Use-By Date Where Applicable, Return / Refund / Exchange Terms, Warranty / Guarantee, Delivery And Shipping, Return Shipping Cost, Payment Modes, Grievance Process, Product Quantity And All Mandatory Charges.',
       'Seller Wallet Entries Are Ledger Records, Not A Bank Account. Delivery, Return And Refund Debits Must Be Supported By Actual Transaction / Invoice Evidence And The Seller Agreement. Negative Balances May Be Offset Against Future Credits As Disclosed To The Seller.',
-      'Workly Farm May Suspend Listings Or Seller Access For Counterfeit, Unsafe, Prohibited, Misleading Or Unlawful Products, Repeated Non-Fulfilment, Fraud Or Legal Requests.'
+      'Workly Mart May Suspend Listings Or Seller Access For Counterfeit, Unsafe, Prohibited, Misleading Or Unlawful Products, Repeated Non-Fulfilment, Fraud Or Legal Requests.'
     ]),
     _Policy('Grievance Redressal', Icons.support_agent_outlined, [
       'For An Order, Payment, Delivery, Return, Refund, Privacy Or Seller Complaint, Use The In-App Help / Support Channel And Keep The Complaint Ticket Number.',
       'The Grievance Officer Must Acknowledge A Consumer Complaint Within 48 Hours, Provide The Complainant A Copy Of The Complaint As Recorded, And Redress It Within One Month Of Receipt. From 1 January 2027, The Marketplace Must Also Become A Partner In The National Consumer Helpline Convergence Process.',
       'A Complaint Should Include The Order ID, Registered Phone Or Email, Issue Category, Relevant Dates And Supporting Evidence. Do Not Include Passwords, OTPs, UPI PINs Or Full Card Details.',
-      'National Consumer Helpline: 1915 Or consumerhelpline.gov.in. Workly Farm Must Complete Any Required NCH Convergence / Partnership Process; A Link Here Does Not Mean That Integration Has Already Been Completed.',
+      'National Consumer Helpline: 1915 Or consumerhelpline.gov.in. Workly Mart Must Complete Any Required NCH Convergence / Partnership Process; A Link Here Does Not Mean That Integration Has Already Been Completed.',
       'The Business Must Publish The Grievance Officer Name, Designation, Business Email And Phone Number Before Launch. These Details Must Be Kept Current.'
     ]),
     _Policy('Contact & Business Information', Icons.contact_support_outlined, [
-      'Platform Name: Workly Farm.',
-      'Legal Entity Name: To Be Supplied And Verified By The Business Owner Before Public Launch.',
+      'Platform / Trade Name: Workly Mart.',
+      'Legal Entity / Proprietor Name: Gohil Vishalbhai Muljibhai (Proprietorship).',
       'Registered / Principal Business Address: To Be Supplied And Verified Before Public Launch.',
       'Website Name And Details, Principal Address Of Headquarters And Every Branch, Customer Care Email, Landline And Mobile Numbers: Must Be Added And Verified Before Public Launch.',
       'Grievance Officer Name, Designation, Business Email, Landline And Mobile Number: Must Be Added And Tested Before Public Launch.',
@@ -85,13 +85,13 @@ class LegalPoliciesPage extends StatelessWidget {
       'For Food Products, Sellers Must Comply With Applicable FSSAI Requirements, Food Labelling, Hygiene, Storage, Packaging, Batch, Net Quantity, Best-Before / Use-By And Traceability Requirements.',
       'For Packaged Commodities, Sellers Must Provide Applicable Legal Metrology Declarations Such As Manufacturer / Packer Details, Generic Product Name, Net Quantity, MRP, Consumer Care Details And Country Of Origin Where Required.',
       'Product Photos, Descriptions, Grade, Variety, Unit, Quantity, Price, Origin And Availability Must Be Truthful. Do Not Claim Organic, Certified, Chemical-Free Or Similar Status Without Valid Supporting Evidence.',
-      'Workly Farm May Request Licence Details, Invoices, Labelling Images Or Other Evidence And May Hide A Listing While A Safety Or Compliance Concern Is Reviewed.'
+      'Workly Mart May Request Licence Details, Invoices, Labelling Images Or Other Evidence And May Hide A Listing While A Safety Or Compliance Concern Is Reviewed.'
     ]),
     _Policy('Prohibited & Restricted Products', Icons.gpp_bad_outlined, [
       'Do Not List Illegal Goods, Counterfeit Goods, Stolen Goods, Hazardous Or Restricted Chemicals, Weapons, Explosives, Controlled Drugs, Tobacco / Nicotine Products Or Any Other Product Prohibited By Applicable Law Or Delivery / Payment Provider Rules.',
-      'Restricted Food, Agricultural Inputs, Seeds, Fertilisers, Pesticides, Medicines, Alcohol And Other Regulated Categories May Be Listed Only If Workly Farm Has Enabled The Category And The Seller Has All Required Licences And Approvals.',
+      'Restricted Food, Agricultural Inputs, Seeds, Fertilisers, Pesticides, Medicines, Alcohol And Other Regulated Categories May Be Listed Only If Workly Mart Has Enabled The Category And The Seller Has All Required Licences And Approvals.',
       'A Product May Be Legal To Sell But Still Be Unacceptable For A Particular Courier Or Transport Mode. Sellers Must Check Carrier Acceptance Before Listing Or Booking. Dangerous Chemicals, Insecticides, Fertilisers, Poisons, Flammable Liquids, Aerosols, Batteries And Other Restricted Goods May Be Refused By Delivery Partners.',
-      'Sellers Must Not Use Misleading Health, Safety, Origin, Certification Or Performance Claims. Workly Farm May Remove Listings And Report Suspected Illegal Activity To Competent Authorities Where Required.'
+      'Sellers Must Not Use Misleading Health, Safety, Origin, Certification Or Performance Claims. Workly Mart May Remove Listings And Report Suspected Illegal Activity To Competent Authorities Where Required.'
     ]),
     _Policy('Advertising, Rankings & User Choices', Icons.campaign_outlined, [
       'Sponsored Listings And Paid Placements Must Be Clearly Identified As Sponsored Or Advertisements. They Must Not Be Presented As Ordinary Organic Search Results.',
@@ -102,7 +102,7 @@ class LegalPoliciesPage extends StatelessWidget {
       'Marketplace Customer Information Must Not Be Used To Sell Marketplace-Branded Goods Through Sellers Or To Promote A Seller As Associated With The Marketplace Unless The Affected Customer Has Given Express And Affirmative Consent. Do Not Collect Bundled Fees For Unrelated Services; The Statutory Loyalty Or Membership Programme Exception Applies.'
     ]),
     _Policy('Disclaimer & Legal Notices', Icons.info_outline, [
-      'Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
+      'Workly Mart Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Product-Specific Claims And Seller Obligations Remain With The Relevant Seller, Without Limiting Any Platform Liability Under Applicable Law.',
       'Delivery Estimates, Availability And Tracking Events Depend On Seller And Delivery Partner Systems. A Tracking Status May Be Delayed Or Corrected When The Delivery Partner Sends Updated Information.',
       'These Pages Are A Compliance-Oriented Draft And Are Not A Substitute For A Review By An Indian Lawyer, Chartered Accountant Or Relevant Licensing Professional. Requirements Depend On The Actual Legal Entity, Product Categories, Turnover, State And Operating Model.',
       'The Business Must Review And Update These Policies Whenever Applicable Law, Provider Terms, Product Categories Or Business Operations Change.'
