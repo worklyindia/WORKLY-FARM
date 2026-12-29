@@ -2248,14 +2248,18 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
             Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>launchUrl(Uri.parse(raw['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Open Delivery Tracking'))),
         ],
         for(final raw in assignments) if(raw is Map)...[
-          _line(context,'Delivery Partner',((raw['delivery_partner_profiles'] as Map?)?['full_name']??'Not Assigned').toString()),
+          final partner=raw['delivery_partner_profiles'] is Map ? raw['delivery_partner_profiles'] as Map : <String,dynamic>{};
+          _line(context,'Delivery Partner',(partner['full_name']??'Not Assigned').toString()),
           _line(context,'Partner Status',_title(raw['status'])),
           if(raw['proof_note']!=null)_line(context,'Delivery Note',raw['proof_note'].toString()),
         ],
       ])),
       _section(context,'Seller Updates',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         if(sellers.isEmpty)const Text('Seller Has Not Updated This Order Yet.'),
-        for(final raw in sellers) if(raw is Map)_line(context,((raw['seller_profiles'] as Map?)?['store_name']??'Seller').toString(),_title(raw['status'])),
+        for(final raw in sellers) if(raw is Map) Builder(builder:(context){
+          final seller=raw['seller_profiles'] is Map ? raw['seller_profiles'] as Map : <String,dynamic>{};
+          return _line(context,(seller['store_name']??'Seller').toString(),_title(raw['status']));
+        }),
       ])),
       _section(context,'Payment Details',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _line(context,'Payment Method',_title(order['payment_method'])),
