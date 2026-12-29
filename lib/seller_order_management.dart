@@ -79,7 +79,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                       Text('Requested: ${r['created_at'] ?? '—'}'),
                       if (r['reviewed_at'] != null) Text('Reviewed: ${r['reviewed_at']}'),
                       if (r['admin_note'] != null && r['admin_note'].toString().trim().isNotEmpty) Text('Update: ${r['admin_note']}'),
-                      const Text('Refund Approval And Payment Are Managed By The Marketplace.', style: TextStyle(fontSize: 12)),
+                      const Text('View Only: The Customer Can Request A Refund Within 24 Hours After Delivery. Seller Approval Is Not Required. The Marketplace Handles Refund Processing.', style: TextStyle(fontSize: 12)),
                     ]),
                   ),
                   for (final r in orderReturns) Container(
