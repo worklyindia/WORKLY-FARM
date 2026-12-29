@@ -13,6 +13,11 @@ class LegalPoliciesPage extends StatelessWidget {
   const LegalPoliciesPage({super.key});
 
   static const _pages = <_Policy>[
+    _Policy('About Workly Mart', Icons.storefront_outlined, [
+      'Workly Mart Is An India-Focused Online Marketplace Operated As A Proprietorship By Gohil Vishalbhai Muljibhai. The Platform Connects Customers With Independent Sellers And Supports Product Discovery, Order Placement, Payments And Delivery Workflows.',
+      'Workly Mart Currently Focuses On Domestic India Transactions. Product Availability, Seller Eligibility, Delivery Serviceability And Payment Options Depend On The Relevant Seller, PIN Code And Provider Support.',
+      'Independent Sellers Remain Responsible For Their Product Listings, Product Quality, Applicable Licences, Accurate Descriptions, Packaging, Invoices And Order Fulfilment. Workly Mart Operates The Marketplace And Provides Customer Support And Marketplace Processes Subject To Applicable Law.'
+    ]),
     _Policy('Terms Of Use', Icons.description_outlined, [
       'These Terms Govern Access To And Use Of Workly Mart. By Browsing, Registering, Placing An Order Or Selling Through The Platform, You Agree To These Terms.',
       'Workly Mart Provides A Marketplace Where Independent Sellers List Products. Unless A Product Listing Clearly States Otherwise, The Seller Is Responsible For Product Accuracy, Quality, Packaging, Applicable Licences And Fulfilment. Workly Mart Facilitates Marketplace Discovery, Payments And Delivery Workflows.',
