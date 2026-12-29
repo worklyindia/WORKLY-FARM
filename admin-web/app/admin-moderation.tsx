@@ -1,6 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import type {SupabaseClient} from "@supabase/supabase-js";
+import SellerAccountModeration from "./seller-account-moderation";
 type Row=Record<string,any>;
 type RecordRow=Row&{id:string;kind:"event"|"ndr"};
 const CUSTOMER=[["customer_cod_refusal","Customer Refused COD Delivery"],["customer_unavailable","Customer Unavailable For COD Delivery"]] as const;
@@ -14,6 +15,7 @@ const cell=(v:any)=>'"'+String(v??"").replaceAll('"','""')+'"';
 
 export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()=>void}){
  const [orders,setOrders]=useState<Row[]>([]),[history,setHistory]=useState<Row[]>([]);
+ const [view,setView]=useState<"events"|"sellers">("events");
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
  const [scope,setScope]=useState("all"),[period,setPeriod]=useState("all"),[eventFilter,setEventFilter]=useState("all"),[search,setSearch]=useState("");
  const [selected,setSelected]=useState<RecordRow|null>(null),[detailTab,setDetailTab]=useState<"details"|"raw">("details"),[recordOpen,setRecordOpen]=useState(false);
@@ -46,6 +48,7 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
   if(since!==null&&new Date(r.created_at).getTime()<since)return false;
   return [r.subject_id,r.subject_type,r.event_code,r.order_id,r.reason,r.evidence_ref,r.awb_code,r.current_status].join(" ").toLowerCase().includes(q);
  });},[records,scope,period,eventFilter,search]);
+ if(view==="sellers")return <SellerAccountModeration db={db} onBack={()=>setView("events")}/>;
  const order=orders.find(o=>o.id===orderId)||null;
  const sellers=useMemo(()=>{const m=new Map<string,string>();for(const i of order?.order_items??[])if(i.seller_id)m.set(i.seller_id,i.seller_profiles?.store_name||"Seller");return Array.from(m,([id,name])=>({id,name}));},[order]);
  const available=orders.filter(o=>subjectType==="customer"?o.payment_method==="cod":(o.order_items??[]).length>0);
@@ -61,7 +64,7 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
  }
  function exportCsv(){const rows=[["Record Type","Account Type","Account ID","Order ID","Event","Reason","Evidence","Status","Date"],...visible.map(r=>[r.kind,r.subject_type,r.subject_id,r.order_id,r.event_code,r.reason,r.evidence_ref,r.ndr_review_status||r.order_status,r.created_at])];const csv=rows.map(row=>row.map(cell).join(",")).join("\r\n");const u=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="workly-farm-moderation-history.csv";a.click();URL.revokeObjectURL(u);}
  return <div className="am-root">
-  <header className="am-header"><button className="am-icon-btn" aria-label="Back to Admin Dashboard" onClick={()=>{setSelected(null);setRecordOpen(false);onBack();}}>‹</button><div className="am-heading"><h1>Admin Moderation</h1><p>Marketplace Trust & Safety</p></div><button className="am-icon-btn" onClick={()=>void load()} disabled={loading} aria-label="Refresh"><span className={loading?"am-spin":""}>↻</span></button><button className="am-icon-btn" onClick={exportCsv} aria-label="Export CSV">⇩</button></header>
+  <header className="am-header"><button className="am-icon-btn" aria-label="Back to Admin Dashboard" onClick={()=>{setSelected(null);setRecordOpen(false);onBack();}}>‹</button><div className="am-heading"><h1>Admin Moderation</h1><p>Marketplace Trust & Safety</p></div><button className="am-icon-btn" onClick={()=>void load()} disabled={loading} aria-label="Refresh"><span className={loading?"am-spin":""}>↻</span></button><button className="am-icon-btn" onClick={exportCsv} aria-label="Export CSV">⇩</button></header>\n  <nav className="am-groups"><button className={view==="events"?"active":""} onClick={()=>setView("events")}>Trust Events</button><button className={view==="sellers"?"active":""} onClick={()=>setView("sellers")}>Seller Accounts</button></nav>
   <nav className="am-groups">{[["all","All",records.length],["customer","Customers",customerCount],["seller","Sellers",sellerCount],["ndr","Carrier NDR",ndr.length]].map(([k,l,n])=><button key={String(k)} className={scope===k?"active":""} onClick={()=>{setScope(String(k));setEventFilter("all");}}>{l}<span>{n}</span></button>)}</nav>
   <main className="am-main"><section className="am-scroll">
    <div className="am-stats">{[["Total Records",records.length],["Verified Events",history.length],["Customer Events",customerCount],["Carrier NDR Cases",ndr.length]].map(([l,n])=><div key={String(l)}><strong>{loading?"—":Number(n).toLocaleString("en-IN")}</strong><span>{l}</span></div>)}</div>
