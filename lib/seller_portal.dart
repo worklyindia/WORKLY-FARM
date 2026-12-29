@@ -8,6 +8,8 @@ import 'revos_seller_tools.dart';
 import 'seller_levels.dart';
 import 'admin_payment_events.dart';
 import 'seller_order_management.dart';
+import 'support_page.dart';
+import 'legal_pages.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
@@ -95,6 +97,8 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
         _tile(Icons.workspace_premium_outlined,'Performance','Orders, Refunds, Ratings And Level Progress',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
+        _tile(Icons.support_agent_outlined,'Help & Support','Contact support and track complaint tickets',()=>open(const SupportPage())),
+        _tile(Icons.policy_outlined,'Legal & Policies','Marketplace terms, privacy, refunds and compliance notices',()=>open(const LegalPoliciesPage())),
       ])));
   }
   Widget _metric(String label,int value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:Theme.of(context).colorScheme.primary),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text('$value',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(label,style:Theme.of(context).textTheme.bodySmall)]))])));
