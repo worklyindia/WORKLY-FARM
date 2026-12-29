@@ -2349,7 +2349,11 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         if(sellers.isEmpty)const Text('Seller Has Not Updated This Order Yet.'),
         for(final raw in sellers) if(raw is Map) Builder(builder:(context){
           final seller=raw['seller_profiles'] is Map ? raw['seller_profiles'] as Map : <String,dynamic>{};
-          return _line(context,(seller['store_name']??'Seller').toString(),_title(raw['status']));
+          return Padding(padding:const EdgeInsets.only(bottom:14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text((seller['store_name']??'Seller').toString(),style:const TextStyle(fontWeight:FontWeight.w700)),
+            const SizedBox(height:4),
+            Text(_title(raw['status']),style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontWeight:FontWeight.w600)),
+          ]));
         }),
       ])),
       _section(context,'Payment Details',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -2380,13 +2384,6 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
           const Text('Refund Transaction Is Not Recorded Yet. Please Check Again Or Contact Workly Mart Support.'),
         if(financialDetailsLoading)
           const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator()),
-        Align(alignment:Alignment.centerLeft,child:TextButton.icon(
-          onPressed:financialDetailsLoading?null:(){
-            setState(()=>financialDetailsLoading=true);
-            _loadFinancialDetails();
-          },
-          icon:const Icon(Icons.refresh),label:const Text('Refresh Payment / Refund Status'),
-        )),
       ])),
       _section(context,'Price Details',Column(children:[
         _line(context,'Items Subtotal','₹${total.toStringAsFixed(2)}'),
