@@ -10,7 +10,8 @@ ALTER TABLE public.seller_profiles
   ADD COLUMN IF NOT EXISTS gst_registered boolean NOT NULL DEFAULT false;
 
 ALTER TABLE public.products
-  ADD COLUMN IF NOT EXISTS gst_rate numeric(5,2);
+  ADD COLUMN IF NOT EXISTS gst_rate numeric(5,2),
+  ADD COLUMN IF NOT EXISTS gst_price_inclusive boolean NOT NULL DEFAULT false;
 
 ALTER TABLE public.products
   ADD CONSTRAINT products_gst_rate_valid
