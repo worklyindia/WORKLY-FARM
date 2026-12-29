@@ -43,12 +43,13 @@ Deno.serve(async(req:Request)=>{
   const fingerprintInput=JSON.stringify({awb,payload_event:eventType,event_time:auditEventTime,status:status,location:payload.location||payload.current_location||null,return_order_id:payload.order_id||null});
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(fingerprintInput));
   const fingerprint=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
-  const {data:existingAudit,error:existingAuditError}=await db.from("shiprocket_webhook_events").select("id,duplicate_count").eq("event_fingerprint",fingerprint).maybeSingle();
+  const {data:existingAudit,error:existingAuditError}=await db.from("shiprocket_webhook_events").select("id,duplicate_count,event_status").eq("event_fingerprint",fingerprint).maybeSingle();
   if(existingAuditError)throw existingAuditError;
   if(existingAudit){
-   if(req.headers.get("x-workly-retry")==="true"){
+   const retryable=String(existingAudit.event_status)==="failed"||String(existingAudit.event_status)==="received";
+   if(req.headers.get("x-workly-retry")==="true"||retryable){
     auditId=existingAudit.id;
-    const {error:retryResetError}=await db.from("shiprocket_webhook_events").update({event_status:"received",error_message:null,processed_at:null,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
+    const {error:retryResetError}=await db.from("shiprocket_webhook_events").update({event_status:"received",error_message:null,processed_at:null,last_received_at:new Date().toISOString(),duplicate_count:Number(existingAudit.duplicate_count||0)+1}).eq("id",existingAudit.id);
     if(retryResetError)throw retryResetError;
    }else{
     const {error:duplicateError}=await db.from("shiprocket_webhook_events").update({duplicate_count:Number(existingAudit.duplicate_count||0)+1,last_received_at:new Date().toISOString()}).eq("id",existingAudit.id);
@@ -84,8 +85,23 @@ Deno.serve(async(req:Request)=>{
     if(allReturnsError)throw allReturnsError;
     const receivedForAll=sellerIds.length>0&&sellerIds.every((sid:string)=>allReturns?.some((x:any)=>String(x.seller_id)===sid&&["delivered","delivery completed","successfully delivered"].includes(String(x.current_status).toLowerCase())));
     if(receivedForAll){
-     const {error:rrError}=await db.from("return_requests").update({status:"received",updated_at:new Date().toISOString(),admin_note:"Shiprocket reverse pickup delivered back; receipt ready for refund review"}).eq("order_id",returnRow.order_id).in("status",["pending","approved","refund_pending"]);
-     if(rrError)throw rrError;
+     const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id").eq("order_id",returnRow.order_id).maybeSingle();
+     if(rrLookupError)throw rrLookupError;
+     if(returnRequest){
+      const {error:rrError}=await db.from("return_requests").update({status:"received",updated_at:new Date().toISOString(),admin_note:"Reverse delivery received back from courier. Automatic Razorpay refund started."}).eq("id",returnRequest.id);
+      if(rrError)throw rrError;
+      const {data:order,error:orderError}=await db.from("orders").select("id,total_amount,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
+      if(orderError)throw orderError;
+      if(order&&String(order.payment_method||"").toLowerCase()==="razorpay"&&["paid","captured","completed","success"].includes(String(order.payment_status||"").toLowerCase())){
+       const refundResponse=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/razorpay-payments",{
+        method:"POST",headers:{"Authorization":"Bearer "+Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),"Content-Type":"application/json"},
+        body:JSON.stringify({action:"create-refund",return_request_id:returnRequest.id,amount:Number(order.total_amount)})
+       });
+       const refundBody=await refundResponse.json().catch(()=>({}));
+       if(!refundResponse.ok)throw new Error(refundBody.error||"Automatic Razorpay return refund could not be started");
+       console.log("Automatic return refund initiated",refundBody);
+      }
+     }
      const {error:orError}=await db.from("order_refund_requests").update({status:"received",admin_note:"Shiprocket reverse pickup delivered back; receipt ready for refund review",reviewed_at:new Date().toISOString()}).eq("order_id",returnRow.order_id).in("status",["pending","approved","refund_pending"]);
      if(orError)throw orError;
     }
