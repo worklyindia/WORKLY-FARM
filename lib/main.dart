@@ -1613,22 +1613,32 @@ class _CartPageState extends State<_CartPage> {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Free Delivery'),
+          title: const Text('Shared Delivery Cost'),
           content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final item in rates) if (item is Map)
-                Padding(padding: const EdgeInsets.only(bottom: 9),
-                    child: Text('${item['store_name'] ?? 'Seller'} • Free Delivery', style: const TextStyle(fontSize: 13))),
+                Padding(padding: const EdgeInsets.only(bottom: 9), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${item['store_name'] ?? 'Seller'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('Courier Estimate: ₹${((item['estimated_charge'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Customer 25%: ₹${((item['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Seller 50%: ₹${((item['seller_delivery_share'] as num?) ?? 0).toStringAsFixed(2)}'),
+                    Text('Workly Mart 25%: ₹${((item['workly_mart_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
+                  ],
+                )),
               const Divider(),
               Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
-              const Text('Delivery Charge: FREE', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('Your Delivery Share (25%): ₹${((rateBody['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
+              Text('Seller Share (50%): ₹${((rateBody['seller_delivery_estimate'] as num?) ?? 0).toStringAsFixed(2)}'),
+              Text('Workly Mart Share (25%): ₹${((rateBody['workly_mart_delivery_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
               const SizedBox(height: 8),
-              Text('You Pay: ₹${subtotal.toStringAsFixed(2)}',
+              Text('You Pay: ₹${(subtotal + ((rateBody['customer_delivery_fee'] as num?) ?? 0)).toStringAsFixed(2)}',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
-              const Text('Delivery Charges Are Paid By The Seller.', style: TextStyle(fontSize: 11)),
+              const Text('Delivery Cost Is Shared Between Customer, Seller And Workly Mart.', style: TextStyle(fontSize: 11)),
             ],
           ))),
           actions: [
