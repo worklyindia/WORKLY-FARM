@@ -283,7 +283,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       )),
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       for (final rawItem in items) if (rawItem is Map) _SellerOrderedProduct(item: _map(rawItem)),
-      Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (isCancelled) Card(color: Theme.of(context).colorScheme.errorContainer, child: const Padding(padding: EdgeInsets.all(14), child: Row(children: [Icon(Icons.cancel_outlined), SizedBox(width: 10), Expanded(child: Text('Order Cancelled. Parcel Pickup Is Not Required.', style: TextStyle(fontWeight: FontWeight.w800)))])))
+      else Card(color: Theme.of(context).colorScheme.secondaryContainer, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('Product Packaging', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         Text('Parcels are created using each seller product listing choice. Single Package combines the ordered quantity; Separate Packages creates one parcel per unit. Parcels Booked: $bookedParcels / $expectedParcels'),
         const SizedBox(height: 8),
