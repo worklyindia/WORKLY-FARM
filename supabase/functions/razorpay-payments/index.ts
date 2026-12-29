@@ -227,7 +227,7 @@ Deno.serve(async(req)=>{
   const capturedPaise=sum(captured),refundedPaise=sum(refunds),settledPaise=sum(settlements),disputedPaise=sum(disputes);
   return json({balance_paise:capturedPaise-refundedPaise-settledPaise-disputedPaise,captured_paise:capturedPaise,refunded_paise:refundedPaise,settled_paise:settledPaise,disputed_paise:disputedPaise,currency:"INR"});
  }
- if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund" || req.headers.get("x-action")==="create-refund"){
+ if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund" || req.headers.get("x-action")==="create-refund" || actionBody?.action==="create-refund"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
   const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
