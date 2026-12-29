@@ -290,9 +290,9 @@ Deno.serve(async (req: Request) => {
             .filter((x: any) => Number.isFinite(Number(x.courier_company_id || x.id)) && Number.isFinite(Number(x.rate ?? x.freight_charge)));
           if (!rateOptions.length) throw new Error("No delivery courier is available for this parcel's PIN-code route.");
           // Re-check live rates for this exact parcel and route at booking time.
-          // Choose the shortest ETA automatically, then use price as a tie-breaker.
+          // Prefer the lowest real courier quote; ETA is the tie-breaker.
           const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
-            etaHours(a) - etaHours(b) || Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge)
+            Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge) || etaHours(a) - etaHours(b)
           )[0];
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
