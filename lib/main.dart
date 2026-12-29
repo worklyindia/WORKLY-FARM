@@ -15,6 +15,7 @@ import 'customer_levels.dart';
 import 'legal_pages.dart';
 import 'support_page.dart';
 import 'faq_page.dart';
+import 'seller_invoice.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2205,6 +2206,47 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
     }
   }
 
+  Future<void> _generateSellerInvoices() async {
+    final allItems = order['order_items'] is List ? order['order_items'] as List : [];
+    final sellerIds = allItems.whereType<Map>()
+        .map((item) => item['seller_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty).toSet().toList();
+    if (sellerIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seller Invoice Details Are Not Available For This Order.')),
+      );
+      return;
+    }
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final customer = order['customer'] is Map
+          ? Map<String, dynamic>.from(order['customer'] as Map)
+          : <String, dynamic>{};
+      if ((customer['email'] ?? '').toString().trim().isEmpty && user?.email != null) {
+        customer['email'] = user!.email;
+      }
+      final invoiceOrder = Map<String, dynamic>.from(order);
+      invoiceOrder['customer'] = customer;
+      for (final sellerId in sellerIds) {
+        final seller = await Supabase.instance.client.from('seller_profiles')
+            .select('id,seller_code,store_name,legal_business_name,billing_address,billing_city,billing_state,billing_pincode,gstin,gst_registered,state')
+            .eq('id', sellerId).single();
+        final sellerItems = allItems.whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => item['seller_id']?.toString() == sellerId).toList();
+        await printSellerInvoice(
+          seller: Map<String, dynamic>.from(seller),
+          order: invoiceOrder,
+          items: sellerItems,
+        );
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Seller Invoice Could Not Be Generated: $error')),
+      );
+    }
+  }
+
   String _title(dynamic v) => (v ?? 'Pending').toString().replaceAll('_',' ').split(' ')
       .map((x)=>x.isEmpty?x:'${x[0].toUpperCase()}${x.substring(1)}').join(' ');
   String _date(dynamic v) {
@@ -2351,6 +2393,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         _line(context,'Delivery Charge',((order['delivery_fee'] as num?)??0)<=0?'FREE':'₹${((order['delivery_fee'] as num?)??0).toStringAsFixed(2)}'),const Divider(),
         Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Total Amount',style:TextStyle(fontWeight:FontWeight.w900,fontSize:15)),Text('₹${((order['total_amount'] as num?)??total).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17))]),
       ])),
+      SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_generateSellerInvoices,icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('View / Save Seller Invoice PDF'))),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
       if(order['status']=='delivered')_section(context,'Delivery Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Choose A Return Reason And Confirm The Live Courier Charge Before Booking Reverse Pickup.'),
