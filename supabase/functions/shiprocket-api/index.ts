@@ -224,6 +224,13 @@ Deno.serve(async (req: Request) => {
 
         const pickupName = String(seller.shiprocket_pickup_location_name || ("WF" + sellerId.replaceAll("-", "").slice(-10))).slice(0, 36);
         const needsPickupRegistration = seller.pickup_address_verified !== true;
+        // Shiprocket requires a street/house/plot number in a newly registered pickup address.
+        if (needsPickupRegistration && !/\d/.test(line1)) {
+          throw new Error("Seller Delivery Pickup Address is incomplete: add the house, plot, or road number in Seller Profile > Delivery Pickup Address. Saved address cannot be registered with Shiprocket yet.");
+        }
+        if (needsPickupRegistration && !/^[A-Za-z0-9]+$/.test(pickupName)) {
+          throw new Error("Pickup location name must contain letters and numbers only. Update the saved pickup location name.");
+        }
         const customerName = String(address.name || customer?.full_name || "WORKLY FARM Customer").trim();
         const nameParts = customerName.split(/\s+/);
 
