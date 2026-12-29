@@ -21,6 +21,39 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
       final o = List<Map<String, dynamic>>.from(await db.from('seller_order_fulfillments')
         .select('id,order_id,status,updated_at,orders(id,created_at,status,subtotal,total_amount,delivery_fee,payment_method,payment_status,delivery_address,customer:profiles!orders_customer_id_fkey(full_name,phone),order_items(id,seller_id,product_id,quantity,unit_price,products(name,unit,image_paths,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)),shiprocket_shipments(id,seller_id,order_item_id,unit_index,parcel_label,units_per_parcel,shipment_id,awb_code,courier_name,current_status,pickup_status,pickup_requested_at,pickup_request_id,pickup_error,delivery_charge,delivery_charge_source,tracking_url,label_url,manifest_url,etd,raw_tracking))')
         .eq('seller_id', widget.sellerId).order('updated_at', ascending: false));
+      // Fetch customer login emails through a seller-authorized Edge Function.
+      // Auth emails are intentionally not exposed by the public profiles relation.
+      if (o.isNotEmpty) {
+        try {
+          final contactResponse = await db.functions.invoke('seller-order-contacts', body: {
+            'order_ids': o.map((x) => x['order_id'].toString()).toList(),
+          });
+          if (contactResponse.status >= 200 && contactResponse.status < 300) {
+            final payload = _map(contactResponse.data);
+            final contacts = payload['contacts'] is List ? payload['contacts'] as List : [];
+            final emailByOrder = <String, String>{};
+            for (final raw in contacts) {
+              final contact = _map(raw);
+              final email = contact['email']?.toString().trim() ?? '';
+              if (email.isNotEmpty) emailByOrder[contact['order_id'].toString()] = email;
+            }
+            for (final fulfillment in o) {
+              final email = emailByOrder[fulfillment['order_id'].toString()];
+              if (email == null) continue;
+              final order = _map(fulfillment['orders']);
+              final customer = _map(order['customer']);
+              customer['email'] = email;
+              order['customer'] = customer;
+              final address = _map(order['delivery_address']);
+              address['email'] = email;
+              order['delivery_address'] = address;
+              fulfillment['orders'] = order;
+            }
+          }
+        } catch (_) {
+          // Keep order details available even if contact lookup is temporarily unavailable.
+        }
+      }
       final ids = o.map((x) => x['order_id'].toString()).toList();
       var rf = <Map<String, dynamic>>[], rt = <Map<String, dynamic>>[];
       if (ids.isNotEmpty) {
@@ -210,12 +243,12 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         Text('Order Total: ₹${o['total_amount'] ?? o['subtotal'] ?? '—'}'),
       ]))),
       const SizedBox(height: 12), const Text('Customer Contact', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-      Card(child: ListTile(leading: const Icon(Icons.person_outline), title: Text(c['full_name']?.toString() ?? a['name']?.toString() ?? 'Customer'), subtitle: Text('Mobile: ${c['phone'] ?? a['phone'] ?? 'Not Available'}\nEmail: ${a['email'] ?? 'Not Provided'}'), isThreeLine: true)),
+      Card(child: ListTile(leading: const Icon(Icons.person_outline), title: Text(c['full_name']?.toString() ?? a['name']?.toString() ?? 'Customer'), subtitle: Text('Mobile: ${c['phone'] ?? a['phone'] ?? 'Not Available'}\nEmail: ${c['email'] ?? a['email'] ?? 'Not Provided'}'), isThreeLine: true)),
       const SizedBox(height: 12), const Text('Complete Delivery Address', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(a['name']?.toString() ?? c['full_name']?.toString() ?? 'Customer', style: const TextStyle(fontWeight: FontWeight.w800)),
         SelectableText(_address(a)), Text('Mobile: ${a['phone'] ?? c['phone'] ?? 'Not Available'}'),
-        if (a['email'] != null) Text('Email: ${a['email']}'),
+        if (c['email'] != null || a['email'] != null) Text('Email: ${c['email'] ?? a['email']}'),
         if (a['delivery_instructions'] != null) Text('Instructions: ${a['delivery_instructions']}'),
       ]))),
       const SizedBox(height: 12), const Text('Products Ordered', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
