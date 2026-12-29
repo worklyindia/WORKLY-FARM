@@ -1870,6 +1870,26 @@ class _AuthSheetState extends State<_AuthSheet> {
   );
 }
 
+Future<void> _retryCancellationRefund(BuildContext context, String cancellationRequestId) async {
+  try {
+    final response = await Supabase.instance.client.functions.invoke('razorpay-payments', body: {
+      'action': 'create-refund',
+      'cancellation_request_id': cancellationRequestId,
+    });
+    if (response.status < 200 || response.status >= 300) {
+      final details = response.data is Map ? (response.data as Map)['error']?.toString() : null;
+      throw Exception(details ?? 'Razorpay Refund Could Not Be Started.');
+    }
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Razorpay Refund Status Checked. Any Eligible Failed Refund Has Been Retried.')),
+    );
+  } catch (error) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Refund Retry: $error')),
+    );
+  }
+}
+
 Future<void> _createReturnRequest(BuildContext context, String orderId) async {
   final reason = TextEditingController();
   final details = TextEditingController();
@@ -2161,7 +2181,14 @@ class _OrderDetailsPage extends StatelessWidget {
       ])),
       if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty)FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
       if(refundRequests.isNotEmpty)const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
-      if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Text('Status: ${(cancellations.first as Map)['status']}')),
+      if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Status: ${(cancellations.first as Map)['status']}'),
+        if(order['status']=='cancelled'&&order['payment_method']=='razorpay'&&order['payment_status']!='refunded')
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString()),
+            icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
+          )),
+      ])),
       if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)OutlinedButton.icon(onPressed:()=>_createCancellationRequest(context,order['id'].toString()),icon:const Icon(Icons.cancel_outlined),label:const Text('Request Order Cancellation')),
       if(parcelHandedOver)const Padding(padding:EdgeInsets.only(top:8),child:Text('Cancellation Is No Longer Available Because The Parcel Has Been Handed Over To The Delivery Partner.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
     ]));
