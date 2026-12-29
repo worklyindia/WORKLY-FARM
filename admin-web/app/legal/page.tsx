@@ -1,5 +1,10 @@
 import {createClient} from "@supabase/supabase-js";
 const sections = [
+  ["About Workly Mart", [
+    "Workly Mart Is An India-Focused Online Marketplace Operated As A Proprietorship By Gohil Vishalbhai Muljibhai. The Platform Connects Customers With Independent Sellers And Supports Product Discovery, Order Placement, Payments And Delivery Workflows.",
+    "Workly Mart Currently Focuses On Domestic India Transactions. Product Availability, Seller Eligibility, Delivery Serviceability And Payment Options Depend On The Relevant Seller, PIN Code And Provider Support.",
+    "Independent Sellers Remain Responsible For Their Product Listings, Product Quality, Applicable Licences, Accurate Descriptions, Packaging, Invoices And Order Fulfilment. Workly Mart Operates The Marketplace And Provides Customer Support And Marketplace Processes Subject To Applicable Law."
+  ]],
   ["Terms Of Use", [
     "Workly Mart Is An India-Focused Marketplace Connecting Customers With Independent Sellers. Sellers Remain Responsible For Accurate Listings, Product Quality, Applicable Licences, Packaging, Invoices And Fulfilment. Nothing In These Terms Limits Rights That Cannot Be Excluded Under Indian Law.",
     "Customers Must Review Product Details, Total Price, Delivery Charges, Return Conditions And Any Applicable Product Declarations Before Confirming An Order. Consent Must Be Express And Affirmative."
@@ -111,6 +116,9 @@ export default async function LegalPage() {
       <div style={{padding:16,border:"1px solid #d97706",borderRadius:12,margin:"20px 0",lineHeight:1.6}}>
         <strong>{identityComplete?"Business Contact Details":"Launch Requirement"}:</strong> {identityComplete?"Business identity and grievance contacts are populated from Admin settings. Verify that they are accurate before launch.":"Official address, customer-care contacts and Grievance Officer details are still incomplete in Admin settings. Complete and verify them before public launch."}
       </div>
+      <nav aria-label="Quick links" style={{display:"flex",flexWrap:"wrap",gap:10,marginBottom:18}}>
+        {["About Us","Contact Us","Pricing","Terms & Conditions","Privacy Policy","Refund Policy","Return Policy","Shipping Policy","Payment Policy","Seller Terms","Grievance Redressal"].map((label,i)=><a key={label} href={["/about-us","/contact-us","/pricing","/terms-and-conditions","/privacy-policy","/refund-policy","/return-policy","/shipping-policy","/payment-policy","/seller-terms","/grievance-redressal"][i]}>{label}</a>)}
+      </nav>
       <nav aria-label="Legal policy contents" style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:24}}>
         {sections.map(([title])=><a key={title as string} href={"#"+String(title).toLowerCase().replace(/[^a-z0-9]+/g,"-")} style={{padding:"7px 10px",border:"1px solid #8885",borderRadius:20,fontSize:13}}>{title as string}</a>)}
       </nav>
