@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SupportPage extends StatefulWidget {
   const SupportPage({super.key});
@@ -122,7 +123,7 @@ class _SupportPageState extends State<SupportPage> {
               const SizedBox(height: 8),
               const Text('National Consumer Helpline: 1915', style: TextStyle(fontWeight: FontWeight.w700)),
               TextButton(
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Visit consumerhelpline.gov.in For National Consumer Helpline Support.'))),
+                onPressed: () => launchUrl(Uri.parse('https://consumerhelpline.gov.in/'), mode: LaunchMode.externalApplication),
                 child: const Text('National Consumer Helpline Website'),
               ),
             ]),
