@@ -144,6 +144,7 @@ class _SellerPhoto {
 class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   final db=Supabase.instance.client;
   late final name=TextEditingController(text:widget.product?['name']?.toString()??''),description=TextEditingController(text:widget.product?['description']?.toString()??''),price=TextEditingController(text:widget.product?['price']?.toString()??''),discount=TextEditingController(text:(widget.product?['discount_percent']??0).toString()),stock=TextEditingController(text:widget.product?['available_quantity']?.toString()??'');
+  late final hsnCode=TextEditingController(text:widget.product?['hsn_code']?.toString()??''),gstRate=TextEditingController(text:widget.product?['gst_rate']?.toString()??'');
   late final shippingWeight=TextEditingController(text:widget.product?['shipping_weight_kg']?.toString()??''),shippingLength=TextEditingController(text:widget.product?['shipping_length_cm']?.toString()??''),shippingBreadth=TextEditingController(text:widget.product?['shipping_breadth_cm']?.toString()??''),shippingHeight=TextEditingController(text:widget.product?['shipping_height_cm']?.toString()??'');
   List<Map<String,dynamic>> categories=[];
   String? categoryId;
@@ -168,7 +169,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     }catch(_){}
   }
   void _note(String message){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));}
-  @override void dispose(){name.dispose();description.dispose();price.dispose();discount.dispose();stock.dispose();shippingWeight.dispose();shippingLength.dispose();shippingBreadth.dispose();shippingHeight.dispose();super.dispose();}
+  @override void dispose(){name.dispose();description.dispose();price.dispose();discount.dispose();stock.dispose();shippingWeight.dispose();shippingLength.dispose();shippingBreadth.dispose();shippingHeight.dispose();hsnCode.dispose();gstRate.dispose();super.dispose();}
   Future<void> load()async{try{final c=await db.from('categories').select('id,name').eq('is_active',true).order('sort_order');if(mounted)setState(() { categories=List<Map<String,dynamic>>.from(c); loading=false; });}catch(e){if(mounted)setState(()=>loading=false);}}
   Future<XFile?> cropPhoto(XFile file)async{
     final cropped=await ImageCropper().cropImage(
@@ -264,7 +265,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         await db.storage.from('product-videos').upload(path,File(newVideo!.path),fileOptions:FileOptions(contentType:mime));
         videoUrl=db.storage.from('product-videos').getPublicUrl(path);
       }
-      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType};
+      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim())};
       if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'status':'pending_review'});}
       else{await db.from('products').update({...values,'status':'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
       final retained=images.toSet();
@@ -288,6 +289,9 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
     TextField(controller:name,decoration:const InputDecoration(labelText:'Product name',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:description,maxLines:4,decoration:const InputDecoration(labelText:'Description',border:OutlineInputBorder())),
+     const SizedBox(height:12),const Text('Invoice Tax Details',style:TextStyle(fontWeight:FontWeight.w900)),
+     const SizedBox(height:8),TextField(controller:hsnCode,decoration:const InputDecoration(labelText:'HSN Code (If Applicable)',border:OutlineInputBorder())),
+     const SizedBox(height:8),TextField(controller:gstRate,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'GST Rate % (Leave Blank If Not Confirmed)',border:OutlineInputBorder())),
     const SizedBox(height:12),DropdownButtonFormField<String>(value:categoryId,decoration:const InputDecoration(labelText:'Category',border:OutlineInputBorder()),items:categories.map((c)=>DropdownMenuItem(value:c['id'].toString(),child:Text(c['name'].toString()))).toList(),onChanged:(v)=>setState(()=>categoryId=v)),
     const SizedBox(height:12),Text('Product Photos (${photos.length}/5)',style:const TextStyle(fontWeight:FontWeight.w800)),
     const SizedBox(height:8),
