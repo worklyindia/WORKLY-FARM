@@ -257,6 +257,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       (x['pickup_status'] == null && (x['current_status']?.toString().toLowerCase().contains('pickup scheduled') ?? false)));
     final pickupFailed = shipments.any((x) => x['pickup_status'] == 'failed' || x['pickup_error'] != null);
     final id = widget.fulfilment['order_id'].toString();
+    final orderStatus = (o['status'] ?? widget.fulfilment['status'] ?? '').toString().trim().toLowerCase();
+    final isCancelled = orderStatus == 'cancelled' || orderStatus == 'canceled' || orderStatus.contains('cancelled') || orderStatus.contains('canceled');
     return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Order #${_short(id)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
