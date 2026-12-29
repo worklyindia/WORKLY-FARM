@@ -49,10 +49,10 @@ export default function AdminModeration({db,onBack}:{db:SupabaseClient;onBack:()
   if(since!==null&&new Date(r.created_at).getTime()<since)return false;
   return [r.subject_id,r.subject_type,r.event_code,r.order_id,r.reason,r.evidence_ref,r.awb_code,r.current_status].join(" ").toLowerCase().includes(q);
  });},[records,scope,period,eventFilter,search]);
- if(view==="sellers")return <SellerAccountModeration db={db} onBack={()=>setView("events")}/>;
- if(view==="business")return <BusinessIdentitySettings db={db} onBack={()=>setView("events")}/>;
  const order=orders.find(o=>o.id===orderId)||null;
  const sellers=useMemo(()=>{const m=new Map<string,string>();for(const i of order?.order_items??[])if(i.seller_id)m.set(i.seller_id,i.seller_profiles?.store_name||"Seller");return Array.from(m,([id,name])=>({id,name}));},[order]);
+ if(view==="sellers")return <SellerAccountModeration db={db} onBack={()=>setView("events")}/>;
+ if(view==="business")return <BusinessIdentitySettings db={db} onBack={()=>setView("events")}/>;
  const available=orders.filter(o=>subjectType==="customer"?o.payment_method==="cod":(o.order_items??[]).length>0);
  const customerCount=history.filter(x=>x.subject_type==="customer").length,sellerCount=history.filter(x=>x.subject_type==="seller").length;
  function changeType(v:"customer"|"seller"){setSubjectType(v);setEventCode(v==="customer"?CUSTOMER[0][0]:SELLER[0][0]);setSellerId("");const first=orders.find(o=>v==="customer"?o.payment_method==="cod":(o.order_items??[]).length>0);setOrderId(first?.id??"");}
