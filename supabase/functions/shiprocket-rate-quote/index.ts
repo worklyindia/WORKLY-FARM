@@ -138,7 +138,10 @@ Deno.serve(async(req:Request)=>{
     // Prefer the lowest real courier quote; ETA is the tie-breaker.
     const selected=[...valid].sort((a:any,b:any)=>a.rate-b.rate||etaHours(a)-etaHours(b))[0];
     const unitRate=Number(selected.rate.toFixed(2));
-    parcelRates.push({parcel_group:index+1,parcel_count:parcel.count,package_type:parcel.package_type,units_per_parcel:parcel.units_per_parcel,weight_kg:parcel.weight,length_cm:parcel.length,breadth_cm:parcel.breadth,height_cm:parcel.height,estimated_charge_per_parcel:unitRate,estimated_charge:Number((unitRate*parcel.count).toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:Number.isFinite(etaHours(selected))?etaHours(selected):null,delivery_mode:selected.mode});
+    const customerSharePerParcel=Number((unitRate*0.25).toFixed(2));
+    const sellerSharePerParcel=Number((unitRate*0.50).toFixed(2));
+    const platformSharePerParcel=Number((unitRate-customerSharePerParcel-sellerSharePerParcel).toFixed(2));
+    parcelRates.push({parcel_group:index+1,parcel_count:parcel.count,package_type:parcel.package_type,units_per_parcel:parcel.units_per_parcel,weight_kg:parcel.weight,length_cm:parcel.length,breadth_cm:parcel.breadth,height_cm:parcel.height,estimated_charge_per_parcel:unitRate,estimated_charge:Number((unitRate*parcel.count).toFixed(2)),customer_share_per_parcel:customerSharePerParcel,seller_share_per_parcel:sellerSharePerParcel,workly_mart_share_per_parcel:platformSharePerParcel,customer_share:Number((customerSharePerParcel*parcel.count).toFixed(2)),seller_share:Number((sellerSharePerParcel*parcel.count).toFixed(2)),workly_mart_share:Number((platformSharePerParcel*parcel.count).toFixed(2)),courier:selected.courier,courier_id:selected.courier_id,estimated_delivery:selected.etd,estimated_delivery_hours:Number.isFinite(etaHours(selected))?etaHours(selected):null,delivery_mode:selected.mode});
    }
    const estimatedCharge=Number(parcelRates.reduce((sum:number,p:any)=>sum+p.estimated_charge,0).toFixed(2));
    const parcelCount=parcelSpecs.reduce((sum:number,p:any)=>sum+p.count,0);
@@ -150,12 +153,17 @@ Deno.serve(async(req:Request)=>{
    const uniqueModes=[...new Set(parcelRates.map((p:any)=>p.delivery_mode))];
    const etaValues=parcelRates.map((p:any)=>p.estimated_delivery_hours).filter((v:any)=>v!==null);
    const maxEta=etaValues.length?Math.max(...etaValues):null;
-   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:"seller",selection:"automatic_cheapest_available_per_parcel",estimated_charge:estimatedCharge,courier:uniqueCouriers.length===1?uniqueCouriers[0]:"Multiple Couriers",courier_id:uniqueCourierIds.length===1?uniqueCourierIds[0]:null,estimated_delivery:uniqueEtas.length===1?uniqueEtas[0]:uniqueEtas.join(" / "),estimated_delivery_hours:maxEta,delivery_mode:uniqueModes.length===1?uniqueModes[0]:"Multiple",weight_kg:totalWeight,length_cm:length,breadth_cm:breadth,height_cm:height,parcel_count:parcelCount,parcels:parcelRates});
+   const customerShare=Number(parcelRates.reduce((sum:number,p:any)=>sum+p.customer_share,0).toFixed(2));
+   const sellerShare=Number(parcelRates.reduce((sum:number,p:any)=>sum+p.seller_share,0).toFixed(2));
+   const platformShare=Number(parcelRates.reduce((sum:number,p:any)=>sum+p.workly_mart_share,0).toFixed(2));
+   rates.push({seller_id:sellerId,store_name:seller.store_name||"Seller",delivery_payer:"shared",selection:"automatic_cheapest_available_per_parcel",estimated_charge:estimatedCharge,customer_delivery_fee:customerShare,seller_delivery_share:sellerShare,workly_mart_subsidy:platformShare,courier:uniqueCouriers.length===1?uniqueCouriers[0]:"Multiple Couriers",courier_id:uniqueCourierIds.length===1?uniqueCourierIds[0]:null,estimated_delivery:uniqueEtas.length===1?uniqueEtas[0]:uniqueEtas.join(" / "),estimated_delivery_hours:maxEta,delivery_mode:uniqueModes.length===1?uniqueModes[0]:"Multiple",weight_kg:totalWeight,length_cm:length,breadth_cm:breadth,height_cm:height,parcel_count:parcelCount,parcels:parcelRates});
   }
-  const customerFee=0;
-  const sellerFee=Number(rates.reduce((s,x)=>s+x.estimated_charge,0).toFixed(2));
+  const customerFee=Number(rates.reduce((s,x)=>s+Number(x.customer_delivery_fee||0),0).toFixed(2));
+  const sellerFee=Number(rates.reduce((s,x)=>s+Number(x.seller_delivery_share||0),0).toFixed(2));
+  const worklyMartSubsidy=Number(rates.reduce((s,x)=>s+Number(x.workly_mart_subsidy||0),0).toFixed(2));
+  const totalCourierCost=Number(rates.reduce((s,x)=>s+Number(x.estimated_charge||0),0).toFixed(2));
   const cartItems=cart.map((row:any)=>({product_id:row.products.id,quantity:Number(row.quantity)})).sort((a:any,b:any)=>String(a.product_id).localeCompare(String(b.product_id)));
-  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,rates,address_validation:{delivery_pincode:pin,format_valid:true,all_seller_routes_serviceable:rates.length===groups.size,checks:rates.map((r:any)=>({seller_id:r.seller_id,serviceable:true,courier:r.courier,estimated_delivery:r.estimated_delivery}))},cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
+  const quote={customer_delivery_fee:customerFee,seller_delivery_estimate:sellerFee,workly_mart_delivery_subsidy:worklyMartSubsidy,total_courier_estimate:totalCourierCost,delivery_cost_split:{customer_percent:25,seller_percent:50,workly_mart_percent:25},rates,address_validation:{delivery_pincode:pin,format_valid:true,all_seller_routes_serviceable:rates.length===groups.size,checks:rates.map((r:any)=>({seller_id:r.seller_id,serviceable:true,courier:r.courier,estimated_delivery:r.estimated_delivery}))},cart_items:cartItems,delivery_pincode:pin,payment_method:payment,quoted_at:new Date().toISOString()};
   const {data:saved,error:saveError}=await db.from("delivery_quotes").insert({customer_id:who.user.id,quote,expires_at:new Date(Date.now()+10*60*1000).toISOString()}).select("id,expires_at").single();
   if(saveError)throw saveError;
   return json({quote_id:saved.id,...quote,expires_at:saved.expires_at});
