@@ -35,9 +35,9 @@ begin
       v_source:='checkout_quote_estimate';
     end if;
   end if;
-  v_seller_charge:=case when v_charge is null then null when v_payer='shared' then round(v_charge*v_seller_percent/100,2) when v_payer='customer' then 0 else v_charge end;
-  v_payer:=case when coalesce(v_seller_charge,0)>0 then 'seller' else 'customer' end;
   v_customer_share:=coalesce(nullif(v_shipment.delivery_charge_breakdown->>'customer_share_locked_at_checkout','')::numeric,0);
+  v_seller_charge:=case when v_charge is null then null when v_payer='shared' then least(round(v_charge*v_seller_percent/100,2),greatest(0,round(v_charge-v_customer_share,2))) when v_payer='customer' then 0 else v_charge end;
+  v_payer:=case when coalesce(v_seller_charge,0)>0 then 'seller' else 'customer' end;
   v_delivered:=coalesce(v_shipment.delivered_at,now());
   insert into public.seller_wallets(seller_id) values(v_shipment.seller_id) on conflict(seller_id) do nothing;
   select * into v_wallet from public.seller_wallets where seller_id=v_shipment.seller_id for update;
