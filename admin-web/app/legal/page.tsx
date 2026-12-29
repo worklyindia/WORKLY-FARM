@@ -1,11 +1,11 @@
 const sections = [
   ["Terms Of Use", [
-    "Workly Farm Is An India-Focused Marketplace Connecting Customers With Independent Sellers. Sellers Remain Responsible For Accurate Listings, Product Quality, Applicable Licences, Packaging, Invoices And Fulfilment. Nothing In These Terms Limits Rights That Cannot Be Excluded Under Indian Law.",
+    "Workly Mart Is An India-Focused Marketplace Connecting Customers With Independent Sellers. Sellers Remain Responsible For Accurate Listings, Product Quality, Applicable Licences, Packaging, Invoices And Fulfilment. Nothing In These Terms Limits Rights That Cannot Be Excluded Under Indian Law.",
     "Customers Must Review Product Details, Total Price, Delivery Charges, Return Conditions And Any Applicable Product Declarations Before Confirming An Order. Consent Must Be Express And Affirmative."
   ]],
   ["Privacy Policy", [
     "Personal Information Such As Name, Phone, Email, Delivery Address, Order History, Support Messages And Security Logs Is Used To Operate Accounts, Orders, Payments, Delivery, Fraud Prevention And Legal Compliance.",
-    "Relevant Order And Delivery Information May Be Shared With The Seller, Delivery Provider And Payment Provider To Complete The Requested Transaction. Workly Farm Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.",
+    "Relevant Order And Delivery Information May Be Shared With The Seller, Delivery Provider And Payment Provider To Complete The Requested Transaction. Workly Mart Does Not Intentionally Store Full Card Numbers, CVV Or UPI PINs. Payment Credentials Are Handled By The Payment Provider.",
     "The Published Privacy Notice Must Identify The Legal Data Fiduciary, Privacy Contact, Purposes And Categories Of Data, Retention Periods, Processors / Sharing, Security Safeguards, User Request And Grievance Process, And Applicable Consent Workflows. Do Not Launch With This Placeholder Unresolved.",
     "The DPDP Commencement Notification Dated 13 November 2025 Has A Phased Schedule: Certain Provisions Began On 13 November 2025, Specified Provisions Began After One Year, And The Main Personal-Data Processing, Notice, Consent, Rights And Security Duties are scheduled after eighteen months (13 May 2027). Implement Each Provision By Its Own Commencement Date."
   ]],
@@ -28,7 +28,7 @@ const sections = [
   ["Payments & COD Policy", [
     "Online Payments Are Processed By The Configured Payment Provider. An Order Is Prepaid Only After Server-Side Payment Verification. Payment Methods And All Mandatory Charges Must Be Shown Before Order Confirmation.",
     "COD Availability Depends On Delivery Serviceability, Seller Settings, Risk Checks And Provider Support. COD Customer Refunds Are Paid To Verified Bank / UPI Details Only After Return Receipt And COD Settlement Verification.",
-    "Never Share Card PIN, CVV, OTP, Netbanking Password Or UPI PIN With Workly Farm Support."
+    "Never Share Card PIN, CVV, OTP, Netbanking Password Or UPI PIN With Workly Mart Support."
   ]],
   ["Seller Terms & Marketplace Rules", [
     "Sellers Must Complete Required Identity, Business, Bank, Tax And Product Verification, And Enter Into The Required Marketplace Seller Agreement Before Selling.",
@@ -41,8 +41,8 @@ const sections = [
     "The Business Must Publish A Real Grievance Officer Name, Designation, Email And Phone Before Public Launch."
   ]],
   ["Legal Business & Contact Information", [
-    "Platform Name: Workly Farm.",
-    "Legal Entity Name: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
+    "Platform / Trade Name: Workly Mart.",
+    "Legal Entity / Proprietor Name: Gohil Vishalbhai Muljibhai (Proprietorship).",
     "Principal / Registered Business Address: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
     "Website Name And Details, Principal Address Of Headquarters And Every Branch, Customer Care Email, Landline And Mobile Numbers: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
     "Grievance Officer Name, Designation, Business Email, Landline And Mobile Number: MUST BE ADDED AND VERIFIED BEFORE PUBLIC LAUNCH.",
@@ -63,7 +63,7 @@ const sections = [
     "The Platform Must Avoid False Urgency, Basket Sneaking, Confirm Shaming, Forced Action, Hidden Charges, Drip Pricing And Misleading Consent. It Must Conduct A Yearly Dark-Pattern Self-Audit And Prominently Display Its Compliance Certificate."
   ]],
   ["Disclaimer", [
-    "Workly Farm Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Seller Product Claims And Obligations Remain With The Relevant Seller, Without Limiting Platform Liability Under Applicable Law.",
+    "Workly Mart Is A Marketplace Platform And Does Not Manufacture Every Product Listed By Independent Sellers. Seller Product Claims And Obligations Remain With The Relevant Seller, Without Limiting Platform Liability Under Applicable Law.",
     "These Policies Are A Compliance-Oriented Draft, Not Legal Advice Or A Government / Provider Approval. Requirements Depend On The Actual Legal Entity, State, Turnover, Product Categories, Licences And Operating Model. Obtain Review From An Indian Lawyer And Relevant Tax / Licensing Professional Before Launch."
   ]]
 ];
@@ -72,7 +72,7 @@ export default function LegalPage() {
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
       <a href="/" style={{textDecoration:"none"}}>← Back</a>
-      <h1 style={{fontSize:30,fontWeight:800,marginTop:20}}>Workly Farm · Legal & Policies</h1>
+      <h1 style={{fontSize:30,fontWeight:800,marginTop:20}}>Workly Mart · Legal & Policies</h1>
       <p style={{lineHeight:1.6,opacity:.8}}>Customer And Seller Policies For Orders, Payments, Delivery, Returns, Privacy And Marketplace Use.</p>
       <div style={{padding:16,border:"1px solid #d97706",borderRadius:12,margin:"20px 0",lineHeight:1.6}}>
         <strong>Launch Requirement:</strong> Legal Entity Name, Principal Address, Customer Care Contacts And Grievance Officer Details Must Be Completed And Verified Before Public Launch. Do Not Publish Placeholder Or Unverified Registration Numbers.
