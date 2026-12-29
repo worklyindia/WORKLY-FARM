@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<Map<String, dynamic>?> _loadBusinessIdentity() async {
   try {
-    return await Supabase.instance.client.from('business_identity_settings').select('business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone').eq('id', 1).maybeSingle();
+    return await Supabase.instance.client.from('business_identity_settings').select('business_name,business_type,proprietor_name,website_url,support_hours,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone,gstin,msme_registration_number,fssai_license_number,gstin_verified,msme_verified,fssai_verified').eq('id', 1).maybeSingle();
   } catch (_) {
     return null;
   }
@@ -239,13 +239,18 @@ class _PolicyDetailPage extends StatelessWidget {
                           line('Business Name', data['business_name']?.toString() ?? 'Workly Mart'),
                           line('Business Type', data['business_type']?.toString() ?? 'Proprietorship'),
                           line('Proprietor', data['proprietor_name']?.toString() ?? 'Gohil Vishalbhai Muljibhai'),
+                          if ((data['website_url']?.toString() ?? '').isNotEmpty) line('Website', data['website_url']?.toString()),
                           line('Official Business Address', data['official_address']?.toString()),
                           line('Customer-Care Email', data['customer_care_email']?.toString()),
                           line('Customer-Care Phone', data['customer_care_phone']?.toString()),
+                          if ((data['support_hours']?.toString() ?? '').isNotEmpty) line('Support Hours', data['support_hours']?.toString()),
                           line('Grievance Officer', data['grievance_officer_name']?.toString()),
                           line('Designation', data['grievance_officer_designation']?.toString()),
                           line('Grievance Officer Email', data['grievance_officer_email']?.toString()),
                           line('Grievance Officer Contact', data['grievance_officer_phone']?.toString()),
+                          if (data['gstin_verified'] == true) line('GSTIN', data['gstin']?.toString()),
+                          if (data['msme_verified'] == true) line('MSME / Udyam Registration', data['msme_registration_number']?.toString()),
+                          if (data['fssai_verified'] == true) line('FSSAI Registration', data['fssai_license_number']?.toString()),
                         ]),
                   ),
                 );
