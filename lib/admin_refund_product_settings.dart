@@ -95,7 +95,9 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
         throw Exception(details??'Razorpay Refund Could Not Be Initiated.');
       }
       final body=response.data is Map?Map<String,dynamic>.from(response.data as Map):<String,dynamic>{};
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Initiated. Reference: ${body['refund_id']??'Pending'}')));
+      final refundAmount=(body['refund_amount'] as num?)?.toDouble()??0;
+      final reverseDeduction=(body['reverse_pickup_deduction'] as num?)?.toDouble()??0;
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund ₹${refundAmount.toStringAsFixed(2)} Initiated. Reverse Pickup Deduction ₹${reverseDeduction.toStringAsFixed(2)}. Reference: ${body['refund_id']??'Pending'}')));
       await loadReturns();
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));
