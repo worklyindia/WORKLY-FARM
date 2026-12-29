@@ -21,7 +21,7 @@ export default function Home(){
  const [shipments,setShipments]=useState<Row[]>([]);
  const [chargeDrafts,setChargeDrafts]=useState<Record<string,Row>>({});
  useEffect(()=>{const media=window.matchMedia("(prefers-color-scheme: dark)");const sync=()=>{document.documentElement.dataset.theme=media.matches?"dark":"light";};sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
- useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");return;}setUser(data.session.user);}});},[]);
+ useEffect(()=>{if(!url||!key)return;const c=createClient(url,key);setDb(c);c.auth.getSession().then(async({data})=>{if(data.session){if((data.session.user.email||"").toLowerCase()!==ADMIN_EMAIL){await c.auth.signOut();setMessage("This account is not authorised for Workly Mart Admin.");return;}setUser(data.session.user);}});},[]);
  async function load(){
   if(!db||!user)return;setBusy(true);
   try{
@@ -46,7 +46,7 @@ export default function Home(){
   finally{setBusy(false);}
  }
  useEffect(()=>{void load()},[db,user]);
- async function signIn(){if(!db)return;if(email.trim().toLowerCase()!==ADMIN_EMAIL){setMessage("Only the authorised owner email can sign in here.");return;}setBusy(true);const {data,error}=await db.auth.signInWithPassword({email:email.trim(),password});if(error)setMessage(error.message);else if((data.user.email||"").toLowerCase()!==ADMIN_EMAIL){await db.auth.signOut();setMessage("This account is not authorised for Workly Farm Admin.");}else setUser(data.user);setBusy(false);}
+ async function signIn(){if(!db)return;if(email.trim().toLowerCase()!==ADMIN_EMAIL){setMessage("Only the authorised owner email can sign in here.");return;}setBusy(true);const {data,error}=await db.auth.signInWithPassword({email:email.trim(),password});if(error)setMessage(error.message);else if((data.user.email||"").toLowerCase()!==ADMIN_EMAIL){await db.auth.signOut();setMessage("This account is not authorised for Workly Mart Admin.");}else setUser(data.user);setBusy(false);}
  async function logout(){await db?.auth.signOut();setUser(null);setData({});setAuthUsers([]);}
  async function update(table:string,id:string,patch:Row){if(!db)return;setBusy(true);const {error}=await db.from(table).update(patch).eq("id",id);setMessage(error?.message??"Updated successfully.");await load();}
  async function loadAuthUsers(){if(!db)return;setBusy(true);const {data,error}=await db.functions.invoke("admin-auth-users",{body:{action:"list"}});if(error){setMessage(error.message);setBusy(false);return;}if(data?.error){setMessage(data.error);setBusy(false);return;}setAuthUsers(data?.users??[]);setBusy(false);}
@@ -109,8 +109,8 @@ export default function Home(){
  const sellers=data.seller_profiles??[];
  const sellerRows=tab==="seller-applications"?sellers.filter(s=>s.verification_status==="pending"):tab==="approved-sellers"?sellers.filter(s=>s.verification_status==="approved"&&s.is_suspended!==true):tab==="rejected-sellers"?sellers.filter(s=>s.verification_status==="rejected"&&s.is_suspended!==true):sellers.filter(s=>s.is_suspended===true);
  const title=(v:string)=>v.replaceAll("-"," ").replaceAll("_"," ");
- if(!url||!key)return <main className="wrap"><h1>WORKLY FARM Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
- if(!user)return <main className="login"><section className="panel"><img src={logo} alt="WORKLY FARM logo" width="76" height="76" style={{objectFit:"contain"}}/><h1>WORKLY FARM</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small><p><a href="/legal" style={{color:"var(--accent,#176b3a)",fontWeight:700}}>Legal & Policies</a></p></section></main>;
+ if(!url||!key)return <main className="wrap"><h1>WORKLY MART Admin</h1><p>Configure Supabase URL and publishable key in Vercel environment variables.</p></main>;
+ if(!user)return <main className="login"><section className="panel"><img src={logo} alt="WORKLY MART logo" width="76" height="76" style={{objectFit:"contain"}}/><h1>WORKLY MART</h1><p>Admin Dashboard</p><input placeholder="Admin email" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Password" type="password" value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} onClick={signIn}>Sign in</button><small>{message}</small><p><a href="/legal" style={{color:"var(--accent,#176b3a)",fontWeight:700}}>Legal & Policies</a></p></section></main>;
  const codRefundPanel = (
   <section className="panel">
    <h2>COD Refund Payouts</h2>
@@ -160,7 +160,7 @@ export default function Home(){
   </section>
  );
  return <main className="wrap">
-  <header><div className="brand"><img src={logo} alt="WORKLY FARM logo" width="48" height="48" style={{objectFit:"contain"}}/><div><h1>WORKLY FARM</h1><p>Marketplace administration</p></div></div><div className="head-actions"><button className="light" onClick={load} disabled={busy}>Refresh</button><button className="light" onClick={logout}>Sign out</button></div></header>
+  <header><div className="brand"><img src={logo} alt="WORKLY MART logo" width="48" height="48" style={{objectFit:"contain"}}/><div><h1>WORKLY MART</h1><p>Marketplace administration</p></div></div><div className="head-actions"><button className="light" onClick={load} disabled={busy}>Refresh</button><button className="light" onClick={logout}>Sign out</button></div></header>
   <nav>{tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setSearch("");if(t==="auth-users"&&authUsers.length===0)void loadAuthUsers();}}>{t==="admin-moderation"?"Admin Moderation":t==="customer_support_requests"?"Support Requests":title(t)}</button>)}</nav>
   {message&&<p className="notice">{message}</p>}{busy&&<p>Loading…</p>}
   {tab==="overview"?<section className="cards">{["seller_profiles","products",...dataTabs].map(t=><article className="panel" key={t}><span>{title(t)}</span><strong>{data[t]?.length??0}</strong></article>)}</section>:
