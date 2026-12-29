@@ -293,7 +293,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: busy || allPickupScheduled ? null : (allBooked ? _requestPickup : _retryBooking),
           icon: busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(allPickupScheduled ? Icons.check_circle_outline : Icons.local_shipping_outlined),
-          label: Text(busy ? 'Please Wait...' : (allPickupScheduled ? 'Pickup Requested For All Parcels' : (allBooked ? (pickupFailed ? 'Retry Failed Pickup' : 'Confirm All Parcels Ready For Pickup') : 'Retry Missing Parcel Bookings'))),
+          label: Text(busy ? 'Please Wait...' : (allPickupScheduled ? 'Pickup Requested For All Parcels' : (allBooked ? (pickupFailed ? 'Retry Failed Pickup' : 'Parcels Ready For Pickup') : 'Retry Missing Parcel Bookings'))),
         )),
       ]))),
       if (shipments.isNotEmpty) ...[
