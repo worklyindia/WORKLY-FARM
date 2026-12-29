@@ -258,10 +258,14 @@ Deno.serve(async (req: Request) => {
           }
         }
 
-        const sellerShippingCharge = Number(((order.delivery_quote?.rates || [])
-          .filter((r: any) => r.seller_id === sellerId && r.delivery_payer === "customer")
-          .reduce((sum: number, r: any) => sum + Number(r.estimated_charge || 0), 0)).toFixed(2));
-        const shippingPerParcel = parcelUnits.length ? Number((sellerShippingCharge / parcelUnits.length).toFixed(2)) : 0;
+        const sellerQuote = (order.delivery_quote?.rates || []).find((r: any) => r.seller_id === sellerId);
+        const quoteParcelFor = (parcel: any) => (sellerQuote?.parcels || []).find((q: any) =>
+          Number(q.units_per_parcel) === Number(parcel.units) &&
+          Number(q.weight_kg) === Number(parcel.weight) &&
+          Number(q.length_cm) === Number(parcel.length) &&
+          Number(q.breadth_cm) === Number(parcel.breadth) &&
+          Number(q.height_cm) === Number(parcel.height)
+        );
         for (const parcel of parcelUnits) {
           const item = parcel.item;
           const itemId = String(item.id);
@@ -278,6 +282,8 @@ Deno.serve(async (req: Request) => {
           const shiprocketOrderRef = ("WF" + orderId.replaceAll("-", "").slice(0, 8) + itemToken + "U" + parcel.unitIndex).slice(0, 32);
           const unitPrice = Number(item.unit_price || 0);
           const parcelSubtotal = unitPrice * parcel.units;
+          const quoteParcel = quoteParcelFor(parcel);
+          const shippingPerParcel = Number(quoteParcel?.customer_share_per_parcel ?? 0);
           const codAmount = order.payment_method === "cod" ? Number((parcelSubtotal + shippingPerParcel).toFixed(2)) : 0;
           const rateQuery = new URLSearchParams({
             pickup_postcode: pickupPin, delivery_postcode: String(address.pincode),
@@ -294,6 +300,10 @@ Deno.serve(async (req: Request) => {
           const selectedCourier = [...rateOptions].sort((a: any, b: any) =>
             Number(a.rate ?? a.freight_charge) - Number(b.rate ?? b.freight_charge) || etaHours(a) - etaHours(b)
           )[0];
+          const actualCourierRate = Number(selectedCourier.rate ?? selectedCourier.freight_charge);
+          const customerShareAtCheckout = shippingPerParcel;
+          const sellerShareAtBooking = Number((actualCourierRate * 0.50).toFixed(2));
+          const worklyMartShareAtBooking = Number((actualCourierRate - customerShareAtCheckout - sellerShareAtBooking).toFixed(2));
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
             courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
@@ -389,6 +399,10 @@ Deno.serve(async (req: Request) => {
             delivery_charge_source: "booking_rate_estimate",
             delivery_charge_breakdown: {
               source: "live_shiprocket_serviceability_at_booking",
+              split_rule: { customer_percent: 25, seller_percent: 50, workly_mart_percent: 25 },
+              customer_share_locked_at_checkout: customerShareAtCheckout,
+              seller_share_at_booking: sellerShareAtBooking,
+              workly_mart_share_at_booking: worklyMartShareAtBooking,
               courier_name: selectedCourier.courier_name || null,
               courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
               estimated_rate: Number(Number(selectedCourier.rate ?? selectedCourier.freight_charge).toFixed(2)),
