@@ -1917,32 +1917,46 @@ Future<void> _retryCancellationRefund(BuildContext context, String cancellationR
 Future<void> _createReturnRequest(BuildContext context, String orderId) async {
   final reason = TextEditingController();
   final details = TextEditingController();
+  String returnType = 'seller_fault';
   try {
-    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Request a return'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
-        TextField(controller: details, decoration: const InputDecoration(labelText: 'Details (optional)'), maxLines: 3),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit request')),
-      ],
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialogState) => AlertDialog(
+        title: const Text('Request a return'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(
+            value: returnType,
+            decoration: const InputDecoration(labelText: 'Return Reason Type'),
+            items: const [
+              DropdownMenuItem(value: 'seller_fault', child: Text('Wrong, Damaged, Defective Or Seller Issue')),
+              DropdownMenuItem(value: 'customer_changed_mind', child: Text('Changed Mind / No Longer Needed')),
+            ],
+            onChanged: (value) => setDialogState(() => returnType = value ?? 'seller_fault'),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
+          TextField(controller: details, decoration: const InputDecoration(labelText: 'Details (Optional)'), maxLines: 3),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
+        ],
+      ),
     ));
     if (confirmed != true) return;
     if (reason.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a return reason.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter A Return Reason.')));
       return;
     }
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     await Supabase.instance.client.from('return_requests').insert({
       'order_id': orderId, 'customer_id': user.id,
+      'return_type': returnType,
       'reason': reason.text.trim(), 'description': details.text.trim(),
     });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return request submitted.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return Request Submitted.')));
   } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Return request failed: $e')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Return Request Failed: $e')));
   } finally {
     reason.dispose();
     details.dispose();
