@@ -2002,7 +2002,7 @@ class _OrdersPageState extends State<_OrdersPage> {
     Future<List<Map<String, dynamic>>> fetch() async {
       final result = await client.from('orders').select(
         'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
+        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths,hsn_code,gst_rate,gst_price_inclusive),seller_profiles(store_name)),'
         'seller_order_fulfillments(status,seller_profiles(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
         'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
