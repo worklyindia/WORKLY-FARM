@@ -2208,7 +2208,7 @@ class _OrderDetailsPage extends StatelessWidget {
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
       if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
-      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received')&&codPayouts.isEmpty)
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&shiprocketReturns.any((r)=>r is Map&&RegExp(r'picked up|picked-up|pickup completed|in transit|shipped|delivered',caseSensitive:false).hasMatch((r['current_status']??'').toString()))&&codPayouts.isEmpty)
         FilledButton.icon(onPressed:()=>_submitCodRefundDetails(context,order['id'].toString()),icon:const Icon(Icons.account_balance),label:const Text('Submit COD Refund Bank Details')),
       if(codPayouts.isNotEmpty)_section(context,'COD Refund Payout',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         for(final raw in codPayouts)if(raw is Map)...[
@@ -2217,8 +2217,8 @@ class _OrderDetailsPage extends StatelessWidget {
           if(raw['utr_reference']!=null)_line(context,'UPI / Bank UTR',raw['utr_reference'].toString()),
         ],
       ])),
-      if(order['payment_method']?.toString().toLowerCase()=='cod'&&returns.any((r)=>r is Map&&r['status']=='received')&&codPayouts.isEmpty)
-        const Text('COD Refund Will Be Paid After COD Settlement Verification. Workly Farm Will Update Your Refund Status Here.'),
+      if(order['payment_method']?.toString().toLowerCase()=='cod'&&shiprocketReturns.any((r)=>r is Map&&RegExp(r'picked up|picked-up|pickup completed|in transit|shipped|delivered',caseSensitive:false).hasMatch((r['current_status']??'').toString()))&&codPayouts.isEmpty)
+        const Text('Bank Details Can Be Submitted After Shiprocket Confirms Return Pickup. Refund Payment Will Follow Return Receipt And COD Settlement Verification.'),
       if(refundRequests.isNotEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')const Text('Your Automatic Refund Has Been Initiated To Your Original Razorpay Payment Method. Refund Completion Depends On Razorpay Processing.'),
       if(cancellations.isNotEmpty)_section(context,'Cancellation Request',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Status: ${(cancellations.first as Map)['status']}'),
