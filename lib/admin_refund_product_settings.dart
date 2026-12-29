@@ -10,7 +10,7 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
   final db=Supabase.instance.client;
   bool loading=true,saving=false;
   bool customerMind=true,sellerFault=true,workly=false;
-  bool refundDeliveryFault=true,refundDeliveryMind=false,verifiedOnly=true,enabled=true;
+  bool refundDeliveryFault=true,refundDeliveryMind=false,enabled=true;
   String? error;
 
   @override void initState(){super.initState();load();}
@@ -23,7 +23,6 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
       workly=r['workly_pays_reverse_pickup']==true;
       refundDeliveryFault=r['refund_original_delivery_on_seller_fault']==true;
       refundDeliveryMind=r['refund_original_delivery_on_customer_change_mind']==true;
-      verifiedOnly=r['deduct_only_verified_actual_reverse_charge']==true;
       enabled=r['is_enabled']==true;
       error=null;
     }catch(e){error='Could Not Load Refund Product Settings: $e';}
@@ -40,7 +39,6 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
         'workly_pays_reverse_pickup':workly,
         'refund_original_delivery_on_seller_fault':refundDeliveryFault,
         'refund_original_delivery_on_customer_change_mind':refundDeliveryMind,
-        'deduct_only_verified_actual_reverse_charge':verifiedOnly,
         'is_enabled':enabled,
         'updated_at':DateTime.now().toUtc().toIso8601String(),
         'updated_by':user.id,
@@ -72,7 +70,7 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
         const Divider(),
         const Text('Other Cost Allocation',style:TextStyle(fontWeight:FontWeight.w900)),
         toggle('Workly Mart Pays Reverse Pickup','Use Workly Mart as the reverse pickup payer when selected by the return policy.',workly,(v)=>setState(()=>workly=v)),
-        toggle('Deduct Only Verified Actual Charge','Never use an estimated or invented return charge for customer deductions.',verifiedOnly,(v)=>setState(()=>verifiedOnly=v)),
+        const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.verified_outlined),title:Text('Only Verified Actual Reverse Charge'),subtitle:Text('Customer deductions always use the confirmed courier invoice amount. Estimates are never deducted.'),),
         if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error))),
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:saving?null:save,icon:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save),label:Text(saving?'Saving...':'Save / Update Refund Rules'))),
