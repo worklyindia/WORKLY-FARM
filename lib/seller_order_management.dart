@@ -330,6 +330,7 @@ class _SellerParcelCard extends StatelessWidget {
       if (package.isNotEmpty) Text('Package: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
       if (parcel['etd'] != null) Text('Estimated Delivery: ${parcel['etd']}'),
       const SizedBox(height: 8),
+      if (invoiceUrl != null) SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => onOpen(invoiceUrl, 'Invoice'), icon: const Icon(Icons.receipt_long_outlined), label: const Text('Invoice'))),
       Wrap(spacing: 8, runSpacing: 8, children: [
         if (parcel['label_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['label_url']?.toString(), 'Shipping Label'), icon: const Icon(Icons.print_outlined), label: const Text('Label')),
         if (parcel['manifest_url'] != null) OutlinedButton.icon(onPressed: () => onOpen(parcel['manifest_url']?.toString(), 'Pickup Manifest'), icon: const Icon(Icons.description_outlined), label: const Text('Manifest')),
