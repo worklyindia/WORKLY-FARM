@@ -1,4 +1,4 @@
-name: Flutter checks and Android APK # validates Workly Mart Android app and admin web build
+name: Flutter checks and Android APK # validates Workly Mart Android, legal pages, and admin web
 
 on:
   push:
