@@ -87,6 +87,9 @@ Deno.serve(async(req:Request)=>{
     if(allReturnsError)throw allReturnsError;
     const receivedForAll=sellerIds.length>0&&sellerIds.every((sid:string)=>allReturns?.some((x:any)=>String(x.seller_id)===sid&&["delivered","delivery completed","successfully delivered"].includes(String(x.current_status).toLowerCase())));
     if(receivedForAll){
+     const {data:returnChargeSettlement,error:returnChargeSettlementError}=await db.rpc("settle_seller_wallet_return_charges",{p_order_id:returnRow.order_id});
+     if(returnChargeSettlementError)throw returnChargeSettlementError;
+     console.log("Seller return delivery charge settlement",returnChargeSettlement);
      const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id").eq("order_id",returnRow.order_id).maybeSingle();
      if(rrLookupError)throw rrLookupError;
      if(returnRequest){
