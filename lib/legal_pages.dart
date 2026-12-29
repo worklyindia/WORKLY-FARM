@@ -236,9 +236,9 @@ class _PolicyDetailPage extends StatelessWidget {
                     child: snapshot.connectionState == ConnectionState.waiting
                       ? const LinearProgressIndicator()
                       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          line('Business Name', data['business_name']?.toString() ?? 'Workly Mart'),
+                          line('Trade / Business Name', data['business_name']?.toString() ?? 'Workly Mart'),
                           line('Business Type', data['business_type']?.toString() ?? 'Proprietorship'),
-                          line('Proprietor', data['proprietor_name']?.toString() ?? 'Gohil Vishalbhai Muljibhai'),
+                          line('Legal Name / Proprietor', data['proprietor_name']?.toString() ?? 'Gohil Vishalbhai Muljibhai'),
                           if ((data['website_url']?.toString() ?? '').isNotEmpty) line('Website', data['website_url']?.toString()),
                           line('Official Business Address', data['official_address']?.toString()),
                           line('Customer-Care Email', data['customer_care_email']?.toString()),
