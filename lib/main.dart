@@ -2644,11 +2644,11 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Request Order Cancellation'),
+        title: const Text('Cancel Order'),
         content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Cancellation Reason')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit Request')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm Cancellation')),
         ],
       ),
     );
@@ -2656,38 +2656,39 @@ Future<void> _createCancellationRequest(BuildContext context, String orderId) as
     if (reason.text.trim().isEmpty) throw Exception('Enter A Cancellation Reason.');
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) throw Exception('Sign In Required.');
-    await Supabase.instance.client.from('customer_order_cancellation_requests').insert({
-      'order_id': orderId, 'customer_id': user.id, 'reason': reason.text.trim(),
-    });
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Cancellation Request Submitted For Admin Approval.')),
+    final requestId = await Supabase.instance.client.rpc(
+      'request_customer_order_cancellation',
+      params: {'p_order_id': orderId, 'p_reason': reason.text.trim()},
     );
+    final order = await Supabase.instance.client.from('orders')
+      .select('payment_method,payment_status').eq('id', orderId).single();
+    final razorpayPaid = (order['payment_method']?.toString().toLowerCase() == 'razorpay') &&
+      ['paid','captured','completed','success'].contains(order['payment_status']?.toString().toLowerCase());
+    if (razorpayPaid) {
+      final refund = await Supabase.instance.client.functions.invoke('razorpay-payments', body: {
+        'action': 'create-refund',
+        'cancellation_request_id': requestId.toString(),
+      });
+      if (refund.status < 200 || refund.status >= 300) {
+        final details = refund.data is Map ? (refund.data as Map)['error']?.toString() : null;
+        throw Exception('Order Cancelled. Razorpay Refund Needs Retry: ${details ?? 'Contact Workly Support.'}');
+      }
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Order Cancelled. Razorpay Refund Initiated To Your Original Payment Method.')),
+      );
+    } else {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Order Cancelled Successfully. No Payment Refund Is Required For COD.')),
+      );
+    }
   } catch (error) {
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cancellation Request Failed: $error')),
+      SnackBar(content: Text('Cancellation: $error')),
     );
   } finally {
     reason.dispose();
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
