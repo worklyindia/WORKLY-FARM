@@ -271,9 +271,7 @@ Deno.serve(async(req)=>{
      : settings.refund_original_delivery_on_customer_change_mind===true;
    deliveryRefundAmount=refundDelivery?deliveryFee:0;
    const customerPaysReverse=returnType==="customer_changed_mind"&&settings.customer_changed_mind_pays_reverse_pickup===true;
-   if(customerPaysReverse&&settings.deduct_only_verified_actual_reverse_charge!==false&&reverseChargeIsVerified)
-     reversePickupDeduction=actualReverseCharge;
-   else if(customerPaysReverse&&settings.deduct_only_verified_actual_reverse_charge===false&&reverseChargeIsVerified)
+   if(customerPaysReverse&&reverseChargeIsVerified)
      reversePickupDeduction=actualReverseCharge;
    amount=Math.max(0,Math.round((productBase+deliveryRefundAmount-reversePickupDeduction)*100)/100);
    if(amount<=0)return json({error:"Calculated refund is zero or negative; review the return charge and refund settings"},409);
