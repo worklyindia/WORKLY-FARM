@@ -311,10 +311,11 @@ Deno.serve(async (req: Request) => {
           // Prefer the courier shown in the saved checkout quote. If it is no longer serviceable, use the cheapest live alternative.
           const selectedCourier = rateOptions.find((x: any) =>
             String(x.courier_company_id || x.id) === String(quoteParcel.courier_id)
-          ) || lowestCourier;
+          );
+          if (!selectedCourier) throw new Error("The courier quoted at checkout is no longer available. Refresh delivery rates before booking; no higher-priced courier will be booked automatically.");
           const actualCourierRate = Number(selectedCourier.rate ?? selectedCourier.freight_charge);
-          const customerShareAtCheckout = Math.min(shippingPerParcel, actualCourierRate);
-          const sellerShareAtBooking = Math.min(Number((actualCourierRate * sellerPercent / 100).toFixed(2)), Number((actualCourierRate - customerShareAtCheckout).toFixed(2)));
+          const customerShareAtCheckout = shippingPerParcel;
+          const sellerShareAtBooking = Math.min(Number((actualCourierRate * sellerPercent / 100).toFixed(2)), Math.max(0, Number((actualCourierRate - customerShareAtCheckout).toFixed(2))));
           const worklyMartShareAtBooking = Math.max(0, Number((actualCourierRate - customerShareAtCheckout - sellerShareAtBooking).toFixed(2)));
           const payload: Record<string, unknown> = {
             mode: String(selectedCourier.mode === 1 ? "Air" : selectedCourier.mode === 0 ? "Surface" : selectedCourier.mode || "Surface"),
