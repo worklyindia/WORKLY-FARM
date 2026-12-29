@@ -105,7 +105,7 @@ export default function Home(){
   finally{setBusy(false);}
  }
  async function loadSellerGrowth(s:Row,range:string){if(!db)return;setGrowthRange(range);const days:Record<string,number>={"Today":0,"7 day":7,"30 day":30,"6 Month":180,"12 Month":365};const since=new Date();if(range==="Today")since.setHours(0,0,0,0);else since.setDate(since.getDate()-(days[range]??30));const {data,error}=await db.rpc("admin_get_seller_sales_summary",{p_seller_id:s.id,p_since:since.toISOString()});if(error){setMessage(error.message);return;}setSellerGrowth(Array.isArray(data)?data[0]??{}:data??{});}
- const filtered=(rows:Row[])=>rows.filter(r=>JSON.stringify([r.store_name,r.owner_name,r.name,r.email,r.phone,r.status,r.verification_status]).toLowerCase().includes(search.toLowerCase()));
+ const filtered=(rows:Row[])=>rows.filter(r=>JSON.stringify([r.store_name,r.owner_name,r.name,r.email,r.phone,r.status,r.verification_status,r.subject,r.description,r.customer_id,r.order_id,r.category]).toLowerCase().includes(search.toLowerCase()));
  const sellers=data.seller_profiles??[];
  const sellerRows=tab==="seller-applications"?sellers.filter(s=>s.verification_status==="pending"):tab==="approved-sellers"?sellers.filter(s=>s.verification_status==="approved"&&s.is_suspended!==true):tab==="rejected-sellers"?sellers.filter(s=>s.verification_status==="rejected"&&s.is_suspended!==true):sellers.filter(s=>s.is_suspended===true);
  const title=(v:string)=>v.replaceAll("-"," ").replaceAll("_"," ");
@@ -139,20 +139,22 @@ export default function Home(){
    <div className="section-head"><div><h2>Customer Support & Grievances</h2><p>Review customer complaints, provide a written response and track resolution.</p></div><button className="light" onClick={()=>void load()}>Refresh</button></div>
    <input placeholder="Search ticket, customer, order or subject…" value={search} onChange={e=>setSearch(e.target.value)}/>
    <div className="table">
-    {filtered(data.customer_support_requests??[]).map(r=><article className="record" key={r.id}>
-     <div style={{width:"100%"}}>
-      <b>{r.subject}</b>
-      <p>Ticket #{String(r.id).slice(0,8)} · {r.category} · {r.status}</p>
-      <p>Customer: {r.customer_id} · Order: {r.order_id||"Not Linked"} · {dateLabel(r.created_at)}</p>
-      <p style={{whiteSpace:"pre-wrap"}}>{r.description}</p>
-      {r.admin_response&&<p><b>Previous Response:</b> {r.admin_response}</p>}
-     </div>
-     <div className="actions">
-      <button className="light" disabled={busy} onClick={()=>{const response=window.prompt("Write a customer-visible response:",r.admin_response||"");if(response===null)return;if(response.trim().length<3){setMessage("Enter A Clear Support Response.");return;}void update("customer_support_requests",r.id,{admin_response:response.trim(),status:"in_progress",updated_at:new Date().toISOString()});}}>Reply</button>
-      <button disabled={busy} onClick={()=>void update("customer_support_requests",r.id,{status:"resolved",resolved_at:new Date().toISOString(),updated_at:new Date().toISOString()})}>Resolve</button>
-      <button className="light" disabled={busy} onClick={()=>void update("customer_support_requests",r.id,{status:"waiting_customer",updated_at:new Date().toISOString()})}>Waiting</button>
-     </div>
-    </article>)}
+    {filtered(data.customer_support_requests??[]).map(r=>(
+     <article className="record" key={r.id}>
+      <div style={{width:"100%"}}>
+       <b>{r.subject}</b>
+       <p>Ticket #{String(r.id).slice(0,8)} · {r.category} · {r.status}</p>
+       <p>Customer: {r.customer_id} · Order: {r.order_id||"Not Linked"} · {dateLabel(r.created_at)}</p>
+       <p style={{whiteSpace:"pre-wrap"}}>{r.description}</p>
+       {r.admin_response&&<p><b>Previous Response:</b> {r.admin_response}</p>}
+      </div>
+      <div className="actions">
+       <button className="light" disabled={busy} onClick={()=>{const response=window.prompt("Write a customer-visible response:",r.admin_response||"");if(response===null)return;if(response.trim().length<3){setMessage("Enter A Clear Support Response.");return;}void update("customer_support_requests",r.id,{admin_response:response.trim(),status:"in_progress",updated_at:new Date().toISOString()});}}>Reply</button>
+       <button disabled={busy} onClick={()=>void update("customer_support_requests",r.id,{status:"resolved",resolved_at:new Date().toISOString(),updated_at:new Date().toISOString()})}>Resolve</button>
+       <button className="light" disabled={busy} onClick={()=>void update("customer_support_requests",r.id,{status:"waiting_customer",updated_at:new Date().toISOString()})}>Waiting</button>
+      </div>
+     </article>
+    ))}
     {(data.customer_support_requests??[]).length===0&&<p>No Customer Support Requests.</p>}
    </div>
   </section>
