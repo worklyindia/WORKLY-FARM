@@ -108,10 +108,6 @@ Deno.serve(async(req)=>{
     const {error:finalizeError}=await admin.rpc("finalize_razorpay_customer_refund",{p_refund_transaction_id:record.id});
     if(finalizeError)return json({error:"Refund finalization failed"},500);
     if(record.return_request_id){
-     const {error:returnChargeError}=await admin.rpc("settle_seller_wallet_return_charges",{p_order_id:record.order_id});
-     if(returnChargeError)return json({error:"Refund completed but seller return-charge settlement needs reconciliation"},500);
-    }
-    if(record.return_request_id){
      const {error:returnError}=await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
      if(returnError)return json({error:"Return status update failed"},500);
     }
