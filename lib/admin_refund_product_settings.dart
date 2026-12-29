@@ -8,7 +8,8 @@ class AdminRefundProductSettingsPage extends StatefulWidget {
 
 class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSettingsPage> {
   final db=Supabase.instance.client;
-  bool loading=true,saving=false;
+  bool loading=true,saving=false,loadingReturns=false;
+  List<Map<String,dynamic>> returnRequests=[];
   bool customerMind=true,sellerFault=true,workly=false;
   bool refundDeliveryFault=true,refundDeliveryMind=false,enabled=true;
   String? error;
@@ -25,9 +26,85 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
       refundDeliveryMind=r['refund_original_delivery_on_customer_change_mind']==true;
       enabled=r['is_enabled']==true;
       error=null;
+      await loadReturns();
     }catch(e){error='Could Not Load Refund Product Settings: $e';}
     if(mounted)setState(()=>loading=false);
   }
+  Future<void> loadReturns() async {
+    if(!mounted)return;
+    setState(()=>loadingReturns=true);
+    try{
+      final rows=await db.from('return_requests')
+        .select('id,order_id,customer_id,reason,description,return_type,status,created_at,orders(payment_method,payment_status)')
+        .eq('status','received')
+        .order('created_at',ascending:false);
+      returnRequests=List<Map<String,dynamic>>.from(rows).where((r){
+        final order=r['orders'];
+        if(order is! Map)return false;
+        final method=order['payment_method']?.toString().toLowerCase();
+        final payment=order['payment_status']?.toString().toLowerCase();
+        return method=='razorpay' && ['paid','captured','completed','success'].contains(payment);
+      }).toList();
+    }catch(e){error='Could Not Load Received Refund Requests: $e';}
+    if(mounted)setState(()=>loadingReturns=false);
+  }
+
+  Future<void> processReturn(Map<String,dynamic> row) async {
+    final amountController=TextEditingController();
+    String returnType=row['return_type']?.toString()=='customer_changed_mind'
+      ? 'customer_changed_mind' : 'seller_fault';
+    try{
+      final approved=await showDialog<bool>(context:context,builder:(dialogContext)=>StatefulBuilder(
+        builder:(dialogContext,setDialogState)=>AlertDialog(
+          title:const Text('Process Product Refund'),
+          content:Column(mainAxisSize:MainAxisSize.min,children:[
+            const Text('Enter Product Amount Only. Configured Delivery Refund And Verified Reverse Pickup Deduction Will Be Applied Automatically.'),
+            const SizedBox(height:12),
+            DropdownButtonFormField<String>(
+              value:returnType,
+              decoration:const InputDecoration(labelText:'Return Type'),
+              items:const [
+                DropdownMenuItem(value:'seller_fault',child:Text('Wrong / Damaged / Defective')),
+                DropdownMenuItem(value:'customer_changed_mind',child:Text('Customer Changed Mind')),
+              ],
+              onChanged:(v)=>setDialogState(()=>returnType=v??'seller_fault'),
+            ),
+            const SizedBox(height:10),
+            TextField(controller:amountController,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Product Refund Amount (₹)')),
+            const SizedBox(height:10),
+            const Text('Selecting Start Refund will initiate a real Razorpay refund after server-side checks.',style:TextStyle(fontSize:12)),
+          ]),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),
+            FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Start Refund')),
+          ],
+        ),
+      ));
+      if(approved!=true)return;
+      final productAmount=double.tryParse(amountController.text.trim());
+      if(productAmount==null||!productAmount.isFinite||productAmount<=0)throw Exception('Enter A Valid Product Refund Amount.');
+      setState(()=>saving=true);
+      final response=await db.functions.invoke('razorpay-payments',body:{
+        'action':'create-refund',
+        'return_request_id':row['id'].toString(),
+        'amount':productAmount,
+        'return_type':returnType,
+      });
+      if(response.status<200||response.status>=300){
+        final details=response.data is Map?(response.data as Map)['error']?.toString():null;
+        throw Exception(details??'Razorpay Refund Could Not Be Initiated.');
+      }
+      final body=response.data is Map?Map<String,dynamic>.from(response.data as Map):<String,dynamic>{};
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Initiated. Reference: ${body['refund_id']??'Pending'}')));
+      await loadReturns();
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));
+    }finally{
+      amountController.dispose();
+      if(mounted)setState(()=>saving=false);
+    }
+  }
+
   Future<void> save()async{
     setState(()=>saving=true);
     try{
@@ -76,6 +153,23 @@ class _AdminRefundProductSettingsPageState extends State<AdminRefundProductSetti
         SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:saving?null:save,icon:saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save),label:Text(saving?'Saving...':'Save / Update Refund Rules'))),
       ]))),
       const ListTile(leading:Icon(Icons.info_outline),title:Text('No Estimated Deductions'),subtitle:Text('Customer deductions must use a confirmed actual reverse pickup charge. Refund payment processing remains separate from courier charges.')),
+      const SizedBox(height:18),
+      Row(children:[
+        const Expanded(child:Text('Received Product Returns',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+        IconButton(onPressed:loadingReturns||saving?null:loadReturns,icon:const Icon(Icons.refresh)),
+      ]),
+      const Text('Only delivered-back, Razorpay-paid return requests are listed here. COD refunds follow the COD payout verification process.',style:TextStyle(fontSize:12)),
+      if(loadingReturns)const Padding(padding:EdgeInsets.all(20),child:Center(child:CircularProgressIndicator())),
+      if(!loadingReturns&&returnRequests.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(16),child:Text('No Eligible Received Returns.'))),
+      for(final row in returnRequests)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('Order: ${row['order_id']}',style:const TextStyle(fontWeight:FontWeight.w800)),
+        const SizedBox(height:4),
+        Text(row['reason']?.toString()??'Return Request'),
+        Text('Type: ${row['return_type']=='customer_changed_mind'?'Customer Changed Mind':'Seller Fault'}'),
+        Text('Request: ${row['id']}'),
+        const SizedBox(height:10),
+        SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:saving?null:()=>processReturn(row),icon:const Icon(Icons.currency_rupee),label:const Text('Calculate & Start Refund'))),
+      ]))),
     ]),
   );
 }
