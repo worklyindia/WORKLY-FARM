@@ -76,6 +76,8 @@ Deno.serve(async(req:Request)=>{
     current_status:status,status:status.toLowerCase().includes("deliver")?"delivered":status,raw_tracking:payload,updated_at:new Date().toISOString()
    }).eq("id",returnShipment.id);
    if(returnUpdate)throw returnUpdate;
+   const {error:returnLedgerUpdate}=await db.from("shiprocket_return_shipments").update({current_status:status.toLowerCase().includes("deliver")?"delivered":status,updated_at:new Date().toISOString(),raw_payload:payload}).eq("order_id",returnRow.order_id).eq("seller_id",returnRow.seller_id);
+   if(returnLedgerUpdate)throw returnLedgerUpdate;
    const reverseDelivered=["delivered","delivery completed","successfully delivered"].includes(status.toLowerCase());
    if(reverseDelivered){
     const {data:orderSellers,error:sellerError}=await db.from("order_items").select("seller_id").eq("order_id",returnRow.order_id);
