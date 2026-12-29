@@ -31,7 +31,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
       var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
       if(s!=null && s['verification_status']=='approved' && s['is_suspended']!=true){
-        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type').eq('seller_id',s['id']).order('created_at',ascending:false));
+        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,hsn_code,gst_rate').eq('seller_id',s['id']).order('created_at',ascending:false));
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
       if(mounted)setState(() { seller=s; products=p; orders=o; loading=false; failure=null; });
