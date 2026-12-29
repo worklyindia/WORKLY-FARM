@@ -17,12 +17,12 @@ const sections = [
   ]],
   ["Refund & Cancellation Policy", [
     "Order Cancellation Is Available Only While The Order Is Eligible And Before Confirmed Courier Handover. After Handover, Customers May Use The Eligible Return / Refund Process; Statutory Consumer Rights Are Not Restricted By A Platform Time Limit.",
-    "Approved Prepaid Refunds Are Initiated To The Original Razorpay Payment Transaction / Payment Source. The Final Credit Time Depends On The Payment Provider And Issuer.",
-    "For COD Orders, Customers May Submit Bank Or UPI Details After Confirmed Return Pickup. Payout Is Released Only After The Returned Parcel Is Received And COD Remittance Is Verified. A UTR / Transfer Reference Is Recorded. Never Share OTP Or UPI PIN To Receive A Refund.",
+    "Approved Prepaid Refunds Are Initiated To The Original Razorpay Payment Transaction / Payment Source Within 5 Business Days After Approval. After Initiation, Banks / Payment Providers Typically Need Another 5–7 Business Days To Reflect The Credit; Actual Timing Depends On The Issuer And Payment Method.",
+    "For COD Orders, Customers May Submit Bank Or UPI Details After Confirmed Return Pickup. Payout Is Released Only After The Returned Parcel Is Received And COD Remittance Is Verified. Workly Mart Then Targets The Bank / UPI Transfer Within 5 Business Days And Records A UTR / Transfer Reference. Never Share OTP Or UPI PIN To Receive A Refund.",
     "Seller Wallet Debits For Seller-Responsible Refunds And Actual Return Charges Are Internal Seller Settlements. They Do Not Reduce The Customer's Approved Refund Entitlement. No Unlawful Or Undisclosed Customer Cancellation / Refund Fee Is Imposed."
   ]],
   ["Return & Replacement Policy", [
-    "Return Eligibility, Product Exceptions, Window And Any Customer-Payable Return Shipping Cost Must Be Disclosed On The Product Page Before Checkout.",
+    "For Eligible Standard Returns, Customers Should Submit A Request Within 24 Hours After Delivery. Product-Specific Return Eligibility, Exceptions And Any Customer-Payable Return Shipping Cost Must Be Disclosed On The Product Page Before Checkout. This Operational Window Does Not Restrict Statutory Remedies For Defective, Incorrect, Spurious Or Misdescribed Goods.",
     "Damaged, Defective, Incorrect, Spurious Or Materially Misdescribed Products Must Be Reviewed For A Remedy Under Applicable Law. For Seller-Responsible Wrong / Damaged / Defective Returns, The Seller Bears Applicable Reverse Delivery Charges, Supported By The Actual Verifiable Invoice.",
     "Change-Of-Mind Returns Are Accepted Only Where The Listing Offers That Option And Any Return Cost Was Clearly Disclosed Before Purchase."
   ]],
