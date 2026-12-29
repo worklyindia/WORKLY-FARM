@@ -1,3 +1,4 @@
+import {createClient} from "@supabase/supabase-js";
 const sections = [
   ["Terms Of Use", [
     "Workly Mart Is An India-Focused Marketplace Connecting Customers With Independent Sellers. Sellers Remain Responsible For Accurate Listings, Product Quality, Applicable Licences, Packaging, Invoices And Fulfilment. Nothing In These Terms Limits Rights That Cannot Be Excluded Under Indian Law.",
@@ -68,7 +69,7 @@ const sections = [
   ]]
 ];
 
-export default function LegalPage() {
+export default async function LegalPage() {\n  const supabaseUrl=process.env.NEXT_PUBLIC_SUPABASE_URL||"";\n  const supabaseKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";\n  let identity:any=null;\n  if(supabaseUrl&&supabaseKey){const db=createClient(supabaseUrl,supabaseKey);const result=await db.from("business_identity_settings").select("business_name,business_type,proprietor_name,official_address,customer_care_email,customer_care_phone,grievance_officer_name,grievance_officer_designation,grievance_officer_email,grievance_officer_phone").eq("id",1).maybeSingle();identity=result.data;}
   return (
     <main style={{maxWidth:900,margin:"0 auto",padding:"32px 18px",color:"var(--foreground, #17221b)"}}>
       <a href="/" style={{textDecoration:"none"}}>← Back</a>
