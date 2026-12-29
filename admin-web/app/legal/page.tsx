@@ -1,4 +1,5 @@
 import {createClient} from "@supabase/supabase-js";
+export const dynamic = "force-dynamic";
 const sections = [
   ["About Workly Mart", [
     "Workly Mart Is An India-Focused Online Marketplace Operated As A Proprietorship By Gohil Vishalbhai Muljibhai. The Platform Connects Customers With Independent Sellers And Supports Product Discovery, Order Placement, Payments And Delivery Workflows.",
