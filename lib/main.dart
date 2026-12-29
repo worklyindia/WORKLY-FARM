@@ -1582,10 +1582,14 @@ class _CartPageState extends State<_CartPage> {
       } else {
         addressData = rows.firstWhere((row) => row['id'].toString() == result['id']);
       }
+      final savedAddressLine = [addressData['address_line1'], addressData['address_line2'], addressData['landmark']]
+          .where((value) => value != null && value.toString().trim().isNotEmpty).join(', ');
       final snapshot = {
-        'name': addressData['recipient_name'], 'phone': addressData['phone'],
-        'address': [addressData['address_line1'], addressData['address_line2'], addressData['landmark']]
-            .where((value) => value != null && value.toString().trim().isNotEmpty).join(', '),
+        'name': addressData['recipient_name'], 'recipient_name': addressData['recipient_name'],
+        'phone': addressData['phone'],
+        'address': savedAddressLine,
+        'address_line1': addressData['address_line1'], 'address_line2': addressData['address_line2'],
+        'landmark': addressData['landmark'],
         'city': addressData['city'], 'district': addressData['district'] ?? addressData['city'],
         'state': addressData['state'], 'pincode': addressData['pincode'],
         'country': 'India', 'country_name': 'India', 'country_code': 'IN', 'phone_country_code': '91',
