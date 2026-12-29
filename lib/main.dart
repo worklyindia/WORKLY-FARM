@@ -1993,14 +1993,37 @@ class _OrdersPageState extends State<_OrdersPage> {
 
   Future<List<Map<String, dynamic>>> _loadOrders() async {
     if (!supabaseConfigured) return <Map<String, dynamic>>[];
-    final result = await Supabase.instance.client.from('orders').select(
-      'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-      'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
-      'seller_order_fulfillments(status,seller_profiles(store_name)),'
-      'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
-      'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
-    ).order('created_at', ascending: false);
-    return List<Map<String, dynamic>>.from(result);
+    final client = Supabase.instance.client;
+    if (client.auth.currentUser == null) {
+      throw StateError('Your Sign-In Session Has Expired. Please Sign In Again.');
+    }
+
+    Future<List<Map<String, dynamic>>> fetch() async {
+      final result = await client.from('orders').select(
+        'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
+        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths),seller_profiles(store_name)),'
+        'seller_order_fulfillments(status,seller_profiles(store_name)),'
+        'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
+        'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
+      ).order('created_at', ascending: false);
+      return List<Map<String, dynamic>>.from(result);
+    }
+
+    try {
+      return await fetch();
+    } on PostgrestException catch (error) {
+      // A persisted user can occasionally retain an expired/stale access token.
+      // Refresh once before surfacing an authorization failure to the UI.
+      if (error.code == '42501' || error.code == '401' || error.code == 'PGRST301') {
+        try {
+          final refreshed = await client.auth.refreshSession();
+          if (refreshed.session != null) return await fetch();
+        } catch (_) {
+          // The original, actionable error is shown below.
+        }
+      }
+      rethrow;
+    }
   }
 
   String _title(dynamic value) => (value ?? 'Pending').toString().replaceAll('_', ' ')
@@ -2023,7 +2046,30 @@ class _OrdersPageState extends State<_OrdersPage> {
       future: ordersFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snapshot.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Orders Unavailable', subtitle: 'Please Try Again Later.');
+        if (snapshot.hasError) {
+          return Center(child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.cloud_off_outlined, size: 58, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 18),
+              const Text('Orders Unavailable', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text(
+                snapshot.error is StateError
+                    ? snapshot.error.toString().replaceFirst('Bad state: ', '')
+                    : 'We Could Not Load Your Orders. Check Your Connection And Try Again.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: () => setState(() => ordersFuture = _loadOrders()),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ]),
+          ));
+        }
         final rows = snapshot.data ?? [];
         if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No Orders Yet', subtitle: 'Your Purchases Will Appear Here.');
         return ListView.separated(
