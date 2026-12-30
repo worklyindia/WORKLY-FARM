@@ -369,7 +369,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   final search=TextEditingController();
   late TabController tabs;
   late Future<List<dynamic>> future;
-  @override void initState(){super.initState();tabs=TabController(length:8,vsync:this);refresh();}
+  @override void initState(){super.initState();tabs=TabController(length:11,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
   void refresh(){future=_loadDashboard();}
   Future<List<dynamic>> _loadDashboard()async{
@@ -400,7 +400,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabAlignment:TabAlignment.start,padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:14),indicatorPadding:EdgeInsets.zero,tabs:const[
-      Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),
+      Tab(text:'All'),Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),Tab(text:'Razorpay Events'),Tab(text:'Shiprocket Events'),
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
       if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
@@ -409,6 +409,10 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
       final products=List<Map<String,dynamic>>.from(snap.data![1] as List);
       final categories=List<Map<String,dynamic>>.from(snap.data![2] as List);
       return TabBarView(controller:tabs,children:[
+        ListView(padding:const EdgeInsets.all(14),children:[
+          Text('All Sellers (${sellers.length})',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          ...sellers.map((seller)=>sellerCard(seller,application:seller['verification_status']=='pending')),
+        ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search seller applications',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
           const SizedBox(height:12),
@@ -448,9 +452,52 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
         AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
         const AdminAuthUsersPage(),
         const AdminCustomerRefundsPage(),
+        const _AdminRazorpayEventsPage(),
+        const _AdminShiprocketEventsPage(),
       ]);
     }),
   );
+}
+
+class _AdminRazorpayEventsPage extends StatefulWidget {
+  const _AdminRazorpayEventsPage();
+  @override State<_AdminRazorpayEventsPage> createState()=>_AdminRazorpayEventsPageState();
+}
+class _AdminRazorpayEventsPageState extends State<_AdminRazorpayEventsPage>{
+  late Future<List<Map<String,dynamic>>> future;
+  @override void initState(){super.initState();future=load();}
+  Future<List<Map<String,dynamic>>> load()async=>List<Map<String,dynamic>>.from(await Supabase.instance.client.from('razorpay_events').select('id,event_id,event_type,category,entity_type,entity_id,amount_paise,currency,status,error_code,error_description,signature_verified,handled,event_created_at,created_at').order('created_at',ascending:false).limit(200));
+  @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snap){
+    if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Razorpay Events Could Not Load: ${snap.error}')));
+    final rows=snap.data??[];
+    if(rows.isEmpty)return const Center(child:Text('No Razorpay Events Yet'));
+    return ListView(padding:const EdgeInsets.all(14),children:rows.map((r)=>Card(child:ListTile(
+      title:Text(r['event_type']?.toString()??'Payment Event'),
+      subtitle:Text('Category: ${r['category']??'Other'} • Entity: ${r['entity_id']??'—'}\nStatus: ${r['status']??'—'} • Signature: ${r['signature_verified']==true?'Verified':'Not Verified'} • Handled: ${r['handled']==true?'Yes':'No'}\n${r['error_description']??''}'),
+      isThreeLine:true,trailing:const Icon(Icons.receipt_long_outlined),
+    ))).toList());
+  });
+}
+class _AdminShiprocketEventsPage extends StatefulWidget {
+  const _AdminShiprocketEventsPage();
+  @override State<_AdminShiprocketEventsPage> createState()=>_AdminShiprocketEventsPageState();
+}
+class _AdminShiprocketEventsPageState extends State<_AdminShiprocketEventsPage>{
+  late Future<List<Map<String,dynamic>>> future;
+  @override void initState(){super.initState();future=load();}
+  Future<List<Map<String,dynamic>>> load()async=>List<Map<String,dynamic>>.from(await Supabase.instance.client.from('shiprocket_webhook_events').select('id,event_type,event_status,awb_code,order_id,status_text,event_time,received_at,processed_at,matched,error_message').order('received_at',ascending:false).limit(200));
+  @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snap){
+    if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Shiprocket Events Could Not Load: ${snap.error}')));
+    final rows=snap.data??[];
+    if(rows.isEmpty)return const Center(child:Text('No Shiprocket Events Yet'));
+    return ListView(padding:const EdgeInsets.all(14),children:rows.map((r)=>Card(child:ListTile(
+      title:Text(r['event_type']?.toString()??'Delivery Event'),
+      subtitle:Text('Status: ${r['event_status']??'—'} • AWB: ${r['awb_code']??'—'} • Order: ${r['order_id']??'—'}\nTracking: ${r['status_text']??'—'} • Matched: ${r['matched']==true?'Yes':'No'}\n${r['error_message']??''}'),
+      isThreeLine:true,trailing:const Icon(Icons.local_shipping_outlined),
+    ))).toList());
+  });
 }
 
 class AdminCategoryManagerPage extends StatefulWidget {
