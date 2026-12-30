@@ -538,9 +538,42 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true;
+  bool favorite=false,loading=true,cartBusy=false,inCart=false;
   List<Map<String,dynamic>> reviews=[];
-  @override void initState(){super.initState();_load();}
+  @override void initState(){super.initState();_load();_loadCartStatus();}
+  Future<void> _loadCartStatus() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null || widget.product.id == null) return;
+    try {
+      final row = await Supabase.instance.client.from('cart_items').select('id')
+          .eq('user_id', user.id).eq('product_id', widget.product.id!).maybeSingle();
+      if (mounted) setState(() => inCart = row != null);
+    } catch (_) {}
+  }
+  Future<void> _toggleCart() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign In To Update Your Cart.')));
+      return;
+    }
+    if (widget.product.id == null || cartBusy) return;
+    setState(() => cartBusy = true);
+    try {
+      if (inCart) {
+        await Supabase.instance.client.from('cart_items').delete()
+            .eq('user_id', user.id).eq('product_id', widget.product.id!);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Removed From Cart.')));
+      } else {
+        await widget.onAdd();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added To Cart.')));
+      }
+      if (mounted) setState(() => inCart = !inCart);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Cart Update Failed: $error')));
+    } finally {
+      if (mounted) setState(() => cartBusy = false);
+    }
+  }
   Future<void> _load()async{
     if(!supabaseConfigured||widget.product.id==null){setState(()=>loading=false);return;}
     try{
@@ -610,9 +643,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       padding:const EdgeInsets.fromLTRB(16,8,16,8),
       child:Row(children:[
         Expanded(child:OutlinedButton.icon(
-          onPressed:()async{await widget.onAdd();},
-          icon:const Icon(Icons.shopping_cart_outlined),
-          label:const Text('Add to cart',maxLines:1),
+          onPressed:cartBusy?null:_toggleCart,
+          icon:Icon(inCart?Icons.remove_shopping_cart_outlined:Icons.shopping_cart_outlined),
+          label:Text(cartBusy?'Please Wait':(inCart?'Remove From Cart':'Add To Cart'),maxLines:1),
           style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
         )),
         const SizedBox(width:10),
@@ -1250,6 +1283,22 @@ class _FarmHomePageState extends State<FarmHomePage> {
 }
 
 
+class _CheckoutTotalRow extends StatelessWidget {
+  const _CheckoutTotalRow({required this.label, required this.value, this.valueColor});
+  final String label;
+  final double value;
+  final Color? valueColor;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+      Text('${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
+          style: TextStyle(fontWeight: FontWeight.w800, color: valueColor)),
+    ]),
+  );
+}
+
 class _CartPage extends StatefulWidget {
   const _CartPage();
   @override
@@ -1257,6 +1306,7 @@ class _CartPage extends StatefulWidget {
 }
 class _CartPageState extends State<_CartPage> {
   late Future<List<Map<String, dynamic>>> cartFuture;
+  FarmProduct? _lastPurchasedProduct;
   final Razorpay _razorpay = Razorpay();
   @override
   void initState() {
@@ -1297,8 +1347,10 @@ class _CartPageState extends State<_CartPage> {
       if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
         final orderId = payload['order_id']?.toString();
         if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Payment Verified. Your Order Is Confirmed.'),
+        _refresh();
+        await _openPurchasedProduct();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Order Placed Successfully!'),
         ));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -1330,9 +1382,27 @@ class _CartPageState extends State<_CartPage> {
   Future<List<Map<String, dynamic>>> _loadCart() async {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) return [];
     final rows = await Supabase.instance.client.from('cart_items')
-        .select('id,quantity,products(name,price,unit,image_paths,categories(name))').order('created_at', ascending: false);
+        .select('id,quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url))').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
+  Future<void> _openPurchasedProduct() async {
+    final product = _lastPurchasedProduct;
+    if (!mounted || product == null) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProductDetailsPage(
+        product: product,
+        onAdd: () async {
+          final user = Supabase.instance.client.auth.currentUser;
+          if (user == null || product.id == null) return;
+          await Supabase.instance.client.from('cart_items').upsert(
+            {'user_id': user.id, 'product_id': product.id, 'quantity': 1},
+            onConflict: 'user_id,product_id',
+          );
+        },
+      ),
+    ));
+  }
+
   Future<void> _autoBookDelivery(String orderId) async {
     try {
       final response = await Supabase.instance.client.functions.invoke('shiprocket-api', body: {
@@ -1383,7 +1453,7 @@ class _CartPageState extends State<_CartPage> {
     final user = db.auth.currentUser;
     if (user == null) return;
     final shippingRows = await db.from('cart_items')
-        .select('quantity,products(name,price,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code))')
+        .select('quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
         .eq('user_id', user.id);
     final cartCountryMismatch = shippingRows.where((row) {
       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
@@ -1611,45 +1681,103 @@ class _CartPageState extends State<_CartPage> {
       final customerPercent = (split['customer_percent'] as num?)?.toString() ?? '25';
       final sellerPercent = (split['seller_percent'] as num?)?.toString() ?? '50';
       final worklyMartPercent = (split['workly_mart_percent'] as num?)?.toString() ?? '25';
-      final subtotal = shippingRows.fold<double>(0, (sum, row) {
-        final product = row['products'] is Map ? row['products'] as Map : {};
-        return sum + (((product['price'] as num? ?? 0) * (row['quantity'] as num? ?? 0)).toDouble());
-      });
+      double originalSubtotal = 0;
+      double subtotal = 0;
+      for (final row in shippingRows) {
+        final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
+        final price = (product['price'] as num?)?.toDouble() ?? 0;
+        final quantity = (row['quantity'] as num?)?.toDouble() ?? 0;
+        final discount = ((product['discount_percent'] as num?)?.toDouble() ?? 0).clamp(0, 100);
+        originalSubtotal += price * quantity;
+        subtotal += price * (1 - discount / 100) * quantity;
+      }
+      final discountTotal = originalSubtotal - subtotal;
+      if (shippingRows.isNotEmpty) {
+        final first = shippingRows.first['products'];
+        if (first is Map) _lastPurchasedProduct = FarmProduct.fromMap(Map<String, dynamic>.from(first));
+      }
+      final customerDelivery = (rateBody['customer_delivery_fee'] as num?)?.toDouble() ?? 0;
+      final totalPay = subtotal + customerDelivery;
       final accepted = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Shared Delivery Cost'),
-          content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final item in rates) if (item is Map)
-                Padding(padding: const EdgeInsets.only(bottom: 9), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${item['store_name'] ?? 'Seller'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('Courier Estimate: ₹${((item['estimated_charge'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Customer $customerPercent%: ₹${((item['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Seller $sellerPercent%: ₹${((item['seller_delivery_share'] as num?) ?? 0).toStringAsFixed(2)}'),
-                    Text('Workly Mart $worklyMartPercent%: ₹${((item['workly_mart_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
-                  ],
-                )),
-              const Divider(),
-              Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
-              Text('Your Delivery Share ($customerPercent%): ₹${((rateBody['customer_delivery_fee'] as num?) ?? 0).toStringAsFixed(2)}'),
-              Text('Seller Share ($sellerPercent%): ₹${((rateBody['seller_delivery_estimate'] as num?) ?? 0).toStringAsFixed(2)}'),
-              Text('Workly Mart Share ($worklyMartPercent%): ₹${((rateBody['workly_mart_delivery_subsidy'] as num?) ?? 0).toStringAsFixed(2)}'),
-              const SizedBox(height: 8),
-              Text('You Pay: ₹${(subtotal + ((rateBody['customer_delivery_fee'] as num?) ?? 0)).toStringAsFixed(2)}',
-                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              const Text('Delivery Cost Is Shared Between Customer, Seller And Workly Mart.', style: TextStyle(fontSize: 11)),
-            ],
-          ))),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm Order')),
-          ],
+        barrierDismissible: false,
+        builder: (dialogContext) => Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              title: const Text('Order Summary'),
+              actions: [IconButton(onPressed: () => Navigator.pop(dialogContext, false), icon: const Icon(Icons.close))],
+            ),
+            body: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                children: [
+                  const Text('Your Items', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  for (final row in shippingRows)
+                    Builder(builder: (context) {
+                      final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
+                      final quantity = (row['quantity'] as num?)?.toDouble() ?? 0;
+                      final price = (product['price'] as num?)?.toDouble() ?? 0;
+                      final discount = ((product['discount_percent'] as num?)?.toDouble() ?? 0).clamp(0, 100);
+                      final finalPrice = price * (1 - discount / 100);
+                      final images = product['image_paths'] is List ? product['image_paths'] as List : const [];
+                      final imageUrl = images.isNotEmpty ? images.first.toString() : '';
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Row(children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                width: 66, height: 66,
+                                child: imageUrl.isEmpty
+                                    ? const ColoredBox(color: Color(0xFFE8EEE8), child: Icon(Icons.shopping_bag_outlined))
+                                    : Image.network(imageUrl, fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFE8EEE8), child: Icon(Icons.shopping_bag_outlined))),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(product['name']?.toString() ?? 'Product', maxLines: 2, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w800)),
+                              Text('Qty: ${quantity.toStringAsFixed(quantity % 1 == 0 ? 0 : 2)}'),
+                              Text('₹${finalPrice.toStringAsFixed(2)} each',
+                                  style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF23834A))),
+                            ])),
+                            Text('₹${(finalPrice * quantity).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                          ]),
+                        ),
+                      );
+                    }),
+                  const Divider(height: 24),
+                  _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
+                  if (discountTotal > 0) _CheckoutTotalRow(label: 'Discount', value: -discountTotal, valueColor: const Color(0xFF23834A)),
+                  if (discountTotal > 0) _CheckoutTotalRow(label: 'You Save', value: discountTotal, valueColor: const Color(0xFF23834A)),
+                  _CheckoutTotalRow(label: 'Delivery Charge', value: customerDelivery),
+                  const Divider(height: 24),
+                  Row(children: [
+                    const Expanded(child: Text('Total Pay', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+                    Text('₹${totalPay.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                  ]),
+                ],
+              ),
+            ),
+            bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                child: Row(children: [
+                  Expanded(child: TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel'))),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 2, child: FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: Text('Continue • ₹${totalPay.toStringAsFixed(2)}'),
+                  )),
+                ]),
+              ),
+            ),
+          ),
         ),
       );
       if (accepted != true) return;
@@ -1659,7 +1787,9 @@ class _CartPageState extends State<_CartPage> {
       _refresh();
       if (result['payment'] == 'cod') {
         await _autoBookDelivery(orderId.toString());
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('COD Order Placed: $orderId')));
+        _refresh();
+        await _openPurchasedProduct();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order Placed Successfully!')));
       } else {
         await _startRazorpayPayment(orderId.toString(), addressData['phone'].toString());
       }
