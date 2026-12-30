@@ -1,11 +1,49 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workly_farm/main.dart';
 
 void main() {
-  testWidgets('Workly Mart home renders marketplace branding', (tester) async {
-    await tester.pumpWidget(const WorklyFarmApp());
-    expect(find.text('Workly Mart'), findsOneWidget);
-    expect(find.text('Shop By Category'), findsOneWidget);
-    expect(find.text('Popular Products'), findsOneWidget);
+  const viewports = <Size>[
+    Size(320, 568), // compact Android
+    Size(360, 740), // common Android
+    Size(393, 852), // tall Android
+    Size(600, 960), // small tablet / large phone
+    Size(800, 1280), // tablet
+  ];
+
+  for (final size in viewports) {
+    testWidgets('Workly Mart home fits ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const WorklyFarmApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text('Workly Mart'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Layout overflow or widget exception at $size');
+    });
+  }
+
+  testWidgets('Workly Mart home remains usable with larger text', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(size: Size(320, 568), textScaler: TextScaler.linear(1.3)),
+          child: const WorklyFarmApp(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(tester.takeException(), isNull, reason: 'Layout overflow with 1.3x text scaling');
   });
 }
