@@ -19,6 +19,7 @@ import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
 import 'shared_cost_calculator_page.dart';
 import 'admin_product_management_page.dart';
+import 'admin_fulfillment_charges_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -3077,6 +3078,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.storefront_outlined,'Sell on WORKLY MART',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin Moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
+        _option(Icons.warehouse_outlined,'Fulfilment Charges',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminFulfillmentChargesPage()))),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
