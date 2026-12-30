@@ -90,7 +90,7 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Shiprocket Fulfilment API Connection', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            const Text('Check SRF orders and warehouse inventory from your connected Shiprocket account. This check is read-only: it does not create shipments, move stock or debit a wallet.'),
+            const Text('Check SRF orders and Shiprocket inventory from your connected account. Inventory uses the general Shiprocket Inventory API and does not prove SRF warehouse bin-level stock. This check is read-only: it does not create shipments, move stock or debit a wallet.'),
             const SizedBox(height: 12),
             SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: syncingSrf ? null : syncSrf, icon: syncingSrf ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sync), label: Text(syncingSrf ? 'Checking SRF API…' : 'Check SRF API Connection'))),
             if (srfError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('SRF Check Failed: $srfError', style: const TextStyle(color: Colors.red))),
