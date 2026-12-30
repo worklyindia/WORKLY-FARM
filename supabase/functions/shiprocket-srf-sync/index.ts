@@ -38,7 +38,8 @@ Deno.serve(async (req: Request) => {
   try {
     const url = Deno.env.get("SUPABASE_URL");
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
-    if (!url || !anon) throw new Error("Supabase function configuration is incomplete.");
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !anon || !service) throw new Error("Supabase function configuration is incomplete.");
     const authorization = req.headers.get("Authorization");
     if (!authorization) return json({ error: "Admin sign-in required." }, 401);
     const caller = createClient(url, anon, {
@@ -47,7 +48,8 @@ Deno.serve(async (req: Request) => {
     });
     const { data: authData, error: authError } = await caller.auth.getUser();
     if (authError || !authData.user) return json({ error: "Invalid session." }, 401);
-    const { data: profile, error: profileError } = await caller.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
+    const adminDb = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: profile, error: profileError } = await adminDb.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
     if (profileError || profile?.role !== "admin") return json({ error: "Administrator access required." }, 403);
 
     const token = await shiprocketToken();
@@ -90,8 +92,8 @@ Deno.serve(async (req: Request) => {
       synced_at: new Date().toISOString(),
       orders_endpoint: "success",
       inventory_endpoint: "success",
-      fbs_order_count_in_first_page: orders.length,
-      inventory_item_count_in_first_page: inventory.length,
+      srf_order_rows_first_page: orders.length,
+      inventory_rows_first_page: inventory.length,
       orders: safeOrders,
       inventory: safeInventory,
       pagination: {
