@@ -133,6 +133,56 @@ jobs:
           PY
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
+      - name: Configure persistent Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/workly-mart-release.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/workly-mart-release.jks"
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle.kts')
+          kotlin = p.exists()
+          if not kotlin:
+              p = Path('android/app/build.gradle')
+          s = p.read_text()
+          if 'signingConfigs {' not in s:
+              block = ('    signingConfigs {\\n'
+                       '        create("release") {\\n'
+                       '            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))\\n'
+                       '            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n'
+                       '            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\\n'
+                       '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\\n'
+                       '        }\\n'
+                       '    }\\n' if kotlin else
+                       '    signingConfigs {\\n'
+                       '        release {\\n'
+                       '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))\\n'
+                       '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n'
+                       '            keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n'
+                       '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n'
+                       '        }\\n'
+                       '    }\\n')
+              s = re.sub(r'(?m)^android\\s*\\{', lambda m: m.group(0)+'\\n'+block, s, count=1)
+          if kotlin:
+              pattern = r'(?s)(buildTypes\\s*\\{.*?getByName\\("release"\\)\\s*\\{)'
+              s, n = re.subn(pattern, r'\\1\\n            signingConfig = signingConfigs.getByName("release")', s, count=1)
+          else:
+              pattern = r'(?s)(buildTypes\\s*\\{.*?release\\s*\\{)'
+              s, n = re.subn(pattern, r'\\1\\n            signingConfig signingConfigs.release', s, count=1)
+          if n != 1:
+              raise SystemExit('Could not attach persistent signing config to release build type')
+          p.write_text(s)
+          print('Persistent release signing configured')
+          PY
       - name: Build release APK (retry transient Maven rate limits)
         shell: bash
         run: |
