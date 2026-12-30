@@ -1,3 +1,4 @@
+import 'admin_shared_cost_settings.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -615,7 +616,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     ])));
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabAlignment:TabAlignment.start,padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:14),indicatorPadding:EdgeInsets.zero,tabs:const[
+    appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(tooltip:'Shared Cost',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage())).then((_)=>setState(refresh)),icon:const Icon(Icons.payments_outlined)),IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabAlignment:TabAlignment.start,padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:14),indicatorPadding:EdgeInsets.zero,tabs:const[
       Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),Tab(text:'Razorpay Events'),Tab(text:'Shiprocket Events'),
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
