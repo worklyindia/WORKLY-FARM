@@ -98,7 +98,7 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
               const SizedBox(height: 10),
               Text('Connected: ${srfResult!['connected'] == true ? 'Yes' : 'No'}', style: const TextStyle(fontWeight: FontWeight.w800)),
               Text('SRF Orders On First Page: ${srfResult!['srf_order_rows_first_page'] ?? 0}'),
-              Text('Warehouse Inventory On First Page: ${srfResult!['inventory_rows_first_page'] ?? 0}'),
+              Text('Shiprocket Inventory On First Page: ${srfResult!['inventory_rows_first_page'] ?? 0}'),
               Text('Checked: ${date(srfResult!['synced_at'])}'),
               if ((srfResult!['notice'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(srfResult!['notice'].toString(), style: const TextStyle(fontSize: 12))),
               const Divider(height: 20),
