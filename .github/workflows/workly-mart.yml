@@ -68,6 +68,9 @@ jobs:
       - name: Run Flutter Tests
         run: flutter test
 
+      - name: Generate Android Platform Files
+        run: flutter create --platforms=android --org com.worklyindia --project-name workly_mart .
+
       - name: Build Release APK
         run: flutter build apk --release
 
