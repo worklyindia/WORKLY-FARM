@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workly_farm/main.dart';
 import 'package:workly_farm/faq_page.dart';
@@ -6,13 +7,19 @@ import 'package:workly_farm/legal_pages.dart';
 import 'package:workly_farm/customer_levels.dart';
 import 'package:workly_farm/seller_levels.dart';
 
+void _dumpLayoutFailure(Object? exception, String label) {
+  if (exception == null) return;
+  debugPrint('WORKLY_LAYOUT_FAILURE $label: $exception');
+  debugDumpRenderTree();
+}
+
 void main() {
   const viewports = <Size>[
-    Size(320, 568), // compact Android
-    Size(360, 740), // common Android
-    Size(393, 852), // tall Android
-    Size(600, 960), // small tablet / large phone
-    Size(800, 1280), // tablet
+    Size(320, 568),
+    Size(360, 740),
+    Size(393, 852),
+    Size(600, 960),
+    Size(800, 1280),
   ];
 
   for (final size in viewports) {
@@ -28,7 +35,7 @@ void main() {
 
       expect(find.text('Workly Mart'), findsOneWidget);
       final exception = tester.takeException();
-      if (exception is FlutterError) debugPrint('LAYOUT_DIAGNOSTIC $size\\n${exception.toStringDeep()}');
+      _dumpLayoutFailure(exception, '$size');
       expect(exception, isNull, reason: 'Layout overflow or widget exception at $size');
     });
   }
@@ -51,9 +58,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     final exception = tester.takeException();
-    if (exception is FlutterError) debugPrint('LAYOUT_DIAGNOSTIC 1.3x\\n${exception.toStringDeep()}');
+    _dumpLayoutFailure(exception, '1.3x text scaling');
     expect(exception, isNull, reason: 'Layout overflow with 1.3x text scaling');
   });
+
   testWidgets('Static information pages fit compact, standard and tablet viewports', (tester) async {
     const pageSizes = <Size>[
       Size(320, 568),
@@ -75,15 +83,12 @@ void main() {
         await tester.pumpWidget(MaterialApp(home: page));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        expect(
-          tester.takeException(),
-          isNull,
-          reason: '${page.runtimeType} overflowed or failed at $size',
-        );
+        final exception = tester.takeException();
+        _dumpLayoutFailure(exception, '${page.runtimeType} at $size');
+        expect(exception, isNull, reason: '${page.runtimeType} overflowed or failed at $size');
       }
     }
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   });
-
 }
