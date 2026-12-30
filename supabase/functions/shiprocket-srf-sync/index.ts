@@ -64,17 +64,40 @@ Deno.serve(async (req: Request) => {
 
     // Read-only endpoints. This action never creates shipments, moves stock or debits wallets.
     const [ordersPayload, inventoryPayload] = await Promise.all([
-      call("/orders?fbs_all_orders=1&shipping_method=fbs&per_page=100&page=1"),
-      call("/inventory?per_page=100&page=1"),
+      call("/orders?fbs_all_orders=1&shipping_method=fbs&per_page=200&page=1"),
+      call("/inventory?per_page=200&page=1"),
     ]);
     const orders = rowsFrom(ordersPayload);
     const inventory = rowsFrom(inventoryPayload);
-    const safeOrders = orders.slice(0, 100).map((order: any) => ({
+    // The list endpoint may omit fulfillment_status; the order detail endpoint documents it for SRF.
+    const detailedOrders = await Promise.all(orders.slice(0, 20).map(async (order: any) => {
+      const id = order.id ?? order.order_id;
+      if (!id) return { ...order, _detail_check_error: "Shiprocket order id missing" };
+      try {
+        const detailPayload = await call("/orders/show/" + encodeURIComponent(String(id)));
+        const detail = detailPayload?.data ?? detailPayload?.payload ?? detailPayload;
+        return {
+          ...order,
+          fulfillment_status: detail?.fulfillment_status ?? order.fulfillment_status ?? null,
+          detail_status: detail?.status ?? order.status ?? null,
+          detail_shipment_id: detail?.shipment_id ?? detail?.shipments?.[0]?.id ?? order.shipment_id ?? null,
+          _detail_checked: true,
+        };
+      } catch (error) {
+        return {
+          ...order,
+          _detail_check_error: error instanceof Error ? error.message : "Order detail unavailable",
+        };
+      }
+    }));
+    const safeOrders = detailedOrders.slice(0, 100).map((order: any) => ({
       shiprocket_order_id: order.id ?? order.order_id ?? null,
       channel_order_id: order.channel_order_id ?? order.channel_orderId ?? null,
-      fulfillment_status: order.fulfillment_status ?? order.status ?? "Not Provided",
-      status: order.status ?? order.master_status ?? "Not Provided",
-      shipment_id: order.shipment_id ?? order.awb_data?.shipment_id ?? null,
+      fulfillment_status: order.fulfillment_status ?? order.detail_status ?? order.status ?? "Not Provided",
+      status: order.detail_status ?? order.status ?? order.master_status ?? "Not Provided",
+      shipment_id: order.detail_shipment_id ?? order.shipment_id ?? order.awb_data?.shipment_id ?? null,
+      detail_checked: order._detail_checked === true,
+      detail_check_error: order._detail_check_error ?? null,
       warehouse_code: order.warehouse_code ?? order.warehouse?.code ?? null,
       order_date: order.created_at ?? order.order_date ?? null,
     }));
@@ -94,6 +117,9 @@ Deno.serve(async (req: Request) => {
       inventory_endpoint: "success",
       srf_order_rows_first_page: orders.length,
       inventory_rows_first_page: inventory.length,
+      srf_orders_total: ordersPayload?.meta?.pagination?.total ?? null,
+      inventory_total: inventoryPayload?.meta?.pagination?.total ?? null,
+      order_detail_checks: Math.min(orders.length, 20),
       orders: safeOrders,
       inventory: safeInventory,
       pagination: {
