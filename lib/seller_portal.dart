@@ -592,7 +592,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   final search=TextEditingController();
   late TabController tabs;
   late Future<List<dynamic>> future;
-  @override void initState(){super.initState();tabs=TabController(length:10,vsync:this);refresh();}
+  @override void initState(){super.initState();tabs=TabController(length:11,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
   void refresh(){future=_loadDashboard();}
   Future<List<dynamic>> _loadDashboard()async{
@@ -623,7 +623,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Admin Moderation'),actions:[IconButton(tooltip:'Shared Cost',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage())).then((_)=>setState(refresh)),icon:const Icon(Icons.payments_outlined)),IconButton(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh))],bottom:TabBar(controller:tabs,isScrollable:true,tabAlignment:TabAlignment.start,padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:14),indicatorPadding:EdgeInsets.zero,tabs:const[
-      Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),Tab(text:'Razorpay Events'),Tab(text:'Shiprocket Events'),
+      Tab(text:'All'),Tab(text:'Applications'),Tab(text:'Approved'),Tab(text:'Rejected'),Tab(text:'Removed'),Tab(text:'Products'),Tab(text:'Categories'),Tab(text:'Auth Users'),Tab(text:'Refunds'),Tab(text:'Razorpay Events'),Tab(text:'Shiprocket Events'),
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
       if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
@@ -632,6 +632,12 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
       final products=List<Map<String,dynamic>>.from(snap.data![1] as List);
       final categories=List<Map<String,dynamic>>.from(snap.data![2] as List);
       return TabBarView(controller:tabs,children:[
+        ListView(padding:const EdgeInsets.all(14),children:[
+          TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search all sellers and applications',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
+          const SizedBox(height:12),
+          ...sellers.where((s)=>('${s['store_name']??''} ${s['owner_name']??''} ${s['verification_status']??''}').toLowerCase().contains(search.text.toLowerCase())).map((s)=>sellerCard(s,application:s['verification_status']=='pending')),
+          if(sellers.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('No sellers found'))),
+        ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search seller applications',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
           const SizedBox(height:12),
