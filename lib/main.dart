@@ -17,7 +17,6 @@ import 'support_page.dart';
 import 'faq_page.dart';
 import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
-import 'admin_refund_product_settings.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2023,6 +2022,7 @@ class _OrdersPage extends StatefulWidget {
 
 class _OrdersPageState extends State<_OrdersPage> {
   late Future<List<Map<String, dynamic>>> ordersFuture;
+  String selectedFilter = 'All';
 
   @override
   void initState() {
@@ -2110,12 +2110,56 @@ class _OrdersPageState extends State<_OrdersPage> {
           ));
         }
         final rows = snapshot.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.receipt_long_outlined, title: 'No Orders Yet', subtitle: 'Your Purchases Will Appear Here.');
-        return ListView.separated(
-          padding: const EdgeInsets.all(14), itemCount: rows.length,
+        bool isRefund(Map<String, dynamic> row) {
+          final payment = (row['payment_status'] ?? '').toString().toLowerCase();
+          final returns = row['return_requests'] is List ? row['return_requests'] as List : const [];
+          final refundRequests = row['order_refund_requests'] is List ? row['order_refund_requests'] as List : const [];
+          return payment == 'refunded' ||
+              returns.any((v) => v is Map && ['requested','approved','received','processing','processed','refunded','completed'].contains((v['status'] ?? '').toString().toLowerCase())) ||
+              refundRequests.any((v) => v is Map && !['rejected','cancelled','failed'].contains((v['status'] ?? '').toString().toLowerCase()));
+        }
+        bool isCancelled(Map<String, dynamic> row) => (row['status'] ?? '').toString().toLowerCase() == 'cancelled';
+        bool isFailed(Map<String, dynamic> row) {
+          final payment = (row['payment_status'] ?? '').toString().toLowerCase();
+          final status = (row['status'] ?? '').toString().toLowerCase();
+          return ['failed','failure'].contains(payment) || ['failed','payment_failed'].contains(status);
+        }
+        final filteredRows = rows.where((row) {
+          if (selectedFilter == 'Refund') return isRefund(row);
+          if (selectedFilter == 'Cancel') return isCancelled(row);
+          if (selectedFilter == 'Failed') return isFailed(row);
+          return true;
+        }).toList();
+        return Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final label in ['All','Refund','Cancel','Failed'])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text('$label (${rows.where((row) {
+                        if (label == 'Refund') return isRefund(row);
+                        if (label == 'Cancel') return isCancelled(row);
+                        if (label == 'Failed') return isFailed(row);
+                        return true;
+                      }).length})'),
+                      selected: selectedFilter == label,
+                      onSelected: (_) => setState(() => selectedFilter = label),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          Expanded(child: filteredRows.isEmpty
+            ? Center(child: Text(selectedFilter == 'All' ? 'No Orders Yet' : 'No ${selectedFilter} Orders'))
+            : ListView.separated(
+          padding: const EdgeInsets.all(14), itemCount: filteredRows.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
           itemBuilder: (context, index) {
-            final row = rows[index];
+            final row = filteredRows[index];
             final items = row['order_items'] is List ? row['order_items'] as List : <dynamic>[];
             final first = items.isNotEmpty && items.first is Map ? items.first as Map : <String,dynamic>{};
             final product = first['products'] is Map ? first['products'] as Map : <String,dynamic>{};
@@ -2161,7 +2205,8 @@ class _OrdersPageState extends State<_OrdersPage> {
               ])),
             ));
           },
-        );
+        )),
+        ]);
       },
     );
   }
@@ -2683,8 +2728,6 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.storefront_outlined,'Sell on WORKLY MART',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin Moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
-        _option(Icons.payments_outlined,'Shared Cost',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage()))),
-        _option(Icons.assignment_return_outlined,'Refund Product',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminRefundProductSettingsPage()))),
       ],
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Supabase.instance.client.auth.signOut(),icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     ]));
