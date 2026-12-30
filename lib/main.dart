@@ -18,6 +18,7 @@ import 'faq_page.dart';
 import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
 import 'shared_cost_calculator_page.dart';
+import 'admin_product_management_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
