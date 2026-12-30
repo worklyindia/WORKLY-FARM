@@ -124,8 +124,10 @@ class SellerProductDetailPage extends StatelessWidget {
 }
 
 class SellerProductEditorPage extends StatefulWidget {
-  const SellerProductEditorPage({super.key,this.product});
+  const SellerProductEditorPage({super.key,this.product,this.adminManaged=false,this.sellerId});
   final Map<String,dynamic>? product;
+  final bool adminManaged;
+  final String? sellerId;
   @override State<SellerProductEditorPage> createState()=>_SellerProductEditorPageState();
 }
 class _SellerPhoto {
@@ -238,7 +240,10 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     setState(()=>saving=true);
     try{
       final user=db.auth.currentUser!;
-      final seller=await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
+      final sellerQuery=db.from('seller_profiles').select('id,state,district');
+      final seller=widget.adminManaged
+          ? await sellerQuery.eq('id',widget.sellerId??widget.product?['seller_id']?.toString()??'').single()
+          : await sellerQuery.eq('user_id',user.id).single();
       final originalImages=List<String>.from(widget.product?['image_paths']??[]);
       final images=<String>[];
       for(final photo in photos){
