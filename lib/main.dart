@@ -1817,11 +1817,20 @@ class _CartPageState extends State<_CartPage> {
                     }),
                   const Divider(height: 24),
                   _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
-                  if (discountTotal > 0) _CheckoutTotalRow(
-                    label: 'Discount (${(discountTotal / originalSubtotal * 100).toStringAsFixed(0)}%)',
-                    value: -discountTotal,
-                    valueColor: const Color(0xFF23834A),
-                  ),
+                  if (discountTotal > 0)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Discount'),
+                        Text(
+                          '${(discountTotal / originalSubtotal * 100).toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            color: Color(0xFF23834A),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   if (discountTotal > 0) _CheckoutTotalRow(label: 'You Save', value: discountTotal, valueColor: const Color(0xFF23834A)),
                   _CheckoutTotalRow(label: 'Delivery Charge', value: customerDelivery),
                   const Divider(height: 24),
