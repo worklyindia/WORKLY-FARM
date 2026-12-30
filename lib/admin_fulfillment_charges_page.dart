@@ -74,7 +74,7 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
       if (mounted) setState(() => syncingSrf = false);
     }
   }
-  String money(dynamic value) => '₹\${(value as num? ?? 0).toStringAsFixed(2)}';
+  String money(dynamic value) => '₹${(value as num? ?? 0).toStringAsFixed(2)}';
   String date(dynamic raw) {
     final d = DateTime.tryParse(raw?.toString() ?? '');
     if (d == null) return '—';
@@ -96,17 +96,17 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
             if (srfError != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('SRF Check Failed: $srfError', style: const TextStyle(color: Colors.red))),
             if (srfResult != null) ...[
               const SizedBox(height: 10),
-              Text('Connected: \${srfResult!['connected'] == true ? 'Yes' : 'No'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('SRF Orders: \${srfResult!['fbs_order_count_in_first_page'] ?? 0}'),
-              Text('Warehouse Inventory Items: \${srfResult!['inventory_item_count_in_first_page'] ?? 0}'),
-              Text('Checked: \${date(srfResult!['synced_at'])}'),
+              Text('Connected: ${srfResult!['connected'] == true ? 'Yes' : 'No'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text('SRF Orders On First Page: ${srfResult!['srf_order_rows_first_page'] ?? 0}'),
+              Text('Warehouse Inventory On First Page: ${srfResult!['inventory_rows_first_page'] ?? 0}'),
+              Text('Checked: ${date(srfResult!['synced_at'])}'),
               if ((srfResult!['notice'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(srfResult!['notice'].toString(), style: const TextStyle(fontSize: 12))),
               const Divider(height: 20),
               const Text('Recent SRF Orders', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final row in (srfResult!['orders'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Order: \${row['channel_order_id'] ?? row['shiprocket_order_id'] ?? 'Not Provided'}'), subtitle: Text('Fulfilment: \${row['fulfillment_status']} • Status: \${row['status']}'), trailing: Text((row['warehouse_code'] ?? '').toString())),
+              for (final row in (srfResult!['orders'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Order: ${row['channel_order_id'] ?? row['shiprocket_order_id'] ?? 'Not Provided'}'), subtitle: Text('Fulfilment: ${row['fulfillment_status']} • Status: ${row['status']}'), trailing: Text((row['warehouse_code'] ?? '').toString())),
               const Divider(height: 20),
               const Text('Warehouse Inventory', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final row in (srfResult!['inventory'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text((row['name'] ?? 'Inventory Item').toString()), subtitle: Text('SKU: \${row['sku'] ?? 'Not Provided'} • Blocked: \${row['blocked_quantity'] ?? 0}'), trailing: Text('Available: \${row['available_quantity'] ?? 0}')),
+              for (final row in (srfResult!['inventory'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text((row['name'] ?? 'Inventory Item').toString()), subtitle: Text('SKU: ${row['sku'] ?? 'Not Provided'} • Blocked: ${row['blocked_quantity'] ?? 0}'), trailing: Text('Available: ${row['available_quantity'] ?? 0}')),
             ],
           ]))),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
