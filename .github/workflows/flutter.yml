@@ -19,6 +19,9 @@ jobs:
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.sha }}
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -167,6 +170,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.sha }}
