@@ -1452,9 +1452,18 @@ class _CartPageState extends State<_CartPage> {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
     if (user == null) return;
-    final shippingRows = await db.from('cart_items')
-        .select('quantity,products(id,seller_id,name,description,price,unit,status,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
-        .eq('user_id', user.id);
+    // Fetch cart, saved addresses and profile together to avoid serial network waits.
+    final initialData = await Future.wait<dynamic>([
+      db.from('cart_items')
+          .select('quantity,products(id,seller_id,name,description,price,unit,status,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
+          .eq('user_id', user.id),
+      db.from('customer_addresses').select('*').eq('user_id', user.id)
+          .order('is_default', ascending: false).order('created_at', ascending: false),
+      db.from('profiles').select('full_name,phone').eq('id', user.id).maybeSingle(),
+    ]);
+    final shippingRows = List<Map<String, dynamic>>.from(initialData[0] as List);
+    final allAddresses = List<Map<String, dynamic>>.from(initialData[1] as List);
+    final profile = initialData[2] as Map<String, dynamic>?;
     final unavailableRows = shippingRows.where((row) {
       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
       final status = product['status']?.toString();
@@ -1507,10 +1516,6 @@ class _CartPageState extends State<_CartPage> {
       ));
       return;
     }
-    final allAddresses = List<Map<String, dynamic>>.from(
-      await db.from('customer_addresses').select('*').eq('user_id', user.id)
-          .order('is_default', ascending: false).order('created_at', ascending: false),
-    );
     final rows = allAddresses.where((row) => (row['country_code'] ?? 'IN').toString().toUpperCase() == 'IN').toList();
     String? selectedId = rows.isEmpty ? null : rows.first['id'].toString();
     bool adding = rows.isEmpty;
@@ -1526,7 +1531,6 @@ class _CartPageState extends State<_CartPage> {
     final district = TextEditingController();
     final state = TextEditingController();
     final pin = TextEditingController();
-    final profile = await db.from('profiles').select('full_name,phone').eq('id', user.id).maybeSingle();
     name.text = (profile?['full_name'] ?? '').toString();
     phone.text = (profile?['phone'] ?? '').toString();
     try {
