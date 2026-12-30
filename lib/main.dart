@@ -1293,11 +1293,7 @@ class _CheckoutTotalRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-      Text(label == 'Delivery Discount Price' && value <= 0
-              ? 'Free'
-              : label == 'Delivery Charge' && value <= 0
-                  ? 'Free'
-                  : '${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
+      Text('${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
           style: TextStyle(
             fontWeight: FontWeight.w800,
             color: valueColor,
