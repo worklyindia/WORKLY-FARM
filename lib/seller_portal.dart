@@ -252,7 +252,9 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     setState(()=>saving=true);
     try{
       final user=db.auth.currentUser!;
-      final seller=widget.adminManaged\n        ? await db.from('seller_profiles').select('id,state,district').eq('id',widget.product!['seller_id']).single()\n        : await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
+      final seller = widget.adminManaged
+        ? await db.from('seller_profiles').select('id,state,district').eq('id',widget.product!['seller_id']).single()
+        : await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
       final originalImages=List<String>.from(widget.product?['image_paths']??[]);
       final images=<String>[];
       for(final photo in photos){
