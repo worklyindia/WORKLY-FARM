@@ -1437,6 +1437,8 @@ class _CartPageState extends State<_CartPage> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          scrollable: true,
           title: const Text('Delivery Address'),
           content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
