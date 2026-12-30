@@ -27,7 +27,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.text('Workly Mart'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: 'Layout overflow or widget exception at $size');
+      final exception = tester.takeException();
+      if (exception is FlutterError) debugPrint('LAYOUT_DIAGNOSTIC $size\\n${exception.toStringDeep()}');
+      expect(exception, isNull, reason: 'Layout overflow or widget exception at $size');
     });
   }
 
@@ -48,7 +50,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(tester.takeException(), isNull, reason: 'Layout overflow with 1.3x text scaling');
+    final exception = tester.takeException();
+    if (exception is FlutterError) debugPrint('LAYOUT_DIAGNOSTIC 1.3x\\n${exception.toStringDeep()}');
+    expect(exception, isNull, reason: 'Layout overflow with 1.3x text scaling');
   });
   testWidgets('Static information pages fit compact, standard and tablet viewports', (tester) async {
     const pageSizes = <Size>[
