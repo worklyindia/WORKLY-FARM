@@ -74,7 +74,7 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
       if (mounted) setState(() => syncingSrf = false);
     }
   }
-  String money(dynamic value) => '₹${(value as num? ?? 0).toStringAsFixed(2)}';
+  String _inventoryDisplayName(Map row) {\n    final raw = (row['name'] ?? '').toString().trim();\n    if (raw.isEmpty || const {'email', 'password', 'token', 'id'}.contains(raw.toLowerCase())) return 'Unverified Inventory Record';\n    return raw;\n  }\n  String money(dynamic value) => '₹${(value as num? ?? 0).toStringAsFixed(2)}';
   String date(dynamic raw) {
     final d = DateTime.tryParse(raw?.toString() ?? '');
     if (d == null) return '—';
@@ -105,8 +105,8 @@ class _AdminFulfillmentChargesPageState extends State<AdminFulfillmentChargesPag
               const Text('Recent SRF Orders', style: TextStyle(fontWeight: FontWeight.w800)),
               for (final row in (srfResult!['orders'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Order: ${row['channel_order_id'] ?? row['shiprocket_order_id'] ?? 'Not Provided'}'), subtitle: Text('Fulfilment: ${row['fulfillment_status']} • Status: ${row['status']}'), trailing: Text((row['warehouse_code'] ?? '').toString())),
               const Divider(height: 20),
-              const Text('Warehouse Inventory', style: TextStyle(fontWeight: FontWeight.w800)),
-              for (final row in (srfResult!['inventory'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text((row['name'] ?? 'Inventory Item').toString()), subtitle: Text('SKU: ${row['sku'] ?? 'Not Provided'} • Blocked: ${row['blocked_quantity'] ?? 0}'), trailing: Text('Available: ${row['available_quantity'] ?? 0}')),
+              const Text('General Shiprocket Inventory (Not SRF Warehouse Confirmation)', style: TextStyle(fontWeight: FontWeight.w800)),
+              for (final row in (srfResult!['inventory'] as List? ?? const []).take(10)) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(_inventoryDisplayName(row)), subtitle: Text('SKU: ${row['sku'] ?? 'Not Provided'} • Blocked: ${row['blocked_quantity'] ?? 0}'), trailing: Text('Available: ${row['available_quantity'] ?? 0}')),
             ],
           ]))),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
