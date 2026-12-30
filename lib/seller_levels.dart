@@ -60,6 +60,7 @@ class _SellerLevelInlineCardState extends State<SellerLevelInlineCard> {
         const Icon(Icons.workspace_premium, color: Color(0xFFB58A36), size: 28),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Seller Level', style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           Text((stats!['current_level'] ?? 'New Seller').toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
           Text('Seller Performance • ${_n(stats!['delivered_orders'])} Delivered Orders', style: Theme.of(context).textTheme.bodySmall),
         ])),
