@@ -1438,7 +1438,6 @@ class _CartPageState extends State<_CartPage> {
         barrierDismissible: false,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
           insetPadding: EdgeInsets.zero,
-          constraints: const BoxConstraints.expand(),
           clipBehavior: Clip.antiAlias,
           shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           scrollable: true,
