@@ -1348,7 +1348,7 @@ class _CartPageState extends State<_CartPage> {
         final orderId = payload['order_id']?.toString();
         if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
         _refresh();
-        await _openPurchasedProduct();
+        _openPurchasedProduct();
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
           content: Text('Order Placed Successfully!'),
         ));
@@ -1385,10 +1385,10 @@ class _CartPageState extends State<_CartPage> {
         .select('id,quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url))').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
-  Future<void> _openPurchasedProduct() async {
+  void _openPurchasedProduct() {
     final product = _lastPurchasedProduct;
     if (!mounted || product == null) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
+    Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ProductDetailsPage(
         product: product,
         onAdd: () async {
@@ -1788,7 +1788,7 @@ class _CartPageState extends State<_CartPage> {
       if (result['payment'] == 'cod') {
         await _autoBookDelivery(orderId.toString());
         _refresh();
-        await _openPurchasedProduct();
+        _openPurchasedProduct();
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order Placed Successfully!')));
       } else {
         await _startRazorpayPayment(orderId.toString(), addressData['phone'].toString());
