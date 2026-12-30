@@ -1550,41 +1550,6 @@ class _AuthSheetState extends State<_AuthSheet> {
   );
 }
 
-Future<void> _createReturnRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  final details = TextEditingController();
-  try {
-    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Request a return'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: reason, decoration: const InputDecoration(labelText: 'Reason')),
-        TextField(controller: details, decoration: const InputDecoration(labelText: 'Details (optional)'), maxLines: 3),
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit request')),
-      ],
-    ));
-    if (confirmed != true) return;
-    if (reason.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a return reason.')));
-      return;
-    }
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-    await Supabase.instance.client.from('return_requests').insert({
-      'order_id': orderId, 'customer_id': user.id,
-      'reason': reason.text.trim(), 'description': details.text.trim(),
-    });
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Return request submitted.')));
-  } catch (e) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Return request failed: $e')));
-  } finally {
-    reason.dispose();
-    details.dispose();
-  }
-}
-
 Future<void> _createOrderRefundRequest(BuildContext context,String orderId) async {
  final reason=TextEditingController();
  try{
