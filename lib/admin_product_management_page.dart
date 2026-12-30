@@ -1,0 +1,105 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'seller_portal.dart';
+
+class FarmAdminPage extends StatelessWidget {
+  const FarmAdminPage({super.key});
+  @override
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Admin Moderation')),
+    body:ListView(padding:const EdgeInsets.all(16),children:[
+      Card(child:ListTile(
+        leading:const Icon(Icons.inventory_2_outlined),
+        title:const Text('Product Management'),
+        subtitle:const Text('Manage Seller Managed And Workly Mart Managed Products'),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminProductManagementPage())),
+      )),
+      Card(child:ListTile(
+        leading:const Icon(Icons.calculate_outlined),
+        title:const Text('Shared Cost Settings'),
+        subtitle:const Text('Manage Delivery Cost Allocation'),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage())),
+      )),
+    ]),
+  );
+}
+
+class AdminProductManagementPage extends StatefulWidget {
+  const AdminProductManagementPage({super.key});
+  @override State<AdminProductManagementPage> createState()=>_AdminProductManagementPageState();
+}
+
+class _AdminProductManagementPageState extends State<AdminProductManagementPage>{
+  final db=Supabase.instance.client;
+  List<Map<String,dynamic>> rows=[];
+  bool loading=true;
+  String filter='all';
+  String? error;
+
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    setState(()=>loading=true);
+    try{
+      final user=db.auth.currentUser;
+      if(user==null)throw Exception('Admin Sign-In Required.');
+      final profile=await db.from('profiles').select('role').eq('id',user.id).maybeSingle();
+      if(profile?['role']?.toString()!='admin')throw Exception('Administrator Access Required.');
+      final result=await db.from('products').select('id,name,price,discount_percent,status,management_mode,available_quantity,image_paths,seller_id,seller_profiles(store_name)').order('created_at',ascending:false);
+      rows=List<Map<String,dynamic>>.from(result);
+      error=null;
+    }catch(e){error=e.toString();}
+    if(mounted)setState(()=>loading=false);
+  }
+  Future<void> setMode(Map<String,dynamic> row,String mode)async{
+    try{
+      await db.from('products').update({'management_mode':mode}).eq('id',row['id']);
+      await load();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product Management Updated.')));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}
+  }
+  @override Widget build(BuildContext context){
+    final visible=rows.where((r)=>filter=='all'||r['management_mode']==filter).toList();
+    return Scaffold(
+      appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Could Not Load Products: $error'))):Column(children:[
+        Padding(padding:const EdgeInsets.all(12),child:DropdownButtonFormField<String>(
+          value:filter,decoration:const InputDecoration(labelText:'Management Filter',border:OutlineInputBorder()),
+          items:const [DropdownMenuItem(value:'all',child:Text('All Products')),DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
+          onChanged:(v)=>setState(()=>filter=v??'all'),
+        )),
+        Expanded(child:visible.isEmpty?const Center(child:Text('No Products Found.')):ListView.builder(
+          padding:const EdgeInsets.fromLTRB(12,0,12,12),itemCount:visible.length,
+          itemBuilder:(context,index){
+            final row=visible[index];
+            final images=row['image_paths'] is List?row['image_paths'] as List:[];
+            final mode=row['management_mode']=='workly_mart'?'workly_mart':'seller';
+            return Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Row(children:[
+                if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(width:58,height:58,child:Icon(Icons.image_not_supported)))),
+                const SizedBox(width:10),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(row['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
+                  Text('₹${row['price']} • Stock ${row['available_quantity']}'),
+                  Text('Seller: ${(row['seller_profiles'] is Map?(row['seller_profiles'] as Map)['store_name']:'Unknown').toString()}'),
+                  Text('Status: ${row['status']}'),
+                ])),
+              ]),
+              const SizedBox(height:8),
+              DropdownButtonFormField<String>(
+                value:mode,decoration:const InputDecoration(labelText:'Product Management',border:OutlineInputBorder(),isDense:true),
+                items:const [DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
+                onChanged:(v){if(v!=null&&v!=mode)setMode(row,v);},
+              ),
+              Align(alignment:Alignment.centerRight,child:TextButton.icon(
+                onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
+                icon:const Icon(Icons.edit_outlined),label:const Text('Edit Product'),
+              )),
+            ])));
+          },
+        )),
+      ]),
+    );
+  }
+}
