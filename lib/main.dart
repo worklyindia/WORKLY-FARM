@@ -17,6 +17,7 @@ import 'support_page.dart';
 import 'faq_page.dart';
 import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
+import 'shared_cost_calculator_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2645,6 +2646,7 @@ class _AccountPage extends StatelessWidget {
       const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage())),icon:const Icon(Icons.policy_outlined),label:const Text('Legal & Policies'))),
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FaqPage())),icon:const Icon(Icons.quiz_outlined),label:const Text('Frequently Asked Questions'))),
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage())),icon:const Icon(Icons.support_agent_outlined),label:const Text('Help & Support'))),
+      const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SharedCostCalculatorPage())),icon:const Icon(Icons.calculate_outlined),label:const Text('Shared Cost Calculator'))),
     ]))));
     return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
   }
@@ -2681,6 +2683,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.policy_outlined,'Legal & Policies',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const LegalPoliciesPage()))),
       _option(Icons.quiz_outlined,'Frequently Asked Questions',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FaqPage()))),
       _option(Icons.support_agent_outlined,'Help & Support',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage()))),
+      _option(Icons.calculate_outlined,'Shared Cost Calculator',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SharedCostCalculatorPage()))),
       _option(Icons.storefront_outlined,'Sell on WORKLY MART',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin Moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
