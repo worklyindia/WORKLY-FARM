@@ -132,9 +132,10 @@ class SellerProductDetailPage extends StatelessWidget {
 }
 
 class SellerProductEditorPage extends StatefulWidget {
-  const SellerProductEditorPage({super.key,this.product,this.adminManaged=false});
+  const SellerProductEditorPage({super.key,this.product,this.adminManaged=false,this.sellerId});
   final Map<String,dynamic>? product;
   final bool adminManaged;
+  final String? sellerId;
   @override State<SellerProductEditorPage> createState()=>_SellerProductEditorPageState();
 }
 class _SellerPhoto {
@@ -270,7 +271,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         videoUrl=db.storage.from('product-videos').getPublicUrl(path);
       }
       final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim()),'gst_price_inclusive':gstPriceInclusive,'management_mode':managementMode};
-      if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'status':'pending_review'});}
+      if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'management_mode':widget.adminManaged?'workly_mart':managementMode,'status':'pending_review'});}
       else{await db.from('products').update({...values,'status':widget.adminManaged?widget.product!['status']:'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
       final retained=images.toSet();
       for(final oldUrl in originalImages){if(!retained.contains(oldUrl))await _removeStored('product-images',oldUrl);}
