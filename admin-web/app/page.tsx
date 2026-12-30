@@ -1,4 +1,5 @@
 "use client";
+import AdminModeration from "./admin-moderation";
 import {useEffect,useMemo,useState} from "react";
 import {createClient,SupabaseClient} from "@supabase/supabase-js";
 type Row=Record<string,any>;
