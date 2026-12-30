@@ -1,31 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'seller_portal.dart';
+import 'seller_portal.dart' as seller;
 import 'admin_shared_cost_settings.dart';
-
-class FarmAdminPage extends StatelessWidget {
-  const FarmAdminPage({super.key});
-  @override
-  Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Admin Moderation')),
-    body:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:ListTile(
-        leading:const Icon(Icons.inventory_2_outlined),
-        title:const Text('Product Management'),
-        subtitle:const Text('Manage Seller Managed And Workly Mart Managed Products'),
-        trailing:const Icon(Icons.chevron_right),
-        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminProductManagementPage())),
-      )),
-      Card(child:ListTile(
-        leading:const Icon(Icons.calculate_outlined),
-        title:const Text('Shared Cost Settings'),
-        subtitle:const Text('Manage Delivery Cost Allocation'),
-        trailing:const Icon(Icons.chevron_right),
-        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage())),
-      )),
-    ]),
-  );
-}
 
 class AdminProductManagementPage extends StatefulWidget {
   const AdminProductManagementPage({super.key});
@@ -51,7 +27,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Continue'))],
       )));
       if(chosen==null||!mounted)return;
-      await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(adminManaged:true,sellerId:chosen)));
+      await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>seller.SellerProductEditorPage(adminManaged:true,sellerId:chosen)));
       await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could Not Start Product Creation: $e')));}
   }
