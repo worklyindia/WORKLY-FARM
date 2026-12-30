@@ -177,9 +177,7 @@ class _SellerPerformanceContent extends StatelessWidget {
       const SizedBox(height: 14),
     ]);
   }
-  Widget _levelRow(String name, String rule) => Card(child: ListTile(leading: const Icon(Icons.workspace_premium_outlined), title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)), subtitle: Text(rule)));
 }
-int _n(dynamic v) => (v as num?)?.toInt() ?? 0;
 
 
 class SellerLevelGuidePage extends StatelessWidget {
