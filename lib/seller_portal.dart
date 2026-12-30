@@ -132,8 +132,9 @@ class SellerProductDetailPage extends StatelessWidget {
 }
 
 class SellerProductEditorPage extends StatefulWidget {
-  const SellerProductEditorPage({super.key,this.product});
+  const SellerProductEditorPage({super.key,this.product,this.adminManaged=false});
   final Map<String,dynamic>? product;
+  final bool adminManaged;
   @override State<SellerProductEditorPage> createState()=>_SellerProductEditorPageState();
 }
 class _SellerPhoto {
@@ -274,7 +275,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       final retained=images.toSet();
       for(final oldUrl in originalImages){if(!retained.contains(oldUrl))await _removeStored('product-images',oldUrl);}
       if(oldVideoUrl!=null&&oldVideoUrl!=videoUrl)await _removeStored('product-videos',oldVideoUrl);
-      if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.product==null?'Product submitted for approval':'Product updated and sent for review')));Navigator.pop(context);}
+      if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(widget.adminManaged?'Product Updated':widget.product==null?'Product Submitted For Approval':'Product Updated And Sent For Review')));Navigator.pop(context);}
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
     finally{if(mounted)setState(()=>saving=false);}
   }
@@ -290,6 +291,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     ]));
   }
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+    if(!widget.adminManaged)...[const Text('Product Management',style:TextStyle(fontWeight:FontWeight.w900)),const SizedBox(height:8),DropdownButtonFormField<String>(value:managementMode,decoration:const InputDecoration(labelText:'Who Will Manage This Product?',border:OutlineInputBorder()),items:const [DropdownMenuItem(value:'seller',child:Text('Seller Managed — I Will Post And Edit')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed — Workly Mart Team Will Post And Edit'))],onChanged:(v)=>setState(()=>managementMode=v??'seller')),const SizedBox(height:12)],
     TextField(controller:name,decoration:const InputDecoration(labelText:'Product name',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:description,maxLines:4,decoration:const InputDecoration(labelText:'Description',border:OutlineInputBorder())),
      const SizedBox(height:12),const Text('Invoice Tax Details',style:TextStyle(fontWeight:FontWeight.w900)),
