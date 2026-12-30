@@ -1849,7 +1849,7 @@ class _AuthSheetState extends State<_AuthSheet> {
   );
 }
 
-Future<void> _retryCancellationRefund(BuildContext context, String cancellationRequestId) async {
+Future<void> _retryCancellationRefund(BuildContext context, String cancellationRequestId, Future<void> Function() refresh) async {
   try {
     final response = await Supabase.instance.client.functions.invoke('razorpay-payments', body: {
       'action': 'create-refund',
@@ -1862,10 +1862,10 @@ Future<void> _retryCancellationRefund(BuildContext context, String cancellationR
     if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Refund Status Updated. Failed Refunds Are Retried Safely; Completed Refunds Are Not Repeated.')),
     );
-    await _loadFinancialDetails();
+    await refresh();
   } catch (error) {
     if (context.mounted) {
-      await _loadFinancialDetails();
+      await refresh();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Refund Retry: $error')),
       );
@@ -2480,7 +2480,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         ],
         if(order['status']=='cancelled'&&order['payment_method']?.toString().toLowerCase()=='razorpay'&&order['payment_status']?.toString().toLowerCase()!='refunded'&&cancellations.first is Map)
           SizedBox(width:double.infinity,child:FilledButton.icon(
-            onPressed:financialDetailsLoading?null:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString()),
+            onPressed:financialDetailsLoading?null:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString(),_loadFinancialDetails),
             icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
           )),
       ])),
