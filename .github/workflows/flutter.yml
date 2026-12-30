@@ -135,10 +135,10 @@ jobs:
       - run: flutter test
       - name: Configure persistent Android release signing
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
           test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
@@ -154,32 +154,28 @@ jobs:
           if not kotlin:
               p = Path('android/app/build.gradle')
           s = p.read_text()
+          block = (
+              '    signingConfigs {\n'
+              + ('        create("release") {\n' if kotlin else '        release {\n')
+              + ('            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))\n' if kotlin else '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))\n')
+              + ('            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n' if kotlin else '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n')
+              + ('            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n' if kotlin else '            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n')
+              + ('            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n' if kotlin else '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n')
+              + '        }\n    }\n'
+          )
           if 'signingConfigs {' not in s:
-              block = ('    signingConfigs {\\n'
-                       '        create("release") {\\n'
-                       '            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))\\n'
-                       '            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n'
-                       '            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\\n'
-                       '            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\\n'
-                       '        }\\n'
-                       '    }\\n' if kotlin else
-                       '    signingConfigs {\\n'
-                       '        release {\\n'
-                       '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))\\n'
-                       '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\\n'
-                       '            keyAlias System.getenv("ANDROID_KEY_ALIAS")\\n'
-                       '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\\n'
-                       '        }\\n'
-                       '    }\\n')
-              s = re.sub(r'(?m)^android\\s*\\{', lambda m: m.group(0)+'\\n'+block, s, count=1)
+              s, count = re.subn(r'(?m)^android\s*\{', lambda m: m.group(0) + '\n' + block, s, count=1)
+              if count != 1:
+                  raise SystemExit('Could not find android Gradle block')
           if kotlin:
-              pattern = r'(?s)(buildTypes\\s*\\{.*?getByName\\("release"\\)\\s*\\{)'
-              s, n = re.subn(pattern, r'\\1\\n            signingConfig = signingConfigs.getByName("release")', s, count=1)
+              pattern = r'(?s)(buildTypes\s*\{.*?getByName\("release"\)\s*\{)'
+              replacement = r'\1\n            signingConfig = signingConfigs.getByName("release")'
           else:
-              pattern = r'(?s)(buildTypes\\s*\\{.*?release\\s*\\{)'
-              s, n = re.subn(pattern, r'\\1\\n            signingConfig signingConfigs.release', s, count=1)
-          if n != 1:
-              raise SystemExit('Could not attach persistent signing config to release build type')
+              pattern = r'(?s)(buildTypes\s*\{.*?release\s*\{)'
+              replacement = r'\1\n            signingConfig signingConfigs.release'
+          s, count = re.subn(pattern, replacement, s, count=1)
+          if count != 1:
+              raise SystemExit('Could not attach persistent signing config')
           p.write_text(s)
           print('Persistent release signing configured')
           PY
@@ -188,7 +184,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             echo "Android release build attempt ${attempt}/4"
-            if flutter build apk --release \
+            if flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
               --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
               --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
               exit 0
