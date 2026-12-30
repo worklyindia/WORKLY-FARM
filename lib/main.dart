@@ -200,7 +200,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList()..sort(_compareProductRatings);
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child: tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))),
-      bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+      bottomNavigationBar:NavigationBar(height:88,labelBehavior:NavigationDestinationLabelBehavior.onlyShowSelected,backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
