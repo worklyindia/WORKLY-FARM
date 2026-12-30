@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workly_farm/main.dart';
+import 'package:workly_farm/faq_page.dart';
+import 'package:workly_farm/legal_pages.dart';
+import 'package:workly_farm/customer_levels.dart';
+import 'package:workly_farm/seller_levels.dart';
 
 void main() {
   const viewports = <Size>[
@@ -46,4 +50,36 @@ void main() {
 
     expect(tester.takeException(), isNull, reason: 'Layout overflow with 1.3x text scaling');
   });
+  testWidgets('Static information pages fit compact, standard and tablet viewports', (tester) async {
+    const pageSizes = <Size>[
+      Size(320, 568),
+      Size(360, 740),
+      Size(393, 852),
+      Size(800, 1280),
+    ];
+    const pages = <Widget>[
+      FaqPage(),
+      LegalPoliciesPage(),
+      CustomerLevelGuidePage(),
+      SellerLevelGuidePage(),
+    ];
+
+    for (final page in pages) {
+      for (final size in pageSizes) {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(MaterialApp(home: page));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: '${page.runtimeType} overflowed or failed at $size',
+        );
+      }
+    }
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  });
+
 }
