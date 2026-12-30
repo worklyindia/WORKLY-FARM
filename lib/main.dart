@@ -9,7 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'seller_portal.dart' hide Text;
+import 'seller_portal.dart' hide Text, FarmAdminPage;
 import 'seller_levels.dart';
 import 'customer_levels.dart';
 import 'legal_pages.dart';
