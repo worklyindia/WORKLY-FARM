@@ -1437,7 +1437,10 @@ class _CartPageState extends State<_CartPage> {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          insetPadding: EdgeInsets.zero,
+          constraints: const BoxConstraints.expand(),
+          clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
           scrollable: true,
           title: const Text('Delivery Address'),
           content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
@@ -1640,21 +1643,42 @@ class _CartPageState extends State<_CartPage> {
       },
       body: jsonEncode({'order_id': orderId}),
     );
-    final payload = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(payload['error']?.toString() ?? 'Could not start online payment.');
+    Map<String, dynamic> payload;
+    try {
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map) throw const FormatException('Invalid payment response.');
+      payload = Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      throw Exception('Online Payment Service Returned An Invalid Response. Please Retry.');
     }
-    _razorpay.open({
-      'key': payload['key_id'],
-      'amount': payload['amount'],
-      'currency': payload['currency'] ?? 'INR',
-      'order_id': payload['razorpay_order_id'],
-      'name': 'Workly Mart',
-      'description': 'Farm marketplace order',
-      'prefill': {'contact': phone, 'email': user.email ?? ''},
-      'notes': {'workly_order_id': orderId},
-      'theme': {'color': '#176B3A'},
-    });
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = payload['details']?.toString();
+      throw Exception([
+        payload['error']?.toString() ?? 'Could Not Start Online Payment.',
+        if (detail != null && detail.isNotEmpty) detail,
+      ].join(' '));
+    }
+    final key = payload['key_id']?.toString() ?? '';
+    final gatewayOrderId = payload['razorpay_order_id']?.toString() ?? '';
+    final amount = (payload['amount'] as num?)?.toInt() ?? 0;
+    if (key.isEmpty || gatewayOrderId.isEmpty || amount <= 0) {
+      throw Exception('Online Payment Setup Is Incomplete. Please Contact Workly Mart Support.');
+    }
+    try {
+      _razorpay.open({
+        'key': key,
+        'amount': amount,
+        'currency': payload['currency'] ?? 'INR',
+        'order_id': gatewayOrderId,
+        'name': 'Workly Mart',
+        'description': 'Workly Mart Order Payment',
+        'prefill': {'contact': phone, 'email': user.email ?? ''},
+        'notes': {'workly_order_id': orderId},
+        'theme': {'color': '#176B3A'},
+      });
+    } catch (error) {
+      throw Exception('Razorpay Checkout Could Not Open: $error');
+    }
   }
   @override
   Widget build(BuildContext context) {
