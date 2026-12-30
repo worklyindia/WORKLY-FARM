@@ -1,4 +1,5 @@
 name: Flutter checks and Android APK # validates Workly Mart Android, legal pages, and admin web
+run-name: Workly Mart Build - ${{ github.ref_name }}
 
 on:
   push:
