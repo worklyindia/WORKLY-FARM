@@ -1533,6 +1533,7 @@ class _CartPageState extends State<_CartPage> {
     final pin = TextEditingController();
     name.text = (profile?['full_name'] ?? '').toString();
     phone.text = (profile?['phone'] ?? '').toString();
+    var preparingSummary = false;
     try {
       final result = await showDialog<Map<String, dynamic>>(
         context: context,
@@ -1667,7 +1668,7 @@ class _CartPageState extends State<_CartPage> {
         ),
       );
       if (result == null) return;
-      var preparingSummary = true;
+      preparingSummary = true;
       showDialog<void>(
         context: context,
         barrierDismissible: false,
