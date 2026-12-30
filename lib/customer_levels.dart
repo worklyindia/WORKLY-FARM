@@ -79,7 +79,6 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
         )),
       ]));
   }
-  Widget _tier(String title,String rule)=>Card(child:ListTile(leading:const Icon(Icons.workspace_premium_outlined),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(rule)));
 }
 
 
