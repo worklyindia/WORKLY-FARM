@@ -55,7 +55,7 @@ class WorklyFarmApp extends StatelessWidget {
           ),
           filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
           outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)))),
-          navigationBarTheme: NavigationBarThemeData(height: 112, elevation: 0, indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+          navigationBarTheme: NavigationBarThemeData(height: 80, elevation: 0, indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
           snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
         ),
         darkTheme: ThemeData(
@@ -2638,7 +2638,7 @@ class _AccountPage extends StatelessWidget {
   final VoidCallback onOrdersTap;
   @override Widget build(BuildContext context) {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
-    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:SingleChildScrollView(child:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
       const Text('Welcome to WORKLY MART',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
@@ -2647,7 +2647,7 @@ class _AccountPage extends StatelessWidget {
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FaqPage())),icon:const Icon(Icons.quiz_outlined),label:const Text('Frequently Asked Questions'))),
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SupportPage())),icon:const Icon(Icons.support_agent_outlined),label:const Text('Help & Support'))),
       const SizedBox(height:8),SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SharedCostCalculatorPage())),icon:const Icon(Icons.calculate_outlined),label:const Text('Shared Cost Calculator'))),
-    ]))));
+    ])))));
     return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
   }
 }
