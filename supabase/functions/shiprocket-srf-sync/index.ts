@@ -63,12 +63,14 @@ Deno.serve(async (req: Request) => {
     };
 
     // Read-only endpoints. This action never creates shipments, moves stock or debits wallets.
-    const [ordersPayload, inventoryPayload] = await Promise.all([
+    const [ordersPayload, inventoryPayload, productsPayload] = await Promise.all([
       call("/orders?fbs_all_orders=1&shipping_method=fbs&per_page=200&page=1"),
       call("/inventory?per_page=200&page=1"),
+      call("/products?per_page=200&page=1"),
     ]);
     const orders = rowsFrom(ordersPayload);
     const inventory = rowsFrom(inventoryPayload);
+    const products = rowsFrom(productsPayload);
     // The list endpoint may omit fulfillment_status; the order detail endpoint documents it for SRF.
     const detailedOrders = await Promise.all(orders.slice(0, 20).map(async (order: any) => {
       const id = order.id ?? order.order_id;
@@ -115,16 +117,25 @@ Deno.serve(async (req: Request) => {
       synced_at: new Date().toISOString(),
       orders_endpoint: "success",
       inventory_endpoint: "success",
+      products_endpoint: "success",
       srf_order_rows_first_page: orders.length,
       inventory_rows_first_page: inventory.length,
+      product_catalog_rows_first_page: products.length,
       srf_orders_total: ordersPayload?.meta?.pagination?.total ?? null,
       inventory_total: inventoryPayload?.meta?.pagination?.total ?? null,
       order_detail_checks: Math.min(orders.length, 20),
       orders: safeOrders,
       inventory: safeInventory,
+      products: products.slice(0, 100).map((product: any) => ({
+        product_id: product.id ?? null,
+        name: product.name ?? "Unnamed Product",
+        sku: product.sku ?? product.master_sku ?? null,
+        status: product.status ?? null,
+      })),
       pagination: {
         orders: ordersPayload?.meta?.pagination ?? ordersPayload?.meta ?? null,
         inventory: inventoryPayload?.meta?.pagination ?? inventoryPayload?.meta ?? null,
+        products: productsPayload?.meta?.pagination ?? productsPayload?.meta ?? null,
       },
       notice: "Read-only SRF check completed. No order was booked, no inventory was changed and no seller wallet was debited.",
     });
