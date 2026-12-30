@@ -1768,6 +1768,41 @@ class _CartPageState extends State<_CartPage> {
         final first = shippingRows.first['products'];
         if (first is Map) _lastPurchasedProduct = FarmProduct.fromMap(Map<String, dynamic>.from(first));
       }
+      final deliveryEtas = rates.whereType<Map>().toList();
+      double? maxDeliveryHours;
+      int? maxDeliveryDays;
+      DateTime? explicitDeliveryDate;
+      for (final etaRow in deliveryEtas) {
+        final hours = (etaRow['estimated_delivery_hours'] as num?)?.toDouble();
+        if (hours != null && hours >= 0) {
+          maxDeliveryHours = maxDeliveryHours == null ? hours : (hours > maxDeliveryHours ? hours : maxDeliveryHours);
+        }
+        final etaText = etaRow['estimated_delivery']?.toString().trim() ?? '';
+        if (etaText.isNotEmpty) {
+          final parsedDate = DateTime.tryParse(etaText);
+          if (parsedDate != null) {
+            if (explicitDeliveryDate == null || parsedDate.isAfter(explicitDeliveryDate)) {
+              explicitDeliveryDate = parsedDate;
+            }
+          } else {
+            final dayMatches = RegExp(r'\\d+').allMatches(etaText).map((m) => int.tryParse(m.group(0)!) ?? 0).where((n) => n > 0).toList();
+            if (dayMatches.isNotEmpty) {
+              final days = dayMatches.reduce((a, b) => a > b ? a : b);
+              maxDeliveryDays = maxDeliveryDays == null ? days : (days > maxDeliveryDays ? days : maxDeliveryDays);
+            }
+          }
+        }
+      }
+      final estimatedDeliveryDate = explicitDeliveryDate ??
+          (maxDeliveryHours != null
+              ? DateTime.now().add(Duration(hours: maxDeliveryHours.ceil()))
+              : maxDeliveryDays != null
+                  ? DateTime.now().add(Duration(days: maxDeliveryDays))
+                  : null);
+      final monthNames = const ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final estimatedDeliveryLabel = estimatedDeliveryDate == null
+          ? 'Date Will Be Confirmed'
+          : '${estimatedDeliveryDate.day} ${monthNames[estimatedDeliveryDate.month - 1]} ${estimatedDeliveryDate.year}';
       final customerDelivery = (rateBody['customer_delivery_fee'] as num?)?.toDouble() ?? 0;
       final deliveryCharge = (rateBody['total_courier_estimate'] as num?)?.toDouble() ?? customerDelivery;
       final deliveryDiscount = (deliveryCharge - customerDelivery).clamp(0.0, double.infinity).toDouble();
@@ -1792,6 +1827,30 @@ class _CartPageState extends State<_CartPage> {
                 children: [
                   const Text('Your Items', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 10),
+                  Card(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.local_shipping_outlined, color: Color(0xFF176B3A)),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Estimated Delivery Date',
+                                    style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
+                                Text(estimatedDeliveryLabel,
+                                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.calendar_today_outlined, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
                   for (final row in shippingRows)
                     Builder(builder: (context) {
                       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
