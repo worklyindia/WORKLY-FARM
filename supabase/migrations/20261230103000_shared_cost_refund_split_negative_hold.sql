@@ -84,7 +84,7 @@ begin
   insert into public.seller_wallets(seller_id) values(h.seller_id) on conflict(seller_id) do nothing;
   select * into w from public.seller_wallets where seller_id=h.seller_id for update;
   v_net:=greatest(0,h.gross_sale-coalesce(h.hold_debits,0)-case when h.delivery_payer='seller' then coalesce(h.delivery_charge,0) else 0 end);
-  v_recovery:=least(v_net,greatest(0,-w.hold_balance)); v_credit:=v_net-v_recovery;
+  v_recovery:=least(v_net,greatest(0,h.gross_sale-w.hold_balance)); v_credit:=v_net-v_recovery;
   if h.delivery_payer='seller' and coalesce(h.delivery_charge,0)>0 then
    insert into public.seller_wallet_transactions(seller_id,wallet_id,shipment_id,order_id,transaction_type,amount,description,reference_key)
    values(h.seller_id,w.id,h.shipment_id,h.order_id,'debit',h.delivery_charge,'Delivery Charge','hold:'||h.id::text||':delivery-debit') on conflict(reference_key) do nothing;
