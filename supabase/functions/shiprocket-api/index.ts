@@ -179,9 +179,21 @@ Deno.serve(async (req: Request) => {
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
-      .select("id,quantity,unit_price,seller_id,products(id,name,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)")
+      .select("id,quantity,unit_price,seller_id,products(id,name,management_mode,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type)")
       .eq("order_id", orderId);
     if (itemsError || !items?.length) return json({ error: "Order has no products" }, 422);
+
+    // Never route Workly Mart Managed inventory through the seller's personal pickup address.
+    // SRF inbound/order creation requires the seller's activated SRF account and warehouse workflow.
+    const worklyManagedItems = items.filter((item: any) => String(item.products?.management_mode || "seller") === "workly_mart");
+    if (worklyManagedItems.length) {
+      return json({
+        connected: false,
+        code: "SRF_ONBOARDING_REQUIRED",
+        error: "This order contains Workly Mart Managed products. It has been stopped safely because Shiprocket Fulfilment warehouse order creation is not yet configured for this account. Complete SRF onboarding, confirm the warehouse pickup location and enable the official SRF order workflow before booking. No seller-pickup shipment was created.",
+        workly_managed_items: worklyManagedItems.length,
+      }, 409);
+    }
 
     const groups = new Map<string, any[]>();
     for (const item of items) {
