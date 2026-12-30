@@ -150,7 +150,8 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   late final name=TextEditingController(text:widget.product?['name']?.toString()??''),description=TextEditingController(text:widget.product?['description']?.toString()??''),price=TextEditingController(text:widget.product?['price']?.toString()??''),discount=TextEditingController(text:(widget.product?['discount_percent']??0).toString()),stock=TextEditingController(text:widget.product?['available_quantity']?.toString()??'');
   late final hsnCode=TextEditingController(text:widget.product?['hsn_code']?.toString()??''),gstRate=TextEditingController(text:widget.product?['gst_rate']?.toString()??'');
   late final shippingWeight=TextEditingController(text:widget.product?['shipping_weight_kg']?.toString()??''),shippingLength=TextEditingController(text:widget.product?['shipping_length_cm']?.toString()??''),shippingBreadth=TextEditingController(text:widget.product?['shipping_breadth_cm']?.toString()??''),shippingHeight=TextEditingController(text:widget.product?['shipping_height_cm']?.toString()??'');
-  bool gstPriceInclusive=false;\n  String managementMode='seller';
+  bool gstPriceInclusive=false;
+  String managementMode='seller';
   List<Map<String,dynamic>> categories=[];
   String? categoryId;
   String unit='kg';
