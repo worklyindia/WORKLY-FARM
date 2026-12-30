@@ -1667,6 +1667,35 @@ class _CartPageState extends State<_CartPage> {
         ),
       );
       if (result == null) return;
+      var preparingSummary = true;
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => Dialog.fullscreen(
+          child: Scaffold(
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              title: const Text('Delivery Address'),
+            ),
+            body: const Center(
+              child: Padding(
+                padding: EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 18),
+                    Text('Preparing Your Order Summary', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                    SizedBox(height: 8),
+                    Text('Checking Delivery Charges. Please Wait.', textAlign: TextAlign.center),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
       Map<String, dynamic> addressData;
       if (result['new'] == true) {
         if (makeDefault) await db.from('customer_addresses').update({'is_default': false}).eq('user_id', user.id);
@@ -1708,6 +1737,10 @@ class _CartPageState extends State<_CartPage> {
         throw Exception(rateBody['error']?.toString() ?? 'Could Not Calculate Delivery Charge.');
       }
       final rates = rateBody['rates'] is List ? rateBody['rates'] as List : [];
+      if (preparingSummary && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        preparingSummary = false;
+      }
       final split = rateBody['delivery_cost_split'] is Map ? rateBody['delivery_cost_split'] as Map : const {'customer_percent':25,'seller_percent':50,'workly_mart_percent':25};
       final customerPercent = (split['customer_percent'] as num?)?.toString() ?? '25';
       final sellerPercent = (split['seller_percent'] as num?)?.toString() ?? '50';
@@ -1774,7 +1807,7 @@ class _CartPageState extends State<_CartPage> {
                               Text(product['name']?.toString() ?? 'Product', maxLines: 2, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
                               Text('Qty: ${quantity.toStringAsFixed(quantity % 1 == 0 ? 0 : 2)}'),
-                              Text('₹${finalPrice.toStringAsFixed(2)}',
+                              Text('₹${price.toStringAsFixed(2)}',
                                   style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF23834A))),
                             ])),
                             Text('₹${(finalPrice * quantity).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -1784,7 +1817,11 @@ class _CartPageState extends State<_CartPage> {
                     }),
                   const Divider(height: 24),
                   _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
-                  if (discountTotal > 0) _CheckoutTotalRow(label: 'Discount', value: -discountTotal, valueColor: const Color(0xFF23834A)),
+                  if (discountTotal > 0) _CheckoutTotalRow(
+                    label: 'Discount (${(discountTotal / originalSubtotal * 100).toStringAsFixed(0)}%)',
+                    value: -discountTotal,
+                    valueColor: const Color(0xFF23834A),
+                  ),
                   if (discountTotal > 0) _CheckoutTotalRow(label: 'You Save', value: discountTotal, valueColor: const Color(0xFF23834A)),
                   _CheckoutTotalRow(label: 'Delivery Charge', value: customerDelivery),
                   const Divider(height: 24),
@@ -1825,6 +1862,10 @@ class _CartPageState extends State<_CartPage> {
         await _startRazorpayPayment(orderId.toString(), addressData['phone'].toString());
       }
     } catch (error) {
+      if (preparingSummary && mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        preparingSummary = false;
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Checkout Failed: $error')));
     } finally {
       for (final controller in [label, name, phone, line1, line2, landmark, city, district, state, pin]) {
