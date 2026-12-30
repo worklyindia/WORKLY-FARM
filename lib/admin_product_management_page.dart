@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'seller_portal.dart';
+import 'admin_shared_cost_settings.dart';
 
 class FarmAdminPage extends StatelessWidget {
   const FarmAdminPage({super.key});
