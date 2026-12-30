@@ -1770,7 +1770,7 @@ class _CartPageState extends State<_CartPage> {
                               Text(product['name']?.toString() ?? 'Product', maxLines: 2, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
                               Text('Qty: ${quantity.toStringAsFixed(quantity % 1 == 0 ? 0 : 2)}'),
-                              Text('₹${finalPrice.toStringAsFixed(2)} each',
+                              Text('₹${finalPrice.toStringAsFixed(2)}',
                                   style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF23834A))),
                             ])),
                             Text('₹${(finalPrice * quantity).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900)),
