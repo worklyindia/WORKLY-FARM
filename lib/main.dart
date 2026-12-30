@@ -562,10 +562,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       if (inCart) {
         await Supabase.instance.client.from('cart_items').delete()
             .eq('user_id', user.id).eq('product_id', widget.product.id!);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Removed From Cart.')));
+        
       } else {
         await widget.onAdd();
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added To Cart.')));
+        
       }
       if (mounted) setState(() => inCart = !inCart);
     } catch (error) {
@@ -645,7 +645,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         Expanded(child:OutlinedButton.icon(
           onPressed:cartBusy?null:_toggleCart,
           icon:Icon(inCart?Icons.remove_shopping_cart_outlined:Icons.shopping_cart_outlined),
-          label:Text(cartBusy?'Please Wait':(inCart?'Remove From Cart':'Add To Cart'),maxLines:1),
+          label:Text(cartBusy?'Please Wait':(inCart?'Remove Cart':'Add To Cart'),maxLines:1),
           style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
         )),
         const SizedBox(width:10),
@@ -1453,8 +1453,35 @@ class _CartPageState extends State<_CartPage> {
     final user = db.auth.currentUser;
     if (user == null) return;
     final shippingRows = await db.from('cart_items')
-        .select('quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
+        .select('quantity,products(id,seller_id,name,description,price,unit,status,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
         .eq('user_id', user.id);
+    final unavailableRows = shippingRows.where((row) {
+      final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
+      final status = product['status']?.toString();
+      final stock = (product['available_quantity'] as num?)?.toInt() ?? 0;
+      final requested = (row['quantity'] as num?)?.toInt() ?? 0;
+      return status != 'active' || stock < requested;
+    }).toList();
+    if (unavailableRows.isNotEmpty) {
+      final details = unavailableRows.map((row) {
+        final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
+        final stock = (product['available_quantity'] as num?)?.toInt() ?? 0;
+        final requested = (row['quantity'] as num?)?.toInt() ?? 0;
+        return '${product['name'] ?? 'Product'} (Available: $stock, In Cart: $requested)';
+      }).join('\\n');
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Product Stock Updated'),
+            content: Text('Please Update Your Cart Before Checkout.\\n\\n$details'),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ),
+        );
+      }
+      _refresh();
+      return;
+    }
     final cartCountryMismatch = shippingRows.where((row) {
       final product = row['products'] is Map ? Map<String, dynamic>.from(row['products'] as Map) : <String, dynamic>{};
       final sellerProfile = product['seller_profiles'] is Map ? Map<String, dynamic>.from(product['seller_profiles'] as Map) : <String, dynamic>{};
