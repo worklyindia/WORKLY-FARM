@@ -270,13 +270,16 @@ Deno.serve(async(req)=>{
      ? settings.refund_original_delivery_on_seller_fault===true
      : settings.refund_original_delivery_on_customer_change_mind===true;
    deliveryRefundAmount=refundDelivery?deliveryFee:0;
-   const customerPaysReverse=returnType==="customer_changed_mind"&&settings.customer_changed_mind_pays_reverse_pickup===true;
-   if(customerPaysReverse&&reverseChargeIsVerified)
-     reversePickupDeduction=actualReverseCharge;
+   const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
+   if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
+   if(reverseChargeIsVerified)
+     reversePickupDeduction=Math.round(actualReverseCharge*Number(sharedCost.customer_percent)/100*100)/100;
+   const sellerReverseShare=Math.round(actualReverseCharge*Number(sharedCost.seller_percent)/100*100)/100;
+   const worklyReverseShare=Math.round(actualReverseCharge*Number(sharedCost.workly_mart_percent)/100*100)/100;
    amount=Math.max(0,Math.round((productBase+deliveryRefundAmount-reversePickupDeduction)*100)/100);
-   if(amount<=0)return json({error:"Calculated refund is zero or negative; review the return charge and refund settings"},409);
+   if(amount<=0)return json({error:"Calculated refund is zero or negative; review the verified reverse charge and Shared Cost Settings"},409);
    productAmount=productBase;
-   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:reverseChargeIsVerified,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_payer:customerPaysReverse?"customer":(returnType==="seller_fault"&&settings.seller_fault_pays_reverse_pickup===true)?"seller":settings.workly_pays_reverse_pickup===true?"workly_mart":"seller",settings_id:settings.id,settings_updated_at:settings.updated_at};
+   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:reverseChargeIsVerified,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,settings_id:settings.id,settings_updated_at:settings.updated_at};
    orderId=rr.order_id;returnRequestId=rr.id;
   }else if(orderRefundId){
    const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
