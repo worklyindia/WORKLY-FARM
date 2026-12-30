@@ -1436,92 +1436,134 @@ class _CartPageState extends State<_CartPage> {
       final result = await showDialog<Map<String, dynamic>>(
         context: context,
         barrierDismissible: false,
-        builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
-          insetPadding: EdgeInsets.zero,
-          clipBehavior: Clip.antiAlias,
-          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-          scrollable: true,
-          title: const Text('Delivery Address'),
-          content: SizedBox(width: 440, child: SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (rows.isNotEmpty && !adding) ...[
-                const Text('Choose A Saved Address', style: TextStyle(fontWeight: FontWeight.w800)),
-                DropdownButtonFormField<String>(
-                  value: selectedId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Saved Address'),
-                  items: rows.map((row) => DropdownMenuItem(
-                    value: row['id'].toString(),
-                    child: Text('${row['label']} • ${row['recipient_name']} • ${row['pincode']}', overflow: TextOverflow.ellipsis),
-                  )).toList(),
-                  onChanged: (value) => setDialogState(() => selectedId = value),
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => Dialog.fullscreen(
+            child: Scaffold(
+              appBar: AppBar(
+                automaticallyImplyLeading: false,
+                title: const Text('Delivery Address'),
+                actions: [
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              body: SafeArea(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (rows.isNotEmpty && !adding) ...[
+                        const Text('Choose A Saved Address', style: TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<String>(
+                          value: selectedId,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Saved Address', border: OutlineInputBorder()),
+                          items: rows.map((row) => DropdownMenuItem(
+                            value: row['id'].toString(),
+                            child: Text('${row['label']} • ${row['recipient_name']} • ${row['pincode']}', overflow: TextOverflow.ellipsis),
+                          )).toList(),
+                          onChanged: (value) => setDialogState(() => selectedId = value),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => setDialogState(() => adding = true),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Another Address'),
+                        ),
+                      ],
+                      if (adding) ...[
+                        const InputDecorator(
+                          decoration: InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
+                          child: Text('India (+91)'),
+                        ),
+                        const SizedBox(height: 10),
+                        if (rows.isNotEmpty) TextButton.icon(
+                          onPressed: () => setDialogState(() => adding = false),
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('Choose Saved Address'),
+                        ),
+                        TextField(controller: label, decoration: const InputDecoration(labelText: 'Address Label (Home / Work)')),
+                        TextField(controller: name, decoration: const InputDecoration(labelText: 'Full Name')),
+                        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile Number (10 Digits)')),
+                        TextField(controller: line1, decoration: const InputDecoration(labelText: 'House / Street / Village')),
+                        TextField(controller: line2, decoration: const InputDecoration(labelText: 'Area / Address Line 2 (Optional)')),
+                        TextField(controller: landmark, decoration: const InputDecoration(labelText: 'Landmark (Optional)')),
+                        TextField(controller: city, decoration: const InputDecoration(labelText: 'City')),
+                        TextField(controller: district, decoration: const InputDecoration(labelText: 'District')),
+                        TextField(controller: state, decoration: const InputDecoration(labelText: 'State')),
+                        TextField(controller: pin, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '6-Digit PIN Code')),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: makeDefault,
+                          onChanged: (value) => setDialogState(() => makeDefault = value ?? false),
+                          title: const Text('Save As Default Address'),
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      const Text('Payment Method', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'cod',
+                        groupValue: paymentMethod,
+                        onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                        title: const Text('Cash On Delivery'),
+                      ),
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'razorpay',
+                        groupValue: paymentMethod,
+                        onChanged: (value) => setDialogState(() => paymentMethod = value!),
+                        title: const Text('Online Payment • UPI / Cards / Netbanking'),
+                      ),
+                    ],
+                  ),
                 ),
-                OutlinedButton.icon(onPressed: () => setDialogState(() => adding = true),
-                    icon: const Icon(Icons.add), label: const Text('Add Another Address')),
-              ],
-              if (adding) ...[
-                const InputDecorator(
-                  decoration: InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
-                  child: Text('India (+91)'),
+              ),
+              bottomNavigationBar: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  child: Row(
+                    children: [
+                      Expanded(child: TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancel'),
+                      )),
+                      const SizedBox(width: 12),
+                      Expanded(flex: 2, child: FilledButton(
+                        onPressed: () {
+                          if (adding) {
+                            final validPhone = RegExp(r'^[0-9]{10}$').hasMatch(phone.text.trim());
+                            final validPin = RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim());
+                            if (name.text.trim().isEmpty || !validPhone || line1.text.trim().isEmpty ||
+                                city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                                content: Text('Please Enter A Valid 10-Digit Mobile Number And Complete Address With 6-Digit PIN.'),
+                              ));
+                              return;
+                            }
+                            Navigator.pop(ctx, {'new': true, 'payment': paymentMethod});
+                          } else if (selectedId != null) {
+                            Navigator.pop(ctx, {'id': selectedId, 'payment': paymentMethod});
+                          } else {
+                            ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                              content: Text('Select Or Add An India Delivery Address.'),
+                            ));
+                          }
+                        },
+                        child: Text(paymentMethod == 'cod' ? 'Place COD Order' : 'Continue To Payment'),
+                      )),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 10),
-                if (rows.isNotEmpty) TextButton.icon(
-                  onPressed: () => setDialogState(() => adding = false),
-                  icon: const Icon(Icons.arrow_back), label: const Text('Choose Saved Address'),
-                ),
-                TextField(controller: label, decoration: const InputDecoration(labelText: 'Address Label (Home / Work)')),
-                TextField(controller: name, decoration: const InputDecoration(labelText: 'Full Name')),
-                TextField(controller: phone, keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Mobile Number (10 Digits)')),
-                TextField(controller: line1, decoration: const InputDecoration(labelText: 'House / Street / Village')),
-                TextField(controller: line2, decoration: const InputDecoration(labelText: 'Area / Address Line 2 (Optional)')),
-                TextField(controller: landmark, decoration: const InputDecoration(labelText: 'Landmark (Optional)')),
-                TextField(controller: city, decoration: const InputDecoration(labelText: 'City')),
-                TextField(controller: district, decoration: const InputDecoration(labelText: 'District')),
-                TextField(controller: state, decoration: const InputDecoration(labelText: 'State')),
-                TextField(controller: pin, keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: '6-Digit PIN Code')),
-                CheckboxListTile(contentPadding: EdgeInsets.zero, value: makeDefault,
-                    onChanged: (value) => setDialogState(() => makeDefault = value ?? false),
-                    title: const Text('Save As Default Address')),
-              ],
-              const SizedBox(height: 12),
-              const Text('Payment Method', style: TextStyle(fontWeight: FontWeight.w800)),
-              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'cod', groupValue: paymentMethod,
-                  onChanged: (value) => setDialogState(() => paymentMethod = value!),
-                  title: const Text('Cash On Delivery')),
-              RadioListTile<String>(contentPadding: EdgeInsets.zero, value: 'razorpay', groupValue: paymentMethod,
-                  onChanged: (value) => setDialogState(() => paymentMethod = value!),
-                  title: const Text('Online Payment • UPI / Cards / Netbanking')),
-            ],
-          ))),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (adding) {
-                  final validPhone = RegExp(r'^[0-9]{10}$').hasMatch(phone.text.trim());
-                  final validPin = RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim());
-                  if (name.text.trim().isEmpty || !validPhone || line1.text.trim().isEmpty ||
-                      city.text.trim().isEmpty || state.text.trim().isEmpty || !validPin) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
-                      content: Text('Please Enter A Valid 10-Digit Mobile Number And Complete Address With 6-Digit PIN.'),
-                    ));
-                    return;
-                  }
-                  Navigator.pop(ctx, {'new': true, 'payment': paymentMethod});
-                } else if (selectedId != null) {
-                  Navigator.pop(ctx, {'id': selectedId, 'payment': paymentMethod});
-                } else {
-                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Select Or Add An India Delivery Address.')));
-                }
-              },
-              child: Text(paymentMethod == 'cod' ? 'Place COD Order' : 'Continue To Payment'),
+              ),
             ),
-          ],
-        )),
+          ),
+        ),
       );
       if (result == null) return;
       Map<String, dynamic> addressData;
