@@ -1119,7 +1119,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         'quantity': 1,
       }, onConflict: 'user_id,product_id');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Added to cart')));
+
       }
     } catch (error) {
       if (mounted) {
