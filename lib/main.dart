@@ -142,7 +142,6 @@ class _RevosHomePageState extends State<RevosHomePage>{
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
         child: Container(
-          height: 170,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
@@ -160,6 +159,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 child: Icon(Icons.eco, size: 115, color: Color(0x337FFFFF)),
               ),
               Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
@@ -173,7 +173,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(height: 18),
                   const Text(
                     'Fresh from farms,\\nstraight to you.',
                     style: TextStyle(color: Colors.white, fontSize: 23, height: 1.08, fontWeight: FontWeight.w900),
