@@ -170,9 +170,6 @@ jobs:
         with:
           repository: ${{ github.repository }}
           ref: ${{ github.sha }}
-        with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
