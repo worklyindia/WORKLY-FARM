@@ -1785,7 +1785,7 @@ class _CartPageState extends State<_CartPage> {
               explicitDeliveryDate = parsedDate;
             }
           } else {
-            final dayMatches = RegExp(r'\\d+').allMatches(etaText).map((m) => int.tryParse(m.group(0)!) ?? 0).where((n) => n > 0).toList();
+            final dayMatches = RegExp(r'\d+').allMatches(etaText).map((m) => int.tryParse(m.group(0)!) ?? 0).where((n) => n > 0).toList();
             if (dayMatches.isNotEmpty) {
               final days = dayMatches.reduce((a, b) => a > b ? a : b);
               maxDeliveryDays = maxDeliveryDays == null ? days : (days > maxDeliveryDays ? days : maxDeliveryDays);
