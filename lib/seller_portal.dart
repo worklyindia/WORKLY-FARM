@@ -33,7 +33,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final s=await db.from('seller_profiles').select().eq('user_id',user.id).maybeSingle();
       var p=<Map<String,dynamic>>[],o=<Map<String,dynamic>>[];
       if(s!=null && s['verification_status']=='approved' && s['is_suspended']!=true){
-        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,hsn_code,gst_rate,gst_price_inclusive').eq('seller_id',s['id']).order('created_at',ascending:false));
+        p=List<Map<String,dynamic>>.from(await db.from('products').select('id,name,description,price,discount_percent,unit,available_quantity,status,image_paths,video_url,created_at,category_id,state,district,shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,shipping_package_type,hsn_code,gst_rate,gst_price_inclusive,management_mode').eq('seller_id',s['id']).order('created_at',ascending:false));
         o=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,updated_at,orders(id,created_at,delivery_address,order_items(quantity,unit_price,products(name)))').eq('seller_id',s['id']).order('updated_at',ascending:false));
       }
       if(mounted)setState(() { seller=s; products=p; orders=o; loading=false; failure=null; });
@@ -148,7 +148,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   late final name=TextEditingController(text:widget.product?['name']?.toString()??''),description=TextEditingController(text:widget.product?['description']?.toString()??''),price=TextEditingController(text:widget.product?['price']?.toString()??''),discount=TextEditingController(text:(widget.product?['discount_percent']??0).toString()),stock=TextEditingController(text:widget.product?['available_quantity']?.toString()??'');
   late final hsnCode=TextEditingController(text:widget.product?['hsn_code']?.toString()??''),gstRate=TextEditingController(text:widget.product?['gst_rate']?.toString()??'');
   late final shippingWeight=TextEditingController(text:widget.product?['shipping_weight_kg']?.toString()??''),shippingLength=TextEditingController(text:widget.product?['shipping_length_cm']?.toString()??''),shippingBreadth=TextEditingController(text:widget.product?['shipping_breadth_cm']?.toString()??''),shippingHeight=TextEditingController(text:widget.product?['shipping_height_cm']?.toString()??'');
-  bool gstPriceInclusive=false;
+  bool gstPriceInclusive=false;\n  String managementMode='seller';
   List<Map<String,dynamic>> categories=[];
   String? categoryId;
   String unit='kg';
@@ -157,7 +157,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   XFile? newVideo;
   bool removeVideo=false,loading=true,saving=false,pickingMedia=false;
   String? get oldVideoUrl => widget.product?['video_url']?.toString();
-  @override void initState(){super.initState();for(final url in List<String>.from(widget.product?['image_paths']??[])){photos.add(_SellerPhoto(url:url));}categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';packageType=widget.product?['shipping_package_type']?.toString()??'separate_packages';gstPriceInclusive=widget.product?['gst_price_inclusive']==true;load();_recoverLostMedia();}
+  @override void initState(){super.initState();for(final url in List<String>.from(widget.product?['image_paths']??[])){photos.add(_SellerPhoto(url:url));}categoryId=widget.product?['category_id']?.toString();unit=widget.product?['unit']?.toString()??'kg';packageType=widget.product?['shipping_package_type']?.toString()??'separate_packages';gstPriceInclusive=widget.product?['gst_price_inclusive']==true;managementMode=widget.product?['management_mode']?.toString()??'seller';load();_recoverLostMedia();}
   Future<void> _recoverLostMedia()async{
     try{
       final response=await ImagePicker().retrieveLostData();
@@ -249,7 +249,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     setState(()=>saving=true);
     try{
       final user=db.auth.currentUser!;
-      final seller=await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
+      final seller=widget.adminManaged\n        ? await db.from('seller_profiles').select('id,state,district').eq('id',widget.product!['seller_id']).single()\n        : await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
       final originalImages=List<String>.from(widget.product?['image_paths']??[]);
       final images=<String>[];
       for(final photo in photos){
@@ -268,9 +268,9 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         await db.storage.from('product-videos').upload(path,File(newVideo!.path),fileOptions:FileOptions(contentType:mime));
         videoUrl=db.storage.from('product-videos').getPublicUrl(path);
       }
-      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim()),'gst_price_inclusive':gstPriceInclusive};
+      final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim()),'gst_price_inclusive':gstPriceInclusive,'management_mode':managementMode};
       if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'status':'pending_review'});}
-      else{await db.from('products').update({...values,'status':'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
+      else{await db.from('products').update({...values,'status':widget.adminManaged?widget.product!['status']:'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
       final retained=images.toSet();
       for(final oldUrl in originalImages){if(!retained.contains(oldUrl))await _removeStored('product-images',oldUrl);}
       if(oldVideoUrl!=null&&oldVideoUrl!=videoUrl)await _removeStored('product-videos',oldVideoUrl);
