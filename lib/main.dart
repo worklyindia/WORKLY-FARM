@@ -1293,8 +1293,19 @@ class _CheckoutTotalRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-      Text('${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
-          style: TextStyle(fontWeight: FontWeight.w800, color: valueColor)),
+      Text(label == 'Delivery Discount Price' && value <= 0
+              ? 'Free'
+              : label == 'Delivery Charge' && value <= 0
+                  ? 'Free'
+                  : '${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: valueColor,
+            decoration: (label == 'Product Price' && valueColor == Colors.grey) ||
+                    (label == 'Delivery Charge' && valueColor == Colors.grey)
+                ? TextDecoration.lineThrough
+                : TextDecoration.none,
+          )),
     ]),
   );
 }
@@ -1762,6 +1773,12 @@ class _CartPageState extends State<_CartPage> {
         if (first is Map) _lastPurchasedProduct = FarmProduct.fromMap(Map<String, dynamic>.from(first));
       }
       final customerDelivery = (rateBody['customer_delivery_fee'] as num?)?.toDouble() ?? 0;
+      final deliveryCharge = (rateBody['total_courier_estimate'] as num?)?.toDouble() ?? customerDelivery;
+      final deliveryDiscount = (deliveryCharge - customerDelivery).clamp(0.0, double.infinity).toDouble();
+      final deliveryDiscountPercent = deliveryCharge > 0
+          ? (deliveryDiscount / deliveryCharge * 100)
+          : 0.0;
+      final totalSavings = discountTotal + deliveryDiscount;
       final totalPay = subtotal + customerDelivery;
       final accepted = await showDialog<bool>(
         context: context,
@@ -1818,20 +1835,12 @@ class _CartPageState extends State<_CartPage> {
                       );
                     }),
                   const Divider(height: 24),
+                  _CheckoutTotalRow(
+                    label: 'Product Price',
+                    value: originalSubtotal,
+                    valueColor: discountTotal > 0 ? Colors.grey : null,
+                  ),
                   if (discountTotal > 0) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Product Price'),
-                        Text(
-                          '₹${originalSubtotal.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
                     _CheckoutTotalRow(
                       label: 'Discount Price',
                       value: subtotal,
@@ -1850,18 +1859,44 @@ class _CartPageState extends State<_CartPage> {
                         ),
                       ],
                     ),
-                    _CheckoutTotalRow(
-                      label: 'You Save',
-                      value: discountTotal,
-                      valueColor: const Color(0xFF23834A),
+                  ],
+                  _CheckoutTotalRow(
+                    label: 'Delivery Charge',
+                    value: deliveryCharge,
+                    valueColor: deliveryDiscount > 0 ? Colors.grey : null,
+                  ),
+                  if (deliveryDiscount > 0) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Delivery Discount'),
+                        Text(
+                          '${deliveryDiscountPercent.toStringAsFixed(0)}%',
+                          style: const TextStyle(
+                            color: Color(0xFF23834A),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ] else
-                    _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
-                  _CheckoutTotalRow(label: 'Delivery Charge', value: customerDelivery),
+                  ],
+                  _CheckoutTotalRow(
+                    label: 'Delivery Discount Price',
+                    value: customerDelivery,
+                    valueColor: const Color(0xFF23834A),
+                  ),
+                  _CheckoutTotalRow(
+                    label: 'You Save',
+                    value: totalSavings,
+                    valueColor: const Color(0xFF23834A),
+                  ),
                   const Divider(height: 24),
                   Row(children: [
                     const Expanded(child: Text('Total Pay', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
-                    Text('₹${totalPay.toStringAsFixed(2)}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                    Text(customerDelivery <= 0
+                        ? '₹${subtotal.toStringAsFixed(2)}'
+                        : '₹${totalPay.toStringAsFixed(2)}',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
                   ]),
                 ],
               ),
