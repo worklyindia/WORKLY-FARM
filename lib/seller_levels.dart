@@ -53,20 +53,20 @@ class _SellerLevelInlineCardState extends State<SellerLevelInlineCard> {
   }
   @override Widget build(BuildContext context) {
     if (loading || stats == null) return const SizedBox.shrink();
-    return Card(child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerLevelPage(sellerId: widget.sellerId, storeName: widget.storeName, logoUrl: widget.logoUrl))),
-      child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-        const Icon(Icons.workspace_premium, color: Color(0xFFB58A36), size: 28),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Seller Level', style: Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
-          Text((stats!['current_level'] ?? 'New Seller').toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
-          Text('Seller Performance • ${_n(stats!['delivered_orders'])} Delivered Orders', style: Theme.of(context).textTheme.bodySmall),
-        ])),
-        const Icon(Icons.chevron_right),
-      ])),
-    ));
+    final level = (stats!['current_level'] ?? 'New Seller').toString();
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.workspace_premium, color: Color(0xFFB58A36), size: 16),
+          const SizedBox(width: 5),
+          Text('Seller Level', style: Theme.of(context).textTheme.bodySmall),
+          const SizedBox(width: 5),
+          Text('• $level', style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
   }
 }
 
