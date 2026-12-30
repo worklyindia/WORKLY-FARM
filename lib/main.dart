@@ -1808,17 +1808,35 @@ class _CartPageState extends State<_CartPage> {
                               Text(product['name']?.toString() ?? 'Product', maxLines: 2, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(fontWeight: FontWeight.w800)),
                               Text('Qty: ${quantity.toStringAsFixed(quantity % 1 == 0 ? 0 : 2)}'),
-                              Text('₹${price.toStringAsFixed(2)}',
-                                  style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF23834A))),
                             ])),
-                            Text('₹${(finalPrice * quantity).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900)),
+                            Text(
+                              '₹${(price * quantity).toStringAsFixed(2)}',
+                              style: const TextStyle(fontWeight: FontWeight.w900),
+                            ),
                           ]),
                         ),
                       );
                     }),
                   const Divider(height: 24),
-                  _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
-                  if (discountTotal > 0)
+                  if (discountTotal > 0) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Product Price'),
+                        Text(
+                          '₹${originalSubtotal.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                    _CheckoutTotalRow(
+                      label: 'Discount Price',
+                      value: subtotal,
+                      valueColor: const Color(0xFF23834A),
+                    ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -1832,7 +1850,13 @@ class _CartPageState extends State<_CartPage> {
                         ),
                       ],
                     ),
-                  if (discountTotal > 0) _CheckoutTotalRow(label: 'You Save', value: discountTotal, valueColor: const Color(0xFF23834A)),
+                    _CheckoutTotalRow(
+                      label: 'You Save',
+                      value: discountTotal,
+                      valueColor: const Color(0xFF23834A),
+                    ),
+                  ] else
+                    _CheckoutTotalRow(label: 'Product Price', value: originalSubtotal),
                   _CheckoutTotalRow(label: 'Delivery Charge', value: customerDelivery),
                   const Divider(height: 24),
                   Row(children: [
