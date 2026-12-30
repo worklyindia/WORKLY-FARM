@@ -829,7 +829,7 @@ class SellerWalletPage extends StatefulWidget {
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
  final db=Supabase.instance.client; bool loading=true,busy=false; String? error;
- num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[];
+ num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[];
  @override void initState(){super.initState();load();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
  List<Widget> _combinedWalletHistory(){
@@ -854,6 +854,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   transactions=w==null?[]:List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('id,order_id,transaction_type,amount,description,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
+  holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
  }catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> addBank()async{final h=TextEditingController(),b=TextEditingController(),n=TextEditingController(),i=TextEditingController();try{
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Add Bank Account'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:h,decoration:const InputDecoration(labelText:'Account Holder Name')),TextField(controller:b,decoration:const InputDecoration(labelText:'Bank Name')),TextField(controller:n,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Account Number')),TextField(controller:i,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'IFSC Code'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save Account'))]));
@@ -880,6 +881,14 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
   if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
   for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
+  if(holds.isNotEmpty)const Padding(padding:EdgeInsets.only(top:18,bottom:8),child:Text('Hold & Settlement History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+  for(final h in holds)Card(child:ListTile(
+    leading:Icon(h['status']=='released'?Icons.lock_open:h['status']=='refunded'?Icons.assignment_return:Icons.lock_clock,color:h['status']=='released'?Colors.green: h['status']=='refunded'?Colors.orange:Colors.amber),
+    title:Text('Order #${h['order_id'].toString().substring(0,8)} • ${money(h['gross_sale'])}',style:const TextStyle(fontWeight:FontWeight.w800)),
+    subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nDelivery Charge: ${money(h['delivery_charge'])} (${h['delivery_payer']}) • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
+    isThreeLine:true,
+  )),
+  if(transactions.isNotEmpty||withdrawals.isNotEmpty)const Padding(padding:EdgeInsets.only(top:18,bottom:8),child:Text('Wallet Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
   ..._combinedWalletHistory(),
 ])));
 }
