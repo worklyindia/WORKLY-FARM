@@ -39,6 +39,23 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
   String filter='all';
   String? error;
 
+  Future<void> createProduct() async {
+    try {
+      final sellers=List<Map<String,dynamic>>.from(await db.from('seller_profiles').select('id,store_name').eq('verification_status','approved').eq('is_suspended',false).order('store_name'));
+      if(!mounted)return;
+      if(sellers.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No Approved Sellers Available.')));return;}
+      String selected=sellers.first['id'].toString();
+      final chosen=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+        title:const Text('Select Seller'),
+        content:DropdownButtonFormField<String>(value:selected,isExpanded:true,items:[for(final s in sellers)DropdownMenuItem(value:s['id'].toString(),child:Text(s['store_name']?.toString()??'Seller'))],onChanged:(v)=>setDialog(()=>selected=v??selected)),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Continue'))],
+      )));
+      if(chosen==null||!mounted)return;
+      await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(adminManaged:true,sellerId:chosen)));
+      await load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could Not Start Product Creation: $e')));}
+  }
+
   @override void initState(){super.initState();load();}
   Future<void> load()async{
     setState(()=>loading=true);
@@ -63,7 +80,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
   @override Widget build(BuildContext context){
     final visible=rows.where((r)=>filter=='all'||r['management_mode']==filter).toList();
     return Scaffold(
-      appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+      appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:createProduct,icon:const Icon(Icons.add_box_outlined),tooltip:'Create Workly Mart Product'),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Could Not Load Products: $error'))):Column(children:[
         Padding(padding:const EdgeInsets.all(12),child:DropdownButtonFormField<String>(
           value:filter,decoration:const InputDecoration(labelText:'Management Filter',border:OutlineInputBorder()),
