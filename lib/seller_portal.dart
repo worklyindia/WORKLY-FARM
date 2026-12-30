@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'revos_seller_tools.dart';
+import 'seller_levels.dart';
 
 class SellerPortalPage extends StatefulWidget {
   const SellerPortalPage({super.key});
@@ -90,6 +91,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.receipt_long_outlined,'Orders & fulfilment','Review orders and update processing status',()=>open(SellerOrdersPage(orders:orders))),
         _tile(Icons.account_balance_wallet_outlined,'Wallet','Available Balance, Sale Credits And Delivery Charges',()=>open(SellerWalletPage(sellerId:seller!['id'].toString()))),
         _tile(Icons.insights_outlined,'Seller Growth','Sales performance by date range',()=>open(const RevosSellerToolsPage())),
+         _tile(Icons.verified_user_outlined,'Performance & Protection','Seller level, verified faults and automatic recovery',()=>open(SellerLevelPage(sellerId:seller!['id'].toString(),storeName:seller!['store_name']?.toString(),logoUrl:seller!['logo_url']?.toString()))),
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
   }
@@ -122,8 +124,10 @@ class SellerProductDetailPage extends StatelessWidget {
 }
 
 class SellerProductEditorPage extends StatefulWidget {
-  const SellerProductEditorPage({super.key,this.product});
+  const SellerProductEditorPage({super.key,this.product,this.adminManaged=false,this.sellerId});
   final Map<String,dynamic>? product;
+  final bool adminManaged;
+  final String? sellerId;
   @override State<SellerProductEditorPage> createState()=>_SellerProductEditorPageState();
 }
 class _SellerPhoto {
@@ -236,7 +240,10 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     setState(()=>saving=true);
     try{
       final user=db.auth.currentUser!;
-      final seller=await db.from('seller_profiles').select('id,state,district').eq('user_id',user.id).single();
+      final sellerQuery=db.from('seller_profiles').select('id,state,district');
+      final seller=widget.adminManaged
+          ? await sellerQuery.eq('id',widget.sellerId??widget.product?['seller_id']?.toString()??'').single()
+          : await sellerQuery.eq('user_id',user.id).single();
       final originalImages=List<String>.from(widget.product?['image_paths']??[]);
       final images=<String>[];
       for(final photo in photos){

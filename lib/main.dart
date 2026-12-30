@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
+import 'customer_levels.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -141,7 +142,6 @@ class _RevosHomePageState extends State<RevosHomePage>{
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
         child: Container(
-          height: 170,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
@@ -159,6 +159,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 child: Icon(Icons.eco, size: 115, color: Color(0x337FFFFF)),
               ),
               Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
@@ -172,7 +173,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(height: 18),
                   const Text(
                     'Fresh from farms,\\nstraight to you.',
                     style: TextStyle(color: Colors.white, fontSize: 23, height: 1.08, fontWeight: FontWeight.w900),
@@ -1906,6 +1907,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.location_on_outlined,'Manage Addresses',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerAddressesPage()))),
       _option(Icons.account_balance_wallet_outlined,'Wallet',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerWalletPage()))),
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
+      _option(Icons.verified_user_outlined,'Account Protection',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
       _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),

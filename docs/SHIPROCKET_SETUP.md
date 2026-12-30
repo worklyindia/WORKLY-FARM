@@ -1,58 +1,46 @@
 # WORKLY FARM — Shiprocket setup
 
-The `shiprocket-api` Edge Function uses the Shiprocket Forward Shipment API. Once credentials and package dimensions are configured, creating a shipment for an order:
-
-1. Groups order items by seller.
-2. Adds the seller pickup address to the Shiprocket account through `vendor_details` when the seller pickup is not yet verified.
-3. Creates a separate shipment for each seller.
-4. Requests AWB, pickup, label, and manifest through the Forward Shipment API.
-5. Stores each seller shipment separately so customer tracking can show every parcel.
+The `shiprocket-api` Edge Function uses the Shiprocket Forward Shipment API. Once credentials and package dimensions are configured, creating a shipment for an order groups order items by seller, registers seller pickup details where needed, creates separate parcels, and stores AWB/tracking details.
 
 ## Supabase Edge Function Secrets
 
 Set these under Supabase Dashboard → Project Settings → Edge Functions → Secrets:
 
-- `SHIPROCKET_API_EMAIL` — Shiprocket API user email (create an API user under Shiprocket Settings → API).
+- `SHIPROCKET_API_EMAIL` — Shiprocket API user email.
 - `SHIPROCKET_API_PASSWORD` — that API user's password.
-- `SHIPROCKET_WEBHOOK_TOKEN` — a long random secret used to authenticate Shiprocket webhook calls.
-- `SHIPROCKET_PACKAGE_LENGTH_CM` — actual packed parcel length in cm.
-- `SHIPROCKET_PACKAGE_BREADTH_CM` — actual packed parcel breadth in cm.
-- `SHIPROCKET_PACKAGE_HEIGHT_CM` — actual packed parcel height in cm.
-- `SHIPROCKET_PACKAGE_WEIGHT_KG` — actual packed parcel weight in kg.
-
-All four package measurements are required and must be greater than 0.5. Do not use placeholder dimensions or weight for real orders. The current product schema does not store per-product parcel dimensions/weight, so these settings represent the package profile used for each seller parcel until per-product packaging data is added.
+- `SHIPROCKET_WEBHOOK_TOKEN` — long random secret sent as the webhook's `x-api-key` header.
 
 ## Seller pickup settings
 
-Each seller must save:
-- Pickup contact name and 10-digit mobile number.
-- Pickup email address.
-- Complete pickup street/address, city, state, and 6-digit PIN code.
+Each seller must save a pickup contact name, 10-digit mobile, email, complete street address, city, state, and 6-digit PIN code.
 
-The first shipment for a seller registers the pickup location with Shiprocket. Shiprocket may reject an address or require account-side verification; in that case the function returns the provider error and the admin must resolve it in Shiprocket before retrying.
+## Tracking webhook
 
-## Shiprocket webhook
+Configure the Shiprocket tracking webhook URL:
 
-Configure the Shiprocket tracking webhook to call:
+`https://bwbzcohfordgshszwggg.supabase.co/functions/v1/carrier-tracking-hook`
 
-`https://bwbzcohfordgshszwggg.supabase.co/functions/v1/shiprocket-webhook`
+Set its security token to the same value as `SHIPROCKET_WEBHOOK_TOKEN` in the `x-api-key` header.
 
-Configure the webhook's API key/header as `x-api-key` with the same value as `SHIPROCKET_WEBHOOK_TOKEN`.
+## Automatic NDR evidence sync
 
-## Operational note
+When an authenticated tracking webhook reports an undelivered/NDR event, the webhook stores the raw webhook evidence and normalizes available reason, buyer response, proof reference and scan remarks. The Admin Trust & Protection Review screen displays the carrier reason, automated triage category, buyer response, proof reference, evidence source and sync time. Shiprocket may not include every field on every webhook.
 
-Shiprocket schedules pickup, but the seller still has to pack the parcel and hand it to the courier. Do not mark a seller parcel ready until it is physically packed. Run one low-value test order and verify AWB, pickup scheduling, manifest, tracking updates, and final delivery before accepting live customer orders.
+**Important safeguards:**
+- An NDR, RTO, generic undelivered status, or carrier remark does not automatically create a trust penalty.
+- Customer-fault events still require Admin verification and an evidence reference. Carrier reasons can be inaccurate or disputed; courier failures and fake-attempt reports must not penalize customers.
+- Evidence quality depends on the fields Shiprocket includes in its tracking webhook. Missing reason, buyer response or proof remains explicitly unavailable; do not infer it.
+- Automated triage labels are candidates only. They never create trust events or restrictions.
 
+## Address validation
+
+The `shiprocket-customer-services` Edge Function exposes the authenticated `validate_address` action. It validates Indian PIN-code format and checks live courier serviceability from each seller pickup PIN to the customer's delivery PIN using Shiprocket's Courier Serviceability API. A serviceable PIN route does not prove that a street address or house number exists; the customer must provide and confirm the full address.
+
+## Reverse pickup
+
+The same authenticated function exposes `create_reverse_pickup`. The customer must own the delivered order, select the seller and a Shiprocket-supported return reason, and have a complete pickup address. First call the action without `courier_company_id` to receive return courier quotes; then call again with the selected `courier_company_id` and the exact `confirmed_return_rate`. The function rechecks the quote and refuses to book if the amount changed. Only after explicit rate confirmation does it create the Shiprocket return order, assign the selected courier AWB, and request reverse pickup. The result is stored in `shiprocket_returns`; the unique order/seller key prevents duplicate records. AWB assignment can incur Shiprocket wallet charges. If AWB or pickup booking fails after the return order was created, the saved return stays visible for Admin recovery and must not be blindly re-created.
+- No production penalty event is auto-created by this integration.
 
 ## Seller Wallet settlement
 
-Each seller has a separate INR wallet and a read-only transaction history in the Seller Dashboard.
-
-- A seller parcel is eligible for settlement only after Shiprocket reports it as delivered.
-- The ledger records the seller's order-item sale amount as a **credit** and the actual Shiprocket parcel delivery charge as a separate **debit**.
-- A unique reference per shipment and transaction type prevents duplicate webhook deliveries from crediting/debiting twice.
-- The delivery webhook first checks its payload/create response, then attempts Shiprocket's `GET /shipments/{shipment_id}` detail endpoint for an actual freight-charge field. If no recognized actual charge is returned, the parcel remains `pending_charge`; no estimated amount is deducted.
-- History timestamps display in IST as `DD MMM YYYY | hh : mm AM/PM`.
-- COD settlement/remittance timing from Shiprocket is separate from the delivered event; this wallet records the seller's delivered sale and courier charge, not a bank payout.
-
-Do not manually invent a courier charge. Use the final actual parcel charge shown in Shiprocket billing/transaction records before completing any pending-charge settlement.
+A seller parcel becomes eligible for wallet settlement only after the shipment is marked delivered. The ledger records sale credit and verified actual carrier charges separately. Estimated rates are never treated as final invoiced freight.
