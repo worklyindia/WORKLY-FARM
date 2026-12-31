@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -165,7 +166,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   Widget build(BuildContext context) {
     if (db.auth.currentUser == null) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: Text('Sign in first to apply.')));
     if (loading) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: CircularProgressIndicator()));
-    if (profile == null) return Scaffold(appBar: AppBar(title: const Text('Join as delivery partner')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    if (profile == null) return Scaffold(appBar: AppBar(title: const Text('Join as delivery partner')), body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
       const Text('Deliver with Workly Mart', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
       const Text('Submit your details. Admin approval is required before you can receive orders.'),
       const SizedBox(height: 16),
@@ -184,7 +185,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       FilledButton(onPressed: saving ? null : apply, child: Text(saving ? 'Submitting...' : 'Submit application')),
     ]));
     if (profile!['verification_status'] != 'approved') return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: Center(child: Padding(
-      padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      padding: const EdgeInsets.all(WorklySpace.x6), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.hourglass_top, size: 52, color: Theme.of(context).colorScheme.tertiary),
         const SizedBox(height: 12),
         Text(profile!['verification_status'] == 'rejected' ? 'Application rejected' : 'Approval pending', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
@@ -194,7 +195,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       ]),
     )));
     return Scaffold(appBar: AppBar(title: const Text('Delivery Partner'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.delivery_dining)), title: Text(profile!['full_name'].toString()), subtitle: Text('Approved • ${profile!['service_area'] ?? 'Service area not set'}'))),
         const SizedBox(height: 14),
         const Text('My deliveries', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
@@ -295,7 +296,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
     if (loading) return widget.embedded
         ? const SizedBox(height:180,child:Center(child:CircularProgressIndicator()))
         : Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
-    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         const Text('Delivery partner applications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if (pending.isEmpty) const ListTile(title: Text('No pending applications')),
         ...pending.map((p) => Card(child: ListTile(
@@ -321,7 +322,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
               if (partner['full_name'] == ((assigned['delivery_partner_profiles'] as Map?)?['full_name'])) { assignedPartnerId = partner['id'].toString(); break; }
             }
           }
-          return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Order #${id.substring(0, 8)} • ₹${o['subtotal']}', style: const TextStyle(fontWeight: FontWeight.w900)),
             Text('${address['name'] ?? 'Customer'} • ${address['district'] ?? ''}, ${address['state'] ?? ''}'),
             if (assigned != null) Text('Current: ${(assigned['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${assigned['status']}'),
