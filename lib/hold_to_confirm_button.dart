@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'workly_motion.dart';
 
 class HoldToConfirmButton extends StatefulWidget {
   const HoldToConfirmButton({required this.label,required this.onConfirm});
@@ -62,12 +63,10 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
           }
           return KeyEventResult.ignored;
         },
-        child:GestureDetector(
-          behavior:HitTestBehavior.opaque,
-          onTapDown:(_)=>_start(),onTapUp:(_)=>_cancel(),onTapCancel:_cancel,
-          child:AnimatedScale(
-            scale:_holding&&!reduce?0.97:1,
-            duration:Duration(milliseconds:reduce?80:100),
+        child:WorklyPressable(
+          child:GestureDetector(
+            behavior:HitTestBehavior.opaque,
+            onTapDown:(_)=>_start(),onTapUp:(_)=>_cancel(),onTapCancel:_cancel,
             child:AnimatedBuilder(
               animation:_progress,
               builder:(context,child)=>Stack(
