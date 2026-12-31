@@ -93,7 +93,7 @@ class _WorklyPressableState extends State<WorklyPressable>
                 child: child,
               );
             }
-            return Transform.scale(scale: _scale.value, child: child);
+            return Transform.scale(scale: _pressed ? .97 : _scale.value, child: child);
           },
         ),
       );
