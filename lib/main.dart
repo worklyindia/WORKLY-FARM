@@ -1595,6 +1595,7 @@ class _CartPage extends StatefulWidget {
 class _CartPageState extends State<_CartPage> {
   late Future<List<Map<String, dynamic>>> cartFuture;
   FarmProduct? _lastPurchasedProduct;
+  bool _checkoutBusy=false,_paymentPending=false,_checkoutDone=false;
   final Razorpay _razorpay = Razorpay();
   @override
   void initState() {
@@ -1633,6 +1634,7 @@ class _CartPageState extends State<_CartPage> {
       final payload = jsonDecode(result.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
+        setState(()=>{_paymentPending=false;_checkoutDone=true;});
         final orderId = payload['order_id']?.toString();
         if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
         _refresh();
@@ -1656,6 +1658,7 @@ class _CartPageState extends State<_CartPage> {
   }
   void _handlePaymentError(PaymentFailureResponse response) {
     if (!mounted) return;
+    setState(()=>_paymentPending=false);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('Payment not completed: ${response.message ?? 'Please retry from your orders.'}'),
     ));
@@ -1737,6 +1740,13 @@ class _CartPageState extends State<_CartPage> {
   }
 
   Future<void> _checkout() async {
+    if(_checkoutBusy||_paymentPending||_checkoutDone)return;
+    setState(()=>_checkoutBusy=true);
+    try{await _runCheckout();}
+    finally{if(mounted)setState(()=>_checkoutBusy=false);}
+  }
+
+  Future<void> _runCheckout() async {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
     if (user == null) return;
@@ -2259,14 +2269,17 @@ class _CartPageState extends State<_CartPage> {
       });
       _refresh();
       if (result['payment'] == 'cod') {
+        if(mounted)setState(()=>_checkoutDone=true);
         await _autoBookDelivery(orderId.toString());
         _refresh();
         _openPurchasedProduct();
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order Placed Successfully!')));
       } else {
+        if(mounted)setState(()=>_paymentPending=true);
         await _startRazorpayPayment(orderId.toString(), addressData['phone'].toString());
       }
     } catch (error) {
+      if(mounted)setState(()=>_paymentPending=false);
       if (preparingSummary && mounted) {
         Navigator.of(context, rootNavigator: true).pop();
         preparingSummary = false;
@@ -2388,7 +2401,16 @@ class _CartPageState extends State<_CartPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             ])),
-            FilledButton(onPressed: _checkout, child: const Text('Checkout')),
+            FilledButton(
+              onPressed:_checkoutBusy||_paymentPending||_checkoutDone?null:_checkout,
+              child:_checkoutBusy
+                ?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
+                :_paymentPending
+                  ?const Text('Payment Verification Pending')
+                  :_checkoutDone
+                    ?const Icon(Icons.check_rounded)
+                    :const Text('Checkout'),
+            ),
           ]))),
         ]);
       }),
