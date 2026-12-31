@@ -2607,6 +2607,9 @@ class _CartPageState extends State<_CartPage> {
     }
   }
   Future<void> _retryRazorpayPayment() async {
+    if (_paymentPending || !_canRetryRazorpayPayment) return;
+    // Lock synchronously on the first retry tap, before any async preference read.
+    if (mounted) setState(() {_paymentPending=true;_canRetryRazorpayPayment=false;});
     final prefs = await SharedPreferences.getInstance();
     final orderId = _activeRazorpayOrderId ?? prefs.getString('workly_pending_razorpay_order');
     final phone = prefs.getString('workly_pending_razorpay_phone') ?? '';
