@@ -171,7 +171,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: [BoxShadow(color: const Color(0xFF176B3A).withOpacity(.20), blurRadius: 22, offset: const Offset(0, 10))],
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -886,8 +887,9 @@ class _MarketplaceProductCard extends StatelessWidget {
     return InkWell(
       onTap:onTap,borderRadius:BorderRadius.circular(18),
       child:Container(clipBehavior:Clip.antiAlias,
-        decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(18),
-          border:Border.all(color:Theme.of(context).dividerColor)),
+        decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(22),
+          border:Border.all(color:colors.outlineVariant.withOpacity(.65)),
+          boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.12:.045),blurRadius:18,offset:const Offset(0,7))]),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Expanded(child:Stack(children:[
             Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
@@ -1937,7 +1939,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.account_balance_wallet_outlined,'Wallet',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CustomerWalletPage()))),
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.verified_user_outlined,'Account Protection',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
-      _option(Icons.storefront_outlined,'Sell on WORKLY FARM',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
+      _option(Icons.storefront_outlined,'Sell on Workly Mart',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
       if(isOwner)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
         _option(Icons.account_balance_outlined,'Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerWalletWithdrawalsPage()))),
