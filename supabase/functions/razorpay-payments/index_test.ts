@@ -36,3 +36,13 @@ Deno.test("live Razorpay keys are rejected by test-only mode guard", () => {
   assert(!isTestModeKeyId("rzp_live_abc"), "live key must fail");
   assert(!isTestModeKeyId(undefined), "missing key must fail");
 });
+
+import { mayCreateRazorpayOrder } from "../_shared/razorpay-idempotency.ts";
+
+Deno.test("only the database's first create claim may POST a provider order", () => {
+  assert(mayCreateRazorpayOrder({create_allowed:true}), "first claimed invocation should be allowed");
+  assert(!mayCreateRazorpayOrder({create_allowed:false}), "retry must never POST another provider order");
+  assert(!mayCreateRazorpayOrder({}), "missing claim must not POST");
+  assert(!mayCreateRazorpayOrder(null), "missing claim must not POST");
+  assert(!mayCreateRazorpayOrder({create_allowed:1}), "truthy non-boolean must not POST");
+});
