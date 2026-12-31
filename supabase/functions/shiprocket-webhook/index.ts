@@ -78,37 +78,39 @@ Deno.serve(async(req:Request)=>{
    if(returnUpdate)throw returnUpdate;
    const {error:returnLedgerUpdate}=await db.from("shiprocket_return_shipments").update({current_status:status.toLowerCase().includes("deliver")?"delivered":status,updated_at:new Date().toISOString(),raw_payload:payload}).eq("order_id",returnRow.order_id).eq("seller_id",returnRow.seller_id);
    if(returnLedgerUpdate)throw returnLedgerUpdate;
-   const reverseDelivered=["delivered","delivery completed","successfully delivered"].includes(status.toLowerCase());
+   const normReturnStatus=status.toLowerCase();
+   const reverseDelivered=["delivered","delivery completed","successfully delivered"].includes(normReturnStatus);
+   const reverseHandedOver=reverseDelivered||/picked.?up|pickup completed|in transit|received by courier|shipment collected|reached origin/.test(normReturnStatus);
    if(reverseDelivered){
+    const {data:returnChargeSettlement,error:returnChargeSettlementError}=await db.rpc("settle_seller_wallet_return_charges",{p_order_id:returnRow.order_id});
+    if(returnChargeSettlementError)throw returnChargeSettlementError;
+    console.log("Seller return delivery charge settlement",returnChargeSettlement);
+   }
+   if(reverseHandedOver){
     const {data:orderSellers,error:sellerError}=await db.from("order_items").select("seller_id").eq("order_id",returnRow.order_id);
     if(sellerError)throw sellerError;
     const sellerIds=[...new Set((orderSellers??[]).map((x:any)=>String(x.seller_id)).filter(Boolean))];
     const {data:allReturns,error:allReturnsError}=await db.from("shiprocket_returns").select("seller_id,current_status").eq("order_id",returnRow.order_id);
     if(allReturnsError)throw allReturnsError;
-    const receivedForAll=sellerIds.length>0&&sellerIds.every((sid:string)=>allReturns?.some((x:any)=>String(x.seller_id)===sid&&["delivered","delivery completed","successfully delivered"].includes(String(x.current_status).toLowerCase())));
-    if(receivedForAll){
-     const {data:returnChargeSettlement,error:returnChargeSettlementError}=await db.rpc("settle_seller_wallet_return_charges",{p_order_id:returnRow.order_id});
-     if(returnChargeSettlementError)throw returnChargeSettlementError;
-     console.log("Seller return delivery charge settlement",returnChargeSettlement);
-     const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id,return_type").eq("order_id",returnRow.order_id).maybeSingle();
+    const handedOverForAll=sellerIds.length>0&&sellerIds.every((sid:string)=>allReturns?.some((x:any)=>String(x.seller_id)===sid&&(/picked.?up|pickup completed|in transit|received by courier|shipment collected|reached origin/.test(String(x.current_status||"").toLowerCase())||["delivered","delivery completed","successfully delivered"].includes(String(x.current_status||"").toLowerCase()))));
+    if(handedOverForAll){
+     const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id,return_type,status").eq("order_id",returnRow.order_id).maybeSingle();
      if(rrLookupError)throw rrLookupError;
-     if(returnRequest){
-      const {error:rrError}=await db.from("return_requests").update({status:"received",updated_at:new Date().toISOString(),admin_note:"Reverse delivery received back from courier. Automatic Razorpay refund started."}).eq("id",returnRequest.id);
+     if(returnRequest&&!["refund_pending","refunded"].includes(String(returnRequest.status||"").toLowerCase())){
+      const {error:rrError}=await db.from("return_requests").update({status:"picked_up",updated_at:new Date().toISOString(),admin_note:"Courier pickup confirmed. Razorpay refund can now be initiated."}).eq("id",returnRequest.id);
       if(rrError)throw rrError;
-      const {data:order,error:orderError}=await db.from("orders").select("id,subtotal,delivery_fee,total_amount,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
+      const {data:order,error:orderError}=await db.from("orders").select("id,subtotal,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
       if(orderError)throw orderError;
       if(order&&String(order.payment_method||"").toLowerCase()==="razorpay"&&["paid","captured","completed","success"].includes(String(order.payment_status||"").toLowerCase())){
        const refundResponse=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/razorpay-payments",{
         method:"POST",headers:{"Authorization":"Bearer "+Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),"Content-Type":"application/json"},
-        body:JSON.stringify({action:"create-refund",return_request_id:returnRequest.id,amount:Number(order.subtotal),return_type:returnRequest.return_type||"seller_fault"})
+        body:JSON.stringify({action:"create-refund",return_request_id:returnRequest.id,amount:Number(order.subtotal),return_type:returnRequest.return_type||"customer_changed_mind"})
        });
        const refundBody=await refundResponse.json().catch(()=>({}));
        if(!refundResponse.ok)throw new Error(refundBody.error||"Automatic Razorpay return refund could not be started");
-       console.log("Automatic return refund initiated",refundBody);
+       console.log("Automatic return refund initiated after courier handover",refundBody);
       }
      }
-     const {error:orError}=await db.from("order_refund_requests").update({status:"received",admin_note:"Shiprocket reverse pickup delivered back; receipt ready for refund review",reviewed_at:new Date().toISOString()}).eq("order_id",returnRow.order_id).in("status",["pending","approved","refund_pending"]);
-     if(orError)throw orError;
     }
    }
    await markAudit({event_status:"processed",matched:true,return_id:returnShipment.id,order_id:returnRow.order_id,processed_at:new Date().toISOString()});
