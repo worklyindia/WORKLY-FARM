@@ -1263,8 +1263,11 @@ class _CartPageState extends State<_CartPage> {
         isScrollControlled:true,
         useSafeArea:true,
         backgroundColor:Colors.transparent,
-        builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>Container(
-          height:MediaQuery.sizeOf(ctx).height*0.98,
+        builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState){
+          final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;
+          final availableHeight=(MediaQuery.sizeOf(ctx).height-keyboardInset).clamp(240.0,MediaQuery.sizeOf(ctx).height).toDouble();
+          return Container(
+          height:availableHeight*0.98,
           decoration:BoxDecoration(
             color:Theme.of(ctx).colorScheme.surface,
             borderRadius:const BorderRadius.vertical(top:Radius.circular(26)),
@@ -1322,25 +1325,25 @@ class _CartPageState extends State<_CartPage> {
                     onPressed:()=>setDialogState(()=>adding=false),
                     icon:const Icon(Icons.arrow_back),label:const Text('Choose Saved Address'),
                   )),
-                  TextField(controller:label,decoration:const InputDecoration(labelText:'Address Label (Home / Work)')),
+                  TextField(controller:label,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Address Label (Home / Work)')),
                   const SizedBox(height:10),
-                  TextField(controller:name,decoration:const InputDecoration(labelText:'Full Name')),
+                  TextField(controller:name,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Full Name')),
                   const SizedBox(height:10),
-                  TextField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Mobile Number')),
+                  TextField(controller:phone,scrollPadding:const EdgeInsets.only(bottom:120),keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Mobile Number')),
                   const SizedBox(height:10),
-                  TextField(controller:line1,decoration:const InputDecoration(labelText:'House / Street / Village')),
+                  TextField(controller:line1,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'House / Street / Village')),
                   const SizedBox(height:10),
-                  TextField(controller:line2,decoration:const InputDecoration(labelText:'Area / Address Line 2 (Optional)')),
+                  TextField(controller:line2,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Area / Address Line 2 (Optional)')),
                   const SizedBox(height:10),
-                  TextField(controller:landmark,decoration:const InputDecoration(labelText:'Landmark (Optional)')),
+                  TextField(controller:landmark,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Landmark (Optional)')),
                   const SizedBox(height:10),
-                  TextField(controller:city,decoration:const InputDecoration(labelText:'City')),
+                  TextField(controller:city,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'City')),
                   const SizedBox(height:10),
-                  TextField(controller:district,decoration:const InputDecoration(labelText:'District')),
+                  TextField(controller:district,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'District')),
                   const SizedBox(height:10),
-                  TextField(controller:state,decoration:const InputDecoration(labelText:'State')),
+                  TextField(controller:state,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'State')),
                   const SizedBox(height:10),
-                  TextField(controller:pin,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-Digit PIN Code')),
+                  TextField(controller:pin,scrollPadding:const EdgeInsets.only(bottom:120),keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-Digit PIN Code')),
                   CheckboxListTile(contentPadding:EdgeInsets.zero,value:makeDefault,onChanged:(v)=>setDialogState(()=>makeDefault=v??false),title:const Text('Save As Default Address')),
                 ],
                 const SizedBox(height:22),
@@ -1383,7 +1386,7 @@ class _CartPageState extends State<_CartPage> {
               ]),
             )),
           ]),
-        )),
+        );}),
       );
       if(result==null)return; Map<String,dynamic> addressData;
       if(result['new']==true){
