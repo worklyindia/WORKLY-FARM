@@ -49,28 +49,16 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       final options = (quote['return_couriers'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
       if (quote['quote_required'] == true) {
         if (options.isEmpty) throw Exception('No reverse-pickup courier is available.');
-        final db = Supabase.instance.client;
-        final returnType = (quote['return_type'] ?? 'customer_changed_mind').toString();
-        final order = await db.from('orders').select('subtotal,delivery_fee').eq('id',widget.orderId).single();
-        final split = await db.from('shared_delivery_cost_settings')
-            .select('customer_percent,seller_percent,workly_mart_percent,is_enabled').eq('id',1).single();
-        final refundSettings = await db.from('refund_product_settings')
-            .select('is_enabled,refund_original_delivery_on_seller_fault,refund_original_delivery_on_customer_change_mind').eq('id',1).single();
-        if (split['is_enabled'] != true || refundSettings['is_enabled'] != true) {
-          throw Exception('Admin Refund / Shared Cost Settings Are Not Available.');
-        }
-        final existingRows = List<Map<String,dynamic>>.from(await db.from('shiprocket_return_shipments')
-            .select('seller_id,reverse_charge').eq('order_id',widget.orderId).not('reverse_charge','is',null));
-        final existingReverseCharge = existingRows.where((x)=>x['seller_id']?.toString()!=widget.sellerId)
-            .fold<double>(0,(sum,x)=>sum+((x['reverse_charge'] as num?)?.toDouble()??0));
-        final productPrice = (order['subtotal'] as num?)?.toDouble() ?? 0;
-        final originalDelivery = (order['delivery_fee'] as num?)?.toDouble() ?? 0;
-        final customerPct = (split['customer_percent'] as num).toDouble();
-        final sellerPct = (split['seller_percent'] as num).toDouble();
-        final worklyPct = (split['workly_mart_percent'] as num).toDouble();
-        final refundOriginalDelivery = returnType == 'seller_fault'
-            ? refundSettings['refund_original_delivery_on_seller_fault'] == true
-            : refundSettings['refund_original_delivery_on_customer_change_mind'] == true;
+        final preview = quote['refund_preview'] is Map
+            ? Map<String,dynamic>.from(quote['refund_preview'] as Map)
+            : throw Exception('Refund Preview Is Unavailable. Refresh The Courier Quote.');
+        final productPrice = (preview['product_amount'] as num?)?.toDouble() ?? 0;
+        final originalDelivery = (preview['original_delivery_fee'] as num?)?.toDouble() ?? 0;
+        final existingReverseCharge = (preview['existing_reverse_charge'] as num?)?.toDouble() ?? 0;
+        final customerPct = (preview['customer_percent'] as num?)?.toDouble() ?? 0;
+        final sellerPct = (preview['seller_percent'] as num?)?.toDouble() ?? 0;
+        final worklyPct = (preview['workly_mart_percent'] as num?)?.toDouble() ?? 0;
+        final refundOriginalDelivery = preview['refund_original_delivery'] == true;
         String money(num value) => '₹'+value.toStringAsFixed(2);
         String selectedId = options.first['courier_company_id'].toString();
         final selected = await showDialog<Map<String,dynamic>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx,setDialogState) {
