@@ -535,13 +535,20 @@ Deno.serve(async(req)=>{
     await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
     return json({status:"checking",checking:true,message:"Razorpay status could not yet be verified. Do not pay again."},202);
    }
-   const paymentsResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(providerOrderId)+"/payments",{headers:{Authorization:authHeader}});
-   const paymentsBody=await paymentsResponse.json().catch(()=>({}));
-   if(!paymentsResponse.ok||!Array.isArray(paymentsBody.items)){
-    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
-    return json({status:"checking",checking:true,message:"Razorpay payment status is temporarily unavailable. Do not pay again."},202);
-   }
-   const captured=paymentsBody.items.find((p:any)=>p.status==="captured"&&p.order_id===providerOrderId&&p.currency==="INR"&&Number(p.amount)===Number(order.payment_intent_amount_paise));
+   const allProviderPayments:any[]=[];
+    for(let skip=0;skip<1000;skip+=100){
+     const paymentsResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(providerOrderId)+"/payments?count=100&skip="+skip,{headers:{Authorization:authHeader}});
+     const page=await paymentsResponse.json().catch(()=>({}));
+     if(!paymentsResponse.ok||!Array.isArray(page.items)){
+      await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+      return json({status:"checking",checking:true,message:"Razorpay payment status is temporarily unavailable. Do not pay again."},202);
+     }
+     allProviderPayments.push(...page.items);
+     if(page.items.length<100)break;
+     if(skip>=900)return json({status:"checking",checking:true,message:"Razorpay returned too many payment attempts to verify safely. Do not pay again; support review is required."},202);
+    }
+    const paymentsBody={items:allProviderPayments};
+    const captured=paymentsBody.items.find((p:any)=>p.status==="captured"&&p.order_id===providerOrderId&&p.currency==="INR"&&Number(p.amount)===Number(order.payment_intent_amount_paise));
    if(captured){
     const {error:applyError}=await admin.rpc("apply_razorpay_payment_event",{
      p_event_id:"status-check:"+captured.id,p_event_type:"payment.captured",p_provider_order_id:providerOrderId,
