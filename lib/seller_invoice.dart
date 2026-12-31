@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:http/http.dart' as http;
 
 Map<String, dynamic> _invoiceMap(dynamic value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -42,6 +43,9 @@ Future<void> printSellerInvoice({
   final interstate = sellerState.isNotEmpty && buyerState.isNotEmpty &&
       sellerState.toLowerCase() != buyerState.toLowerCase();
 
+  final logoResponse = await http.get(Uri.parse('https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png'));
+  final logo = logoResponse.statusCode == 200 && logoResponse.bodyBytes.isNotEmpty
+      ? pw.MemoryImage(logoResponse.bodyBytes) : null;
   final doc = pw.Document();
   final rows = <List<String>>[];
   double taxableTotal = 0, taxTotal = 0, itemGrossTotal = 0;
@@ -106,7 +110,9 @@ Future<void> printSellerInvoice({
           pw.Container(
             width: 42, height: 42, alignment: pw.Alignment.center,
             decoration: const pw.BoxDecoration(color: PdfColors.white, shape: pw.BoxShape.circle),
-            child: pw.Text('WM', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: ink)),
+            child: logo == null
+                ? pw.Text('WM', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: ink))
+                : pw.Padding(padding: const pw.EdgeInsets.all(4), child: pw.Image(logo, fit: pw.BoxFit.contain)),
           ),
           pw.SizedBox(width: 11),
           pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
