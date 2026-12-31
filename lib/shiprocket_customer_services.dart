@@ -55,7 +55,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
           final current = options.firstWhere((x)=>x['courier_company_id'].toString()==selectedId);
           return AlertDialog(
             title: const Text('Reverse Pickup Charges'),
-            content: Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+            content: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
               const Text('Choose a courier. Return pickup charges are separate from the original delivery.'),
               const SizedBox(height:12),
               DropdownButtonFormField<String>(
@@ -66,7 +66,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
               ),
               const SizedBox(height:12),
               Text('Return Pickup Charge: ₹'+(current['rate'] as num).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900)),
-            ]),
+            ])),
             actions:[
               TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
               FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm charge and book pickup')),
