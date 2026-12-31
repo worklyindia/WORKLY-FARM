@@ -119,6 +119,10 @@ begin
     if v_existing.status = 'captured' then
       return jsonb_build_object('status', 409, 'error', 'A payment is already captured for this order. Order confirmation is being reconciled; do not pay again.');
     end if;
+    if v_existing.status = 'authorized' then
+      update public.orders set payment_status = 'checking', payment_intent_status = 'authorized' where id = p_order_id;
+      return jsonb_build_object('status', 202, 'checking', true, 'error', 'A payment is already authorized. Confirm its status before trying again; do not pay again.');
+    end if;
 
     return jsonb_build_object(
       'status', 200,
