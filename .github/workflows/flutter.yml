@@ -16,7 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Set Up Flutter
+        id: flutter_setup
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
       - name: Generate Android platform scaffold
@@ -131,9 +133,14 @@ jobs:
           if not changed:
               print('image_cropper already uses compile SDK 34 or later')
           PY
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
-      - name: Configure persistent Android release signing
+      - name: Flutter Analyze
+        id: flutter_analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Flutter Tests
+        id: flutter_tests
+        run: flutter test
+      - name: Configure Persistent Android Release Signing
+        id: android_signing
         env:
           ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -179,7 +186,8 @@ jobs:
           p.write_text(s)
           print('Persistent release signing configured')
           PY
-      - name: Build release APK (retry transient Maven rate limits)
+      - name: Build Release APK (Retry Transient Maven Rate Limits)
+        id: release_apk
         shell: bash
         run: |
           for attempt in 1 2 3 4; do
@@ -197,14 +205,44 @@ jobs:
           done
           echo "Release build failed after 4 attempts."
           exit 1
-      - name: Name release APK
+      - name: Name Release APK
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Mart.apk
-      - uses: actions/upload-artifact@v4
+      - name: Upload Workly Mart APK Artifact
+        id: upload_apk
+        uses: actions/upload-artifact@v4
         with:
           name: Workly-Mart-Android
           path: build/app/outputs/flutter-apk/Workly-Mart.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Publish Android Build Summary
+        if: always()
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          {
+            echo "# Workly Mart — Android Build Summary"
+            echo
+            echo "| # | Build Stage | Result |"
+            echo "|---:|---|---|"
+            echo "| 1 | Flutter Setup | ${{ steps.flutter_setup.outcome || 'not run' }} |"
+            echo "| 2 | Android Platform & SDK Configuration | ${{ steps.flutter_setup.outcome || 'not run' }} |"
+            echo "| 3 | Flutter Analyze | ${{ steps.flutter_analyze.outcome || 'not run' }} |"
+            echo "| 4 | Flutter Tests | ${{ steps.flutter_tests.outcome || 'not run' }} |"
+            echo "| 5 | Persistent Release Signing | ${{ steps.android_signing.outcome || 'not run' }} |"
+            echo "| 6 | Signed Android APK Build | ${{ steps.release_apk.outcome || 'not run' }} |"
+            echo "| 7 | APK Artifact Upload | ${{ steps.upload_apk.outcome || 'not run' }} |"
+            echo
+            echo "## Build Details"
+            echo "- **App:** Workly Mart"
+            echo "- **Build Number:** ${BUILD_NUMBER}"
+            echo "- **Branch:** ${BRANCH_NAME}"
+            echo "- **Commit:** ${COMMIT_SHA}"
+            echo "- **APK Artifact:** Workly-Mart-Android / Workly-Mart.apk"
+            echo "- **Install Update:** APKs from this workflow use the persistent release signing key."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   web-admin-build:
     runs-on: ubuntu-latest
