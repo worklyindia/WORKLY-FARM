@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'workly_spacing.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -105,7 +106,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
    if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(36),child:Center(child:Text('No payment events yet. Verified Razorpay webhooks will appear here.'))),
    for(final r in visible)_eventRecord(r),
    if(loadingMore)const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator())),
-   if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
+   if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
   ])));
  }
  Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,showCheckmark:false,onSelected:(_){setState(() { group=key; eventType='all'; });load();}));
@@ -124,11 +125,11 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
  }
  void _showDetails(Map<String,dynamic> row){
   showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>DefaultTabController(length:2,child:SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
-   Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.receipt_long_outlined),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Event details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text(row['event_type']?.toString()??'Razorpay Event',style:const TextStyle(fontSize:12,color:Colors.grey))])),IconButton(onPressed:()=>_copy(row['payload']),icon:const Icon(Icons.copy_all_outlined))])),
+   Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:Row(children:[const Icon(Icons.receipt_long_outlined),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Event details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text(row['event_type']?.toString()??'Razorpay Event',style:const TextStyle(fontSize:12,color:Colors.grey))])),IconButton(onPressed:()=>_copy(row['payload']),icon:const Icon(Icons.copy_all_outlined))])),
    const TabBar(tabs:[Tab(text:'Details'),Tab(text:'Raw')]),
    Expanded(child:TabBarView(children:[
-    ListView(padding:const EdgeInsets.all(16),children:[for(final k in ['event_id','event_type','category','account_id','entity_type','entity_id','amount_paise','currency','status','contact','email','error_code','error_description','signature_verified','handled','handler_note','event_created_at','created_at'])if(row[k]!=null)_eventDetail(k,row[k])]),
-    SingleChildScrollView(padding:const EdgeInsets.all(16),child:SelectableText(const JsonEncoder.withIndent('  ').convert(row['payload']??{}),style:const TextStyle(fontFamily:'monospace',fontSize:11))),
+    ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[for(final k in ['event_id','event_type','category','account_id','entity_type','entity_id','amount_paise','currency','status','contact','email','error_code','error_description','signature_verified','handled','handler_note','event_created_at','created_at'])if(row[k]!=null)_eventDetail(k,row[k])]),
+    SingleChildScrollView(padding:const EdgeInsets.all(WorklySpace.x4),child:SelectableText(const JsonEncoder.withIndent('  ').convert(row['payload']??{}),style:const TextStyle(fontFamily:'monospace',fontSize:11))),
    ])),
   ])))));
  }
@@ -181,7 +182,7 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     final q=search.toLowerCase(),hay=[r['awb_code'],r['status_text'],r['event_type'],r['event_status'],r['order_id'],r['error_message'],r['payload']].join(' ').toLowerCase();
     return ok&&(q.isEmpty||hay.contains(q));
   }).toList();
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
     SizedBox(height:46,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(f.$2),selected:filter==f.$1,showCheckmark:false,onSelected:(_){setState(()=>filter=f.$1);load();}))])),
     Card(child:Padding(padding:const EdgeInsets.all(17),child:Row(children:[
       Expanded(child:Text(balanceLoading?'…':balance==null?'—':_evMoney(balance!),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900))),
@@ -194,7 +195,7 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     const SizedBox(height:10),
     SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,showCheckmark:false,onSelected:(_){setState(()=>period=f.$1);load();}))])),
     if(loading&&rows.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(28),child:CircularProgressIndicator())),
-    if(error!=null)Padding(padding:const EdgeInsets.all(12),child:Text(error!,style:const TextStyle(color:Colors.red))),
+    if(error!=null)Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Text(error!,style:const TextStyle(color:Colors.red))),
     if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(28),child:Center(child:Text('No Shiprocket Events Found'))),
     for(final r in visible)Card(margin:const EdgeInsets.only(bottom:9),child:ListTile(
       onTap:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(_)=>_ShiprocketEventDetails(row:r,onRetry:()=>retry(r),retrying:retrying)),
@@ -202,8 +203,8 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
       title:Text((r['event_type']??'Webhook').toString()+' · '+(r['event_status']??'received').toString().toUpperCase(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),
       subtitle:Text('AWB '+(r['awb_code']??'Not Available').toString()+'\n'+(r['status_text']??r['error_message']??'Webhook Received').toString()+' · '+_evDate(r['received_at']),maxLines:3),isThreeLine:true,trailing:const Icon(Icons.chevron_right),
     )),
-    if(loadingMore)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
-    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
+    if(loadingMore)const Padding(padding:EdgeInsets.all(WorklySpace.x4),child:Center(child:CircularProgressIndicator())),
+    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
   ])));
 }
 Widget _shipStat(String label,int value)=>Column(children:[Text(value.toString(),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]);
