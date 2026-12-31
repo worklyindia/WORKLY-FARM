@@ -104,6 +104,9 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   }
 
   Future<void> captureDeliveryProof(Map<String, dynamic> job) async {
+    if(saving)return;
+    setState(()=>saving=true);
+    try {
     final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82);
     if (photo == null) return;
     final recipient = TextEditingController();
@@ -148,6 +151,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       await load();
     } catch (e) { note('Proof upload failed: $e'); }
     finally { recipient.dispose(); noteController.dispose(); signature.dispose(); }
+    } finally { if(mounted)setState(()=>saving=false); }
   }
 
   Future<void> updateJob(String id, String status) async {
