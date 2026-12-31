@@ -27,6 +27,24 @@ abstract final class WorklyColors {
   static const darkError = Color(0xFFFFB4AB);
 }
 
+
+/// Shared corner radii. Use subtle rounding for controls and larger rounding
+/// only for distinct grouped surfaces and featured interactive content.
+abstract final class WorklyRadius {
+  static const double small = 8;
+  static const double control = 12;
+  static const double card = 16;
+  static const double featured = 20;
+}
+
+/// Elevation is intentionally restrained; most surfaces rely on contrast,
+/// borders and whitespace instead of decorative shadows.
+abstract final class WorklyElevation {
+  static const double flat = 0;
+  static const double raised = 1;
+  static const double overlay = 8;
+}
+
 abstract final class WorklyTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
@@ -60,7 +78,7 @@ abstract final class WorklyTheme {
       error: isDark ? WorklyColors.darkError : WorklyColors.lightError,
       onError: isDark ? WorklyColors.darkBackground : Colors.white,
     );
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(16));
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(WorklyRadius.control));
     final inputBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: BorderSide(color: border, width: 1),
@@ -78,7 +96,7 @@ abstract final class WorklyTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: background,
         foregroundColor: text,
-        elevation: 0,
+        elevation: WorklyElevation.flat,
         centerTitle: false,
         scrolledUnderElevation: 0,
       ),
@@ -86,7 +104,7 @@ abstract final class WorklyTheme {
         color: surface,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WorklyRadius.featured)),
       ),
       dividerTheme: DividerThemeData(color: border.withValues(alpha: .7), thickness: 1),
       inputDecorationTheme: InputDecorationTheme(
@@ -126,7 +144,7 @@ abstract final class WorklyTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 68,
-        elevation: 8,
+        elevation: WorklyElevation.overlay,
         backgroundColor: surface,
         indicatorColor: isDark ? const Color(0xFF294B34) : const Color(0xFFDDF1E1),
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
