@@ -110,7 +110,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
                 items:const [DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
                 onChanged:(v){if(v!=null&&v!=mode)setMode(row,v);},
               ),
-              Align(alignment:Alignment.centerRight,child:TextButton.icon(
+              Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
                 onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
                 icon:const Icon(Icons.edit_outlined),label:const Text('Edit Product'),
               )),
