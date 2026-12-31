@@ -645,7 +645,7 @@ Deno.serve(async(req)=>{
  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
  const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
- if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
+ if(!isTestModeKeyId(kid)||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
  const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:100,p_window_seconds:60});
  if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
