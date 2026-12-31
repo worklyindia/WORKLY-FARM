@@ -160,7 +160,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SearchProductsPage(products:products,onAdd:_add))),
       child:Container(height:54,padding:const EdgeInsets.symmetric(horizontal:16),decoration:BoxDecoration(
         color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),
-        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.10:.035),blurRadius:16,offset:const Offset(0,5))],
+        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:16,offset:const Offset(0,5))],
         border:Border.all(color:Theme.of(context).dividerColor)),
         child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width:10),Expanded(child:Text('Search Products, Brands And Categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
@@ -328,7 +328,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 decoration:BoxDecoration(
                   borderRadius:BorderRadius.circular(22),
                   border:Border.all(color:colors.outlineVariant.withOpacity(.58)),
-                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.10:.035),blurRadius:18,offset:const Offset(0,7))],
+                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:18,offset:const Offset(0,7))],
                   gradient:LinearGradient(
                     begin:Alignment.topLeft,end:Alignment.bottomRight,
                     colors:[colors.surface,colors.primaryContainer.withOpacity(.22)],
@@ -889,7 +889,7 @@ class _MarketplaceProductCard extends StatelessWidget {
       child:Container(clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(22),
           border:Border.all(color:colors.outlineVariant.withOpacity(.65)),
-          boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.12:.045),blurRadius:18,offset:const Offset(0,7))]),
+          boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .12 : .045),blurRadius:18,offset:const Offset(0,7))]),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Expanded(child:Stack(children:[
             Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
