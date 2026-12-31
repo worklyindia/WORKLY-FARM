@@ -450,11 +450,11 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                       child: p.imageUrl == null
                         ? const Icon(Icons.inventory_2_outlined, size: 52)
                         : (p.id==null
-                            ? $img
+                            ? Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.inventory_2_outlined,size:52))
                             : Hero(
                                 tag:'workly-product-${p.id}',
                                 createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),
-                                child:$img,
+                                child:Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.inventory_2_outlined,size:52)),
                               )),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
