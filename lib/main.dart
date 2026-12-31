@@ -543,6 +543,35 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
   }
 }
 
+class _VelocityTilt extends StatefulWidget {
+  const _VelocityTilt({required this.child});
+  final Widget child;
+  @override State<_VelocityTilt> createState()=>_VelocityTiltState();
+}
+class _VelocityTiltState extends State<_VelocityTilt> {
+  double tiltX=0,tiltY=0;
+  void _move(PointerEvent event){
+    if(MediaQuery.of(context).disableAnimations)return;
+    final size=context.size;
+    if(size==null||size.isEmpty)return;
+    setState((){
+      tiltY=(tiltY+event.delta.dx/size.width*1.2).clamp(-0.2094,0.2094);
+      tiltX=(tiltX-event.delta.dy/size.height*1.2).clamp(-0.2094,0.2094);
+    });
+  }
+  void _reset(){if(mounted)setState(()=>{tiltX=0;tiltY=0;});}
+  @override Widget build(BuildContext context)=>Listener(
+    onPointerMove:_move,onPointerUp:(_)=>_reset(),onPointerCancel:(_)=>_reset(),
+    child:AnimatedContainer(
+      duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?80:260),
+      curve:Curves.easeOutCubic,
+      transform:Matrix4.identity()..setEntry(3,2,0.0015)..rotateX(tiltX)..rotateY(tiltY),
+      transformAlignment:Alignment.center,
+      child:widget.child,
+    ),
+  );
+}
+
 class ProductMediaGallery extends StatefulWidget {
   const ProductMediaGallery({super.key,required this.images,required this.videoUrl,required this.placeholder,this.heroTag});
   final List<String> images; final String? videoUrl; final String placeholder; final String? heroTag;
@@ -557,7 +586,7 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
         if(index<widget.images.length){
-          final image=Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72)))));
+          final image=_VelocityTilt(child:Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72))))));
           return index==0&&widget.heroTag!=null?Hero(tag:widget.heroTag!,flightShuttleBuilder:(_,animation,direction,fromContext,toContext)=>FadeTransition(opacity:animation,child:toContext.widget),child:image):image;
         }
         return _ProductVideoPlayer(url:widget.videoUrl!);
