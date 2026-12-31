@@ -240,7 +240,7 @@ jobs:
           APK_BUILD_STATUS: ${{ steps.release_apk.outcome }}
           APK_RENAME_STATUS: ${{ steps.name_apk.outcome }}
           APK_UPLOAD_STATUS: ${{ steps.upload_apk.outcome }}
-          WEB_ADMIN_STATUS: ${{ needs.web-admin-build.result }}
+          WEB_ADMIN_STATUS: separate job (see Actions job result)
         run: |
           python3 - <<'PY'
           import os, hashlib
