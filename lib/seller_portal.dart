@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'admin_shared_cost_settings.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
@@ -24,7 +25,8 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
   List<Map<String,dynamic>> products=[],orders=[];
   bool loading=true;
   String? failure;
-  @override void initState(){super.initState();load();}
+  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
+ @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
   Future<void> load() async {
     setState(()=>loading=true);
     try{
@@ -841,7 +843,7 @@ class SellerWalletPage extends StatefulWidget {
  @override State<SellerWalletPage> createState()=>_SellerWalletPageState();
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
- final db=Supabase.instance.client; bool loading=true,busy=false; String? error;
+ final db=Supabase.instance.client; bool loading=true,busy=false,_refreshing=false; String? error; Timer? _walletRefreshTimer;
  num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[];
  @override void initState(){super.initState();load();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
@@ -862,13 +864,13 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   }).toList();
  }
  String ist(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '—';final t=d.toLocal();return '${t.day.toString().padLeft(2,'0')}/${t.month.toString().padLeft(2,'0')}/${t.year} ${t.hour%12==0?12:t.hour%12}:${t.minute.toString().padLeft(2,'0')} ${t.hour>=12?'PM':'AM'}';}
- Future<void> load()async{if(mounted)setState(()=>loading=true);error=null;try{
+ Future<void> load({bool showLoading=true})async{if(_refreshing)return;_refreshing=true;if(mounted&&showLoading)setState(()=>loading=true);error=null;try{
   final w=await db.from('seller_wallets').select('balance,hold_balance').eq('seller_id',widget.sellerId).maybeSingle();balance=(w?['balance'] as num?)??0;holdBalance=(w?['hold_balance'] as num?)??0;
   transactions=w==null?[]:List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('id,order_id,transaction_type,amount,description,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
   holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
- }catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+ }catch(e){error=e.toString();}finally{_refreshing=false;if(mounted)setState(()=>loading=false);}}
  Future<void> addBank()async{final h=TextEditingController(),b=TextEditingController(),n=TextEditingController(),i=TextEditingController();try{
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Add Bank Account'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:h,decoration:const InputDecoration(labelText:'Account Holder Name')),TextField(controller:b,decoration:const InputDecoration(labelText:'Bank Name')),TextField(controller:n,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Account Number')),TextField(controller:i,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'IFSC Code'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save Account'))]));
   if(ok!=true)return;final code=i.text.trim().toUpperCase();if(h.text.trim().isEmpty||b.text.trim().isEmpty||n.text.trim().length<6||!RegExp(r'^[A-Z]{4}0[A-Z0-9]{6}$').hasMatch(code))throw Exception('Enter valid bank details and IFSC code.');
