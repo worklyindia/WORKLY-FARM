@@ -477,6 +477,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     finally{if(mounted)setState(()=>favoriteSaving=false);}
   }
   Future<void> _submitReview()async{
+    if(saving)return;
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to write a review.')));return;}
     if(reviewText.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Write a short review first.')));return;}
