@@ -427,7 +427,7 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,canReview=false;
+  bool favorite=false,loading=true,saving=false,favoriteSaving=false,canReview=false;
   List<Map<String,dynamic>> reviews=[];
   List<Map<String,dynamic>> productOrders=[];
   int rating=5;
@@ -462,12 +462,14 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
   Future<void> _toggleFavorite()async{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to save favourites.')));return;}
-    final next=!favorite;setState(()=>favorite=next);
+    if(favoriteSaving)return;
+    final next=!favorite;setState(()=>{favorite=next;favoriteSaving=true;});
     try{
       final q=Supabase.instance.client.from('product_favorites');
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
+    finally{if(mounted)setState(()=>favoriteSaving=false);}
   }
   Future<void> _submitReview()async{
     final user=Supabase.instance.client.auth.currentUser;
@@ -488,7 +490,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
     final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
-      IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
+      IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
       AspectRatio(aspectRatio:WorklyImageRatio.thumbnail,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
