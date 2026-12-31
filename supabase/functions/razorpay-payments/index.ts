@@ -264,7 +264,7 @@ Deno.serve(async(req)=>{
    if(reverseError)return json({error:"Could not verify reverse pickup charge"},500);
    const verifiedRows=(reverseRows??[]).filter((x:any)=>{const status=String(x.current_status??"").toLowerCase();const handedOver=/picked.?up|pickup completed|in transit|received by courier|shipment collected|reached origin/.test(status)||["delivered","delivery completed","successfully delivered"].includes(status);const invoice=x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!=="";const confirmedQuote=x.charge_source==="shiprocket_serviceability_booking_quote";return handedOver&&(invoice||confirmedQuote)&&Number(x.reverse_charge)>0;});
    const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
-   const reverseChargeIsVerified=verifiedRows.length>0;
+   const reverseChargeIsVerified=verifiedRows.some((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!=="");
    const deliveryFee=Math.max(0,Number(order.delivery_fee??0));
    const refundDelivery=returnType==="seller_fault"
      ? settings.refund_original_delivery_on_seller_fault===true
@@ -279,7 +279,7 @@ Deno.serve(async(req)=>{
    amount=Math.max(0,Math.round((productBase+deliveryRefundAmount-reversePickupDeduction)*100)/100);
    if(amount<=0)return json({error:"Calculated refund is zero or negative; review the verified reverse charge and Shared Cost Settings"},409);
    productAmount=productBase;
-   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:reverseChargeIsVerified,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,settings_id:settings.id,settings_updated_at:settings.updated_at};
+   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_confirmed_charge:actualReverseCharge,reverse_pickup_invoice_verified:reverseChargeIsVerified,reverse_pickup_charge_basis:reverseChargeIsVerified?"verified_carrier_invoice":"confirmed_booking_quote_pending_invoice",reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,settings_id:settings.id,settings_updated_at:settings.updated_at};
    orderId=rr.order_id;returnRequestId=rr.id;
   }else if(orderRefundId){
    const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
