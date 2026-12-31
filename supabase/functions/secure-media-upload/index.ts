@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     if (userError || !userData.user) return json({ error: "Your session has expired. Sign in again." }, 401);
     const user = userData.user;
     const purpose = req.headers.get("x-media-purpose") || "";
-    const allowed = ["product-image", "seller-logo", "category-logo", "profile-avatar"];
+    const allowed = ["product-image", "seller-logo", "category-logo", "profile-avatar", "delivery-proof"];
     if (!allowed.includes(purpose)) return json({ error: "This upload type is not supported." }, 400);
 
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
@@ -88,6 +88,14 @@ Deno.serve(async (req) => {
     if (purpose === "product-image" || purpose === "seller-logo") {
       const { data: seller } = await admin.from("seller_profiles").select("verification_status").eq("user_id", user.id).maybeSingle();
       if (!isAdmin && seller?.verification_status !== "approved") return json({ error: "Only approved sellers can upload marketplace photos." }, 403);
+    }
+    const assignmentId = req.headers.get("x-assignment-id") || "";
+    if (purpose === "delivery-proof") {
+      if (!/^[0-9a-fA-F-]{36}$/.test(assignmentId)) return json({ error: "Delivery assignment is invalid." }, 400);
+      const { data: partner } = await admin.from("delivery_partner_profiles").select("id,verification_status").eq("user_id", user.id).maybeSingle();
+      if (!partner || partner.verification_status !== "approved") return json({ error: "Only the assigned approved delivery partner can upload proof." }, 403);
+      const { data: assignment } = await admin.from("delivery_assignments").select("id").eq("id", assignmentId).eq("partner_id", partner.id).eq("status", "out_for_delivery").maybeSingle();
+      if (!assignment) return json({ error: "This delivery is not assigned to your account or is not out for delivery." }, 403);
     }
 
     const { data: quota, error: quotaError } = await admin.rpc("consume_media_upload_quota", { p_user_id: user.id, p_daily_limit: 20 });
@@ -113,8 +121,8 @@ Deno.serve(async (req) => {
       return json({ error: "The photo could not be safely converted. Please choose another photo." }, 422);
     }
 
-    const bucket = purpose === "profile-avatar" ? "profile-avatars" : "product-images";
-    const path = user.id + "/" + crypto.randomUUID() + ".jpg";
+    const bucket = purpose === "profile-avatar" ? "profile-avatars" : purpose === "delivery-proof" ? "delivery-proofs" : "product-images";
+    const path = purpose === "delivery-proof" ? assignmentId + "/" + crypto.randomUUID() + ".jpg" : user.id + "/" + crypto.randomUUID() + ".jpg";
     const { error: uploadError } = await admin.storage.from(bucket).upload(path, output, {
       contentType: "image/jpeg", cacheControl: "3600", upsert: false,
     });
@@ -123,6 +131,11 @@ Deno.serve(async (req) => {
     if (purpose === "profile-avatar") {
       const { data: signed, error: signError } = await admin.storage.from(bucket).createSignedUrl(path, 3600);
       if (signError || !signed?.signedUrl) return json({ error: "Photo saved but its private link could not be created." }, 502);
+      return json({ path, signedUrl: signed.signedUrl, expiresIn: 3600, contentType: "image/jpeg" }, 201);
+    }
+    if (purpose === "delivery-proof") {
+      const { data: signed, error: signError } = await admin.storage.from(bucket).createSignedUrl(path, 3600);
+      if (signError || !signed?.signedUrl) return json({ error: "Proof photo saved but its private link could not be created." }, 502);
       return json({ path, signedUrl: signed.signedUrl, expiresIn: 3600, contentType: "image/jpeg" }, 201);
     }
     const publicUrl = url + "/functions/v1/secure-media-upload?path=" + encodeURIComponent(path);
