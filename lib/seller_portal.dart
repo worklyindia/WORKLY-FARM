@@ -897,7 +897,9 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     if(terminal(orderStatus)||terminal(fulfillmentStatus))continue;
     final lines=order['order_items'] is List?order['order_items'] as List:[];
     final total=lines.where((x)=>_walletMap(x)['seller_id']?.toString()==widget.sellerId).fold<num>(0,(sum,x){final line=_walletMap(x);return sum+((line['quantity'] as num?)??0)*((line['unit_price'] as num?)??0);});
-    if(total>0){pendingOrderSales+=total;pendingOrderCount++;pendingHistory.add({...row,'_seller_amount':total});}
+    final heldAmount=holds.where((h)=>h['order_id']?.toString()==orderId).fold<num>(0,(sum,h)=>sum+((h['gross_sale'] as num?)??0));
+    final pendingAmount=(total-heldAmount).clamp(0,num.infinity);
+    if(pendingAmount>0){pendingOrderSales+=pendingAmount;pendingOrderCount++;pendingHistory.add({...row,'_seller_amount':pendingAmount});}
   }
  }catch(e){error=e.toString();}finally{_refreshing=false;if(mounted)setState(()=>loading=false);}}
  Future<void> addBank()async{final h=TextEditingController(),b=TextEditingController(),n=TextEditingController(),i=TextEditingController();try{
