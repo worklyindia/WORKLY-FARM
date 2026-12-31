@@ -251,7 +251,7 @@ Deno.serve(async(req)=>{
   let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
   if(returnId){
    const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description").eq("id",returnId).maybeSingle();
-   if(rrError||!rr||rr.status!=="received")return json({error:"Refund is blocked until reverse pickup is delivered back and receipt is verified"},409);
+   if(rrError||!rr||!["picked_up","in_transit","received"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund is blocked until the courier confirms that the return parcel has been handed over"},409);
    const returnType=String(input.return_type??rr.return_type??"").toLowerCase();
    if(!["customer_changed_mind","seller_fault"].includes(returnType))return json({error:"Admin must select a valid return reason category"},422);
    const productBase=Number(input.amount);
@@ -260,9 +260,9 @@ Deno.serve(async(req)=>{
    if(settingsError||!settings||settings.is_enabled!==true)return json({error:"Refund Product rules are unavailable or disabled"},503);
    const {data:order,error:orderError}=await admin.from("orders").select("id,total_amount,subtotal,delivery_fee,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
    if(orderError||!order)return json({error:"Order details unavailable for refund calculation"},500);
-   const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("return_request_id",returnId).not("reverse_charge","is",null);
+   const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref,current_status").eq("return_request_id",returnId).not("reverse_charge","is",null);
    if(reverseError)return json({error:"Could not verify reverse pickup charge"},500);
-   const verifiedRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!==""&&Number(x.reverse_charge)>=0);
+   const verifiedRows=(reverseRows??[]).filter((x:any)=>{const status=String(x.current_status??"").toLowerCase();const handedOver=/picked.?up|pickup completed|in transit|received by courier|shipment collected|reached origin/.test(status)||["delivered","delivery completed","successfully delivered"].includes(status);const invoice=x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!=="";const confirmedQuote=x.charge_source==="shiprocket_serviceability_booking_quote";return handedOver&&(invoice||confirmedQuote)&&Number(x.reverse_charge)>0;});
    const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
    const reverseChargeIsVerified=verifiedRows.length>0;
    const deliveryFee=Math.max(0,Number(order.delivery_fee??0));
