@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workly_farm/main.dart';
+import 'package:workly_farm/workly_motion.dart';
+import 'package:workly_farm/hold_to_confirm_button.dart';
 import 'package:workly_farm/faq_page.dart';
 import 'package:workly_farm/legal_pages.dart';
 import 'package:workly_farm/customer_levels.dart';
@@ -108,6 +110,64 @@ void main() {
     await tester.pump();
     expect(find.byType(ProductMediaGallery), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('WorklyPressable responds on pointer down and springs back', (tester) async {
+    const targetKey=ValueKey('press-target');
+    await tester.pumpWidget(const MaterialApp(
+      home:Scaffold(body:Center(child:WorklyPressable(
+        child:SizedBox(key:targetKey,width:80,height:80),
+      ))),
+    ));
+    final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
+    await tester.pump(const Duration(milliseconds:16));
+    final pressedScale=tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    expect(pressedScale,lessThan(1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    final releasedScale=tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    expect(releasedScale,closeTo(1,0.001));
+  });
+
+  testWidgets('Reduced motion uses opacity instead of press scaling', (tester) async {
+    const targetKey=ValueKey('reduced-press-target');
+    await tester.pumpWidget(const MaterialApp(
+      home:MediaQuery(
+        data:MediaQueryData(disableAnimations:true),
+        child:Scaffold(body:Center(child:WorklyPressable(
+          child:SizedBox(key:targetKey,width:80,height:80),
+        ))),
+      ),
+    ));
+    final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
+    await tester.pump(const Duration(milliseconds:100));
+    expect(find.byType(Transform),findsNothing);
+    expect(find.byType(AnimatedOpacity),findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Hold confirmation cancels early release and confirms after one second', (tester) async {
+    var confirmations=0;
+    await tester.pumpWidget(MaterialApp(
+      home:Scaffold(body:Center(child:HoldToConfirmButton(
+        label:'Delete Product',
+        onConfirm:() async {confirmations++;},
+      ))),
+    ));
+    final target=find.byType(HoldToConfirmButton);
+    final shortHold=await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(milliseconds:500));
+    await shortHold.up();
+    await tester.pumpAndSettle();
+    expect(confirmations,0);
+
+    final fullHold=await tester.startGesture(tester.getCenter(target));
+    await tester.pump(const Duration(seconds:1));
+    await tester.pump();
+    expect(confirmations,1);
+    await fullHold.up();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Workly Mart home remains usable with larger text', (tester) async {
