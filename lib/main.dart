@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'hold_to_confirm_button.dart';
 import 'package:flutter/services.dart';
 import 'shiprocket_customer_services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1512,98 +1513,6 @@ Future<void> _openCartSheet(BuildContext context) async {
   );
 }
 
-class _HoldToConfirmButton extends StatefulWidget {
-  const _HoldToConfirmButton({required this.label,required this.onConfirm});
-  final String label;
-  final Future<void> Function() onConfirm;
-  @override State<_HoldToConfirmButton> createState()=>_HoldToConfirmButtonState();
-}
-class _HoldToConfirmButtonState extends State<_HoldToConfirmButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _progress=AnimationController(vsync:this,duration:const Duration(seconds:1))
-    ..addStatusListener((status){if(status==AnimationStatus.completed&&_holding)_execute();});
-  bool _holding=false,_running=false,_completed=false;
-  @override void dispose(){_progress.dispose();super.dispose();}
-  void _start(){
-    if(_running||_completed)return;
-    setState(()=>_holding=true);
-    _progress.forward(from:0);
-  }
-  void _cancel(){
-    if(!_holding)return;
-    setState(()=>_holding=false);
-    if(_progress.status!=AnimationStatus.completed)_progress.reverse();
-  }
-  Future<void> _execute() async {
-    if(_running||_completed)return;
-    _holding=false;
-    setState(()=>_running=true);
-    try{
-      await widget.onConfirm();
-      if(mounted)setState(()=>_completed=true);
-    }catch(error){
-      if(mounted){
-        setState(()=>_running=false);
-        _progress.value=0;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Action Failed: $error')));
-      }
-    }
-  }
-  Future<void> _accessibleConfirm() async {
-    if(_running||_completed)return;
-    final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Confirm Action'),
-      content:Text('Do You Want To Continue With: ${widget.label}?'),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Confirm')),
-      ],
-    ));
-    if(accepted==true&&mounted)await _execute();
-  }
-  @override Widget build(BuildContext context){
-    final reduce=MediaQuery.of(context).disableAnimations;
-    return Semantics(
-      button:true,enabled:!_running&&!_completed,
-      label:'Hold for one second to ${widget.label}. Activate for an accessible confirmation dialog.',
-      onTap:_accessibleConfirm,
-      child:Focus(
-        onKeyEvent:(node,event){
-          if(event is KeyDownEvent&&(event.logicalKey==LogicalKeyboardKey.enter||event.logicalKey==LogicalKeyboardKey.space)){
-            _accessibleConfirm();return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child:GestureDetector(
-          behavior:HitTestBehavior.opaque,
-          onTapDown:(_)=>_start(),onTapUp:(_)=>_cancel(),onTapCancel:_cancel,
-          child:AnimatedScale(
-            scale:_holding&&!reduce?0.97:1,
-            duration:Duration(milliseconds:reduce?80:100),
-            child:AnimatedBuilder(
-              animation:_progress,
-              builder:(context,child)=>Stack(
-                alignment:Alignment.centerLeft,
-                children:[
-                  SizedBox(width:double.infinity,height:52,child:DecoratedBox(
-                    decoration:BoxDecoration(color:Theme.of(context).colorScheme.primary,borderRadius:BorderRadius.circular(14)),
-                  )),
-                  if(_holding)Positioned.fill(child:Align(alignment:Alignment.centerLeft,child:FractionallySizedBox(
-                    widthFactor:_progress.value,child:DecoratedBox(decoration:BoxDecoration(color:Theme.of(context).colorScheme.onPrimary.withValues(alpha:0.22),borderRadius:BorderRadius.circular(14))),
-                  ))),
-                  SizedBox(width:double.infinity,height:52,child:Center(child:_running
-                    ?SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2,color:Theme.of(context).colorScheme.onPrimary))
-                    :_completed?Icon(Icons.check_rounded,color:Theme.of(context).colorScheme.onPrimary)
-                    :Text(_holding?'Keep Holding…':'Hold 1 Second • ${widget.label}',style:TextStyle(color:Theme.of(context).colorScheme.onPrimary,fontWeight:FontWeight.w800)))),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _CartPage extends StatefulWidget {
   const _CartPage({this.scrollController});
   final ScrollController? scrollController;
@@ -2271,7 +2180,7 @@ class _CartPageState extends State<_CartPage> {
                 child: Row(children: [
                   Expanded(child: TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel'))),
                   const SizedBox(width: 12),
-                  Expanded(flex: 2, child: _HoldToConfirmButton(
+                  Expanded(flex: 2, child: HoldToConfirmButton(
                     label:'Continue • ₹${totalPay.toStringAsFixed(2)}',
                     onConfirm:() async {Navigator.pop(dialogContext,true);},
                   )),
@@ -2718,7 +2627,7 @@ Future<String?> _showOrderActionSheet(BuildContext context,{required String titl
   const SizedBox(height:16),
   TextField(controller:reason,minLines:2,maxLines:4,decoration:InputDecoration(labelText:isRefund?'Refund Reason':'Cancellation Reason',hintText:'Enter the reason',border:const OutlineInputBorder())),
   const SizedBox(height:18),
-  Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))),const SizedBox(width:12),Expanded(child:_HoldToConfirmButton(label:actionLabel,onConfirm:() async {Navigator.pop(ctx,reason.text.trim());}))]),
+  Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))),const SizedBox(width:12),Expanded(child:HoldToConfirmButton(label:actionLabel,onConfirm:() async {Navigator.pop(ctx,reason.text.trim());}))]),
   const SizedBox(height:8),const Text('Swipe down to close this sheet.',style:TextStyle(fontSize:12)),
  ]))));
  } finally {reason.dispose();}
@@ -3733,7 +3642,7 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
       content:const Text('This Saved Address Will Be Deleted.'),
       actions:[
         TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
-        SizedBox(width:190,child:_HoldToConfirmButton(label:'Delete Address',onConfirm:() async {Navigator.pop(ctx,true);})),
+        SizedBox(width:190,child:HoldToConfirmButton(label:'Delete Address',onConfirm:() async {Navigator.pop(ctx,true);})),
       ],
     ));
     if(accepted!=true)return;
