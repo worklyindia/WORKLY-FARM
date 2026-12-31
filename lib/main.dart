@@ -2346,16 +2346,8 @@ Future<void> _createOrderRefundRequest(BuildContext context,String orderId) asyn
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Request Refund'),content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'Refund Reason',hintText:'Describe the issue')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit Request'))]));
   if(ok!=true)return;
   if(reason.text.trim().length<5)throw Exception('Enter a refund reason with at least 5 characters.');
-  final refundRequestId=await Supabase.instance.client.rpc('request_order_refund',params:{'p_order_id':orderId,'p_reason':reason.text.trim()});
-  final refundResponse=await Supabase.instance.client.functions.invoke('razorpay-payments',body:{
-   'action':'create-refund',
-   'order_refund_request_id':refundRequestId.toString(),
-  });
-  if(refundResponse.status<200||refundResponse.status>=300) {
-   final details=refundResponse.data is Map ? (refundResponse.data as Map)['error']?.toString() : null;
-   throw Exception(details??'Razorpay refund could not be initiated. Contact Workly Support.');
-  }
-  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Refund Request Submitted. Automatic Refund Initiated To Your Original Razorpay Payment Method.')));
+  await Supabase.instance.client.rpc('request_order_refund',params:{'p_order_id':orderId,'p_reason':reason.text.trim()});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Refund Request Submitted. Razorpay Refund Will Start After Reverse Courier Pickup Is Confirmed.')));
  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Request Failed: $e')));}
  finally{reason.dispose();}
 }
