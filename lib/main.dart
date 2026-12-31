@@ -1267,14 +1267,45 @@ class _CartPageState extends State<_CartPage> {
           final keyboardInset=MediaQuery.viewInsetsOf(ctx).bottom;
           final availableHeight=(MediaQuery.sizeOf(ctx).height-keyboardInset).clamp(1.0,MediaQuery.sizeOf(ctx).height).toDouble();
           final compactForKeyboard=availableHeight<560;
-          final actionBar=SafeArea(top:false,child:Padding(
-            padding:const EdgeInsets.fromLTRB(20,10,20,14),
-            child:Row(children:[
-              Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))),
-              const SizedBox(width:12),
-              Expanded(flex:2,child:FilledButton(onPressed:(){
-                if(adding){
-                  final valid=name.text.trim().isNotEmpty&&RegExp(r'^[6-9][0-9]{9}
+          final actionBar=SafeArea(
+            top:false,
+            child:Padding(
+              padding:const EdgeInsets.fromLTRB(20,10,20,14),
+              child:Row(children:[
+                Expanded(child:OutlinedButton(
+                  onPressed:()=>Navigator.pop(ctx),
+                  child:const Text('Cancel'),
+                )),
+                const SizedBox(width:12),
+                Expanded(flex:2,child:FilledButton(
+                  onPressed:(){
+                    if(adding){
+                      final valid=name.text.trim().isNotEmpty &&
+                        RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim()) &&
+                        line1.text.trim().isNotEmpty &&
+                        city.text.trim().isNotEmpty &&
+                        state.text.trim().isNotEmpty &&
+                        RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim());
+                      if(!valid){
+                        ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                          content:Text('Please Complete Name, Valid Mobile, Address, City, State And 6-Digit PIN.'),
+                        ));
+                        return;
+                      }
+                      Navigator.pop(ctx,{'new':true,'payment':paymentMethod});
+                    }else if(selectedId!=null){
+                      Navigator.pop(ctx,{'id':selectedId,'payment':paymentMethod});
+                    }else{
+                      ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(
+                        content:Text('Select Or Add A Delivery Address.'),
+                      ));
+                    }
+                  },
+                  child:Text(paymentMethod=='cod'?'Continue With COD':'Continue To Payment'),
+                )),
+              ]),
+            ),
+          );
           height:availableHeight*0.98,
           decoration:BoxDecoration(
             color:Theme.of(ctx).colorScheme.surface,
