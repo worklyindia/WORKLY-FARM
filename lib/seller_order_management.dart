@@ -310,16 +310,40 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       if (shipments.isNotEmpty) ...[
         const SizedBox(height: 12),
         const Text('Individual Parcels And Tracking', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-        for (final parcel in shipments) _SellerParcelCard(parcel: parcel, onOpen: _openDocument),
+        for (final parcel in shipments) _SellerParcelCard(parcel: parcel, sellerDeliveryCharge: _sellerParcelCharge(parcel, o, widget.sellerId), onOpen: _openDocument),
       ],
 
     ]));
   }
 }
 
+
+double? _sellerParcelCharge(Map<String, dynamic> parcel, Map<String, dynamic> order, String sellerId) {
+  final quote = _map(order['delivery_quote']);
+  final rates = quote['rates'] is List ? quote['rates'] as List : const [];
+  Map<String, dynamic>? rate;
+  for (final raw in rates) {
+    final candidate = _map(raw);
+    if (candidate['seller_id']?.toString() == sellerId) { rate = candidate; break; }
+  }
+  if (rate == null) return null;
+  final payer = (rate['delivery_payer'] ?? 'seller').toString().toLowerCase();
+  if (payer == 'customer') return 0;
+  final fullEstimate = (rate['estimated_charge'] as num?)?.toDouble();
+  if (fullEstimate == null) return null;
+  final rawCount = (rate['parcel_count'] as num?)?.toInt() ?? 1;
+  final parcelCount = rawCount < 1 ? 1 : rawCount;
+  final parcelEstimate = fullEstimate / parcelCount;
+  if (payer != 'shared') return parcelEstimate;
+  final split = _map(quote['delivery_cost_split']);
+  final sellerPercent = (split['seller_percent'] as num?)?.toDouble() ?? 50;
+  return parcelEstimate * sellerPercent / 100;
+}
+
 class _SellerParcelCard extends StatelessWidget {
-  const _SellerParcelCard({required this.parcel, required this.onOpen});
+  const _SellerParcelCard({required this.parcel, required this.sellerDeliveryCharge, required this.onOpen});
   final Map<String, dynamic> parcel;
+  final double? sellerDeliveryCharge;
   final Future<void> Function(String?, String) onOpen;
 
   @override
@@ -337,7 +361,7 @@ class _SellerParcelCard extends StatelessWidget {
       if ((parcel['units_per_parcel'] as num? ?? 1) > 1) Text('Units In This Parcel: ${parcel['units_per_parcel']}'),
       Text('Pickup: ${parcel['pickup_status'] == 'scheduled' ? 'Scheduled' : (parcel['pickup_status'] == 'failed' ? 'Needs Retry' : 'Pending')}'),
       if (parcel['pickup_error'] != null) Text('Pickup Issue: ${parcel['pickup_error']}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-      if (parcel['delivery_charge'] != null) Text('Estimated Delivery Charge: ₹${(parcel['delivery_charge'] as num).toStringAsFixed(2)}'),
+      if (sellerDeliveryCharge != null) Text('Your Delivery Contribution: ₹${sellerDeliveryCharge!.toStringAsFixed(2)}'),
       if (package.isNotEmpty) Text('Package: ${package['weight_kg']} Kg • ${package['length_cm']} × ${package['breadth_cm']} × ${package['height_cm']} Cm'),
       if (parcel['etd'] != null) Text('Estimated Delivery: ${parcel['etd']}'),
       const SizedBox(height: 8),
