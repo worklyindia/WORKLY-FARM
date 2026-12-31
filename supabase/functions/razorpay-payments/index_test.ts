@@ -13,14 +13,14 @@ Deno.test("one UUID always maps to one unique Razorpay receipt", () => {
   const first = razorpayReceiptFromKey(key);
   const retry = razorpayReceiptFromKey(key);
   assert(first === retry, "retry must reuse the receipt");
-  assert(first === "wm_9f6c9a217f4b4e5c9b774a4f91c7b53d", "receipt should be stable");
+  assert(first === "wm_9f6c9a217f4b4e5c9b774a4f91c7b53d", "first attempt receipt should be stable");\n  assert(razorpayReceiptFromKey(key, 2) === "wm_9f6c9a217f4b4e5c9b774a4f91c7b53d_2", "retry after confirmed failure gets a new provider attempt receipt");
   assert(first.length <= 40, "receipt must fit Razorpay's limit");
 });
 
 Deno.test("different purchases get different provider receipts", () => {
   const first = razorpayReceiptFromKey("9f6c9a21-7f4b-4e5c-9b77-4a4f91c7b53d");
   const second = razorpayReceiptFromKey("9f6c9a21-7f4b-4e5c-9b77-4a4f91c7b53e");
-  assert(first !== second, "new purchase must use a new receipt");
+  assert(first !== second, "new purchase must use a new receipt");\n  assert(razorpayReceiptFromKey("9f6c9a21-7f4b-4e5c-9b77-4a4f91c7b53d", 2) !== first, "new provider attempt must use a different receipt");
 });
 
 Deno.test("provider order matching refuses a different amount or currency", () => {
