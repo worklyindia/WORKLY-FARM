@@ -974,7 +974,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
      ),
      const SizedBox(height:14),
      Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Expanded(child:balanceCard(title:'Hold Balance',amount:holdBalance,icon:Icons.lock_clock_rounded,accent:const Color(0xFFD69A32),status:'ON HOLD')),
+      Expanded(child:balanceCard(title:'Hold Balance',amount:holdBalance,icon:Icons.lock_clock_rounded,accent:holdBalance<0?const Color(0xFFD94B4B):const Color(0xFFD69A32),status:holdBalance<0?'RECOVERY DUE':'ON HOLD')),
       const SizedBox(width:10),
       Expanded(child:balanceCard(title:'Pending Sales',amount:pendingOrderSales,icon:Icons.shopping_bag_outlined,accent:const Color(0xFF398BCB),status:'ORDER PROCESSING')),
      ]),
