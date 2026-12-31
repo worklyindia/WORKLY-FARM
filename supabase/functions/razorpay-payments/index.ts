@@ -272,7 +272,7 @@ Deno.serve(async(req)=>{
    deliveryRefundAmount=refundDelivery?deliveryFee:0;
    const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
    if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
-   if(reverseChargeIsVerified)
+   if(verifiedRows.length>0)
      reversePickupDeduction=Math.round(actualReverseCharge*Number(sharedCost.customer_percent)/100*100)/100;
    const sellerReverseShare=Math.round(actualReverseCharge*Number(sharedCost.seller_percent)/100*100)/100;
    const worklyReverseShare=Math.round(actualReverseCharge*Number(sharedCost.workly_mart_percent)/100*100)/100;
