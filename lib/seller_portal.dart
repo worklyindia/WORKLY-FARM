@@ -800,7 +800,8 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
   bool loading=true;
   String? error;
   List<Map<String,dynamic>> users=[];
-  @override void initState(){super.initState();load();}
+  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
+ @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
   @override void dispose(){search.dispose();super.dispose();}
   Future<void> load()async{
     setState(()=>loading=true);error=null;
@@ -895,36 +896,81 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   final suffix=b['account_number'].toString();final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Confirm Withdrawal'),content:Text('Request ${money(v)} to ${b['bank_name']} account ending ${suffix.substring(suffix.length-4)}? This amount will be reserved.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Back')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm'))]));if(confirm!=true)return;
   setState(()=>busy=true);await db.rpc('request_seller_wallet_withdrawal',params:{'p_bank_account_id':b['id'],'p_amount':v});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Withdrawal Request Submitted.')));
  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Withdrawal Failed: $e')));}finally{a.dispose();if(mounted)setState(()=>busy=false);}}
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('Available Wallet Balance'),
-    Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
-      Expanded(child:Text(money(balance),style:const TextStyle(fontSize:30,fontWeight:FontWeight.w900))),
-      FilledButton.icon(onPressed:busy||balance<=0||banks.isEmpty?null:selectBankAndWithdraw,icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Withdraw')),
+ @override Widget build(BuildContext context){
+  final cs=Theme.of(context).colorScheme;
+  Widget balanceCard({required String title,required num amount,required String detail,required IconData icon,required Color accent,required String status,Widget? action}){
+   return Container(
+    padding:const EdgeInsets.all(17),
+    decoration:BoxDecoration(
+     color:cs.surface,
+     borderRadius:BorderRadius.circular(20),
+     border:Border.all(color:accent.withOpacity(.45),width:1.1),
+     boxShadow:[BoxShadow(color:accent.withOpacity(.07),blurRadius:18,offset:const Offset(0,7))],
+    ),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[
+      Container(width:42,height:42,decoration:BoxDecoration(color:accent.withOpacity(.13),borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:accent)),
+      const SizedBox(width:11),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+       Text(status,style:TextStyle(fontSize:11,color:accent,fontWeight:FontWeight.w700)),
+      ])),
+     ]),
+     const SizedBox(height:15),
+     FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(amount),style:TextStyle(fontSize:27,fontWeight:FontWeight.w900,color:cs.onSurface))),
+     const SizedBox(height:7),
+     Text(detail,style:TextStyle(fontSize:12,color:cs.onSurfaceVariant,height:1.35)),
+     if(action!=null)...[const SizedBox(height:14),action],
     ]),
-    Text('Hold Balance: ${money(holdBalance)}',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.w800)),
-    const Text('Only Available Balance Can Be Withdrawn. Hold Balance Is Locked Until Settlement.'),
-  ]))),
-  Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    const Text('Pending Order Sales',style:TextStyle(fontWeight:FontWeight.w800)),
-    Text(money(pendingOrderSales),style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),
-    Text('$pendingOrderCount Active Order(s) • Not Withdrawable Yet'),
-    const Text('These sales move to Hold Balance after delivery confirmation, then become available after the settlement hold period.'),
-  ]))),
-  const SizedBox(height:10),
-  const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
-  if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
-  for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
-  if(holds.isNotEmpty)const Padding(padding:EdgeInsets.only(top:18,bottom:8),child:Text('Hold & Settlement History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
-  for(final h in holds)Card(child:ListTile(
-    leading:Icon(h['status']=='released'?Icons.lock_open:h['status']=='refunded'?Icons.assignment_return:Icons.lock_clock,color:h['status']=='released'?Colors.green: h['status']=='refunded'?Colors.orange:Colors.amber),
-    title:Text('Order #${h['order_id'].toString().substring(0,8)} • ${money(h['gross_sale'])}',style:const TextStyle(fontWeight:FontWeight.w800)),
-    subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nDelivery Charge: ${money(h['delivery_charge'])} (${h['delivery_payer']}) • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
-    isThreeLine:true,
-  )),
-  if(transactions.isNotEmpty||withdrawals.isNotEmpty)const Padding(padding:EdgeInsets.only(top:18,bottom:8),child:Text('Wallet Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
-  ..._combinedWalletHistory(),
-])));
+   );
+  }
+  return Scaffold(
+   appBar:AppBar(title:const Text('Seller Wallet'),actions:[IconButton(onPressed:()=>load(),tooltip:'Refresh Wallet',icon:const Icon(Icons.refresh))]),
+   body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(
+    onRefresh:load,
+    child:ListView(padding:const EdgeInsets.fromLTRB(16,14,16,28),children:[
+     Container(
+      padding:const EdgeInsets.all(19),
+      decoration:BoxDecoration(
+       gradient:const LinearGradient(colors:[Color(0xFF123B29),Color(0xFF20583A)],begin:Alignment.topLeft,end:Alignment.bottomRight),
+       borderRadius:BorderRadius.circular(23),
+       boxShadow:[BoxShadow(color:const Color(0xFF174A2E).withOpacity(.22),blurRadius:20,offset:const Offset(0,8))],
+      ),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+       Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFFBDECC9)),const SizedBox(width:8),const Expanded(child:Text('Available Balance',style:TextStyle(color:Color(0xFFD8F4DF,fontWeight:FontWeight.w700))),),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.white.withOpacity(.13),borderRadius:BorderRadius.circular(30)),child:const Text('WITHDRAWABLE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.5)))]),
+       const SizedBox(height:12),
+       FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(balance),style:const TextStyle(color:Colors.white,fontSize:34,fontWeight:FontWeight.w900))),
+       const SizedBox(height:5),
+       const Text('Your settled earnings, ready for withdrawal.',style:TextStyle(color:Color(0xFFC5E6CE),fontSize:12)),
+       const SizedBox(height:16),
+       SizedBox(width:double.infinity,child:FilledButton.icon(
+        style:FilledButton.styleFrom(backgroundColor:const Color(0xFFB8E8C4),foregroundColor:const Color(0xFF103B25),padding:const EdgeInsets.symmetric(vertical:13)),
+        onPressed:busy||balance<=0||banks.isEmpty?null:selectBankAndWithdraw,
+        icon:const Icon(Icons.account_balance),label:const Text('Withdraw Money',style:TextStyle(fontWeight:FontWeight.w900)),
+       )),
+      ]),
+     ),
+     const SizedBox(height:14),
+     balanceCard(title:'Hold Balance',amount:holdBalance,detail:'Delivered order earnings currently in the settlement hold period. This amount is locked and cannot be withdrawn yet.',icon:Icons.lock_clock_rounded,accent:const Color(0xFFD69A32),status:'ON HOLD'),
+     const SizedBox(height:12),
+     balanceCard(title:'Pending Sales',amount:pendingOrderSales,detail:'Earnings from $pendingOrderCount active order(s) that have not reached delivery settlement. Not withdrawable.',icon:Icons.shopping_bag_outlined,accent:const Color(0xFF398BCB),status:'ORDER PROCESSING'),
+     const SizedBox(height:20),
+     Row(children:[const Expanded(child:Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add,size:18),label:const Text('Add Bank'))]),
+     if(banks.isEmpty)const Padding(padding:EdgeInsets.only(top:8),child:Text('Add your bank account to request a withdrawal.')),
+     for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
+     if(holds.isNotEmpty)const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Hold & Settlement History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+     for(final h in holds)Card(child:ListTile(
+      leading:Icon(h['status']=='released'?Icons.lock_open:h['status']=='refunded'?Icons.assignment_return:Icons.lock_clock,color:h['status']=='released'?Colors.green:h['status']=='refunded'?Colors.orange:Colors.amber),
+      title:Text('Order #${h['order_id'].toString().substring(0,8)} • ${money(h['gross_sale'])}',style:const TextStyle(fontWeight:FontWeight.w800)),
+      subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nDelivery Charge: ${money(h['delivery_charge'])} (${h['delivery_payer']}) • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
+      isThreeLine:true,
+     )),
+     if(transactions.isNotEmpty||withdrawals.isNotEmpty)const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Wallet Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+     ..._combinedWalletHistory(),
+    ]),
+   ),
+  );
+ }
 }
 class AdminSellerWalletWithdrawalsPage extends StatefulWidget{const AdminSellerWalletWithdrawalsPage({super.key});@override State<AdminSellerWalletWithdrawalsPage> createState()=>_AdminSellerWalletWithdrawalsPageState();}
 class _AdminSellerWalletWithdrawalsPageState extends State<AdminSellerWalletWithdrawalsPage>{
