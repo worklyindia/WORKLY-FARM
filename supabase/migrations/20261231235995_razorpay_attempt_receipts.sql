@@ -135,7 +135,8 @@ begin
   if not found or v_order.payment_idempotency_key is distinct from p_idempotency_key then
     raise exception 'Payment intent ownership or idempotency key mismatch';
   end if;
-  if v_order.payment_intent_receipt is distinct from p_result->>'receipt' then
+  if v_order.payment_intent_receipt is distinct from p_result->>'receipt'
+     and coalesce((p_result->>'legacy_reused')::boolean,false) is not true then
     raise exception 'Payment attempt receipt does not match the current Workly attempt';
   end if;
   if (p_result->>'amount')::bigint is distinct from v_order.payment_intent_amount_paise then
@@ -146,6 +147,8 @@ begin
     raise exception 'A different Razorpay order is already saved for this Workly attempt';
   end if;
   update public.orders set payment_intent_result=p_result,
+    payment_intent_receipt=case when coalesce((p_result->>'legacy_reused')::boolean,false)
+      then p_result->>'receipt' else payment_intent_receipt end,
     payment_intent_status='created',
     payment_status=case when payment_status='checking' then 'pending' else payment_status end
   where id=p_order_id;
