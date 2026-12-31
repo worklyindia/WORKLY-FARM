@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_theme.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -46,7 +47,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
           Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xFF332B18),shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:const Icon(Icons.person_pin_circle_outlined,size:38,color:Color(0xFFE0B34D))),
           const SizedBox(height:8),Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:const Color(0xFF4A3B1D),borderRadius:BorderRadius.circular(28),border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.stars_rounded,color:Color(0xFFFFD77A)),const SizedBox(width:8),Text(level,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white))])),
           const SizedBox(height:8),Text(level=='Diamond Customer'?'Highest Customer Level Achieved':'Progress To $next',style:Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(20),child:LinearProgressIndicator(value:progress,minHeight:10)),
+          const SizedBox(height:10),ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.featured),child:LinearProgressIndicator(value:progress,minHeight:10)),
           const SizedBox(height:7),Text('${d('level_progress').toStringAsFixed(1)}% • ${n('delivered_orders')} Delivered Orders',style:const TextStyle(fontWeight:FontWeight.w700)),
         ]))),
         const SizedBox(height:12),
