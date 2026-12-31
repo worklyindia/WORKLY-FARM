@@ -141,14 +141,38 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;String category='All',query='';bool loading=false;bool _showHomeSkeleton=false;bool _animateHomeHandoff=false;Timer? _homeSkeletonTimer;Timer? _homeHandoffTimer;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   @override void initState(){
     super.initState();
     _load();
   }
+  @override
+  void dispose(){
+    _homeSkeletonTimer?.cancel();
+    _homeHandoffTimer?.cancel();
+    super.dispose();
+  }
+  void _cancelHomeSkeleton(){
+    _homeSkeletonTimer?.cancel();
+    if(_showHomeSkeleton){
+      _homeHandoffTimer?.cancel();
+      _homeHandoffTimer=Timer(const Duration(milliseconds: 700),(){
+        if(mounted)setState(()=>_animateHomeHandoff=false);
+      });
+      _animateHomeHandoff=true;
+      _showHomeSkeleton=false;
+    }
+  }
   Future<void> _load()async{
     if(!mounted)return;
-    setState(()=>loading=true);
+    _homeSkeletonTimer?.cancel();
+    _homeHandoffTimer?.cancel();
+    setState(()=>{loading=true,_showHomeSkeleton=false,_animateHomeHandoff=false});
+    _homeSkeletonTimer=Timer(const Duration(milliseconds: 200),(){
+      if(mounted&&loading&&products.isEmpty){
+        setState(()=>_showHomeSkeleton=true);
+      }
+    });
     final prefs=await SharedPreferences.getInstance();
     final countryCode=await _getCustomerCountryCode();
     // Keep offline catalogue snapshots isolated by the customer's delivery country.
@@ -161,6 +185,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(cachedCategories!=null){
       try{categoryRows=List<Map<String,dynamic>>.from((jsonDecode(cachedCategories) as List).map((e)=>Map<String,dynamic>.from(e)));}catch(_){ }
     }
+    if(products.isNotEmpty)_cancelHomeSkeleton();
     if(mounted)setState((){});
     if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
     try{
@@ -171,12 +196,16 @@ class _RevosHomePageState extends State<RevosHomePage>{
       final freshCategories=List<Map<String,dynamic>>.from(cats);
       await prefs.setString(productCacheKey,jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
+      if(freshProducts.isNotEmpty)_cancelHomeSkeleton();
       if(mounted)setState(()=>products=freshProducts);
       if(mounted)setState(()=>categoryRows=freshCategories);
     }catch(_){
       // Keep the last real cached catalogue; never substitute demo/fake listings.
       if(mounted&&products.isEmpty)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No Saved Products Available Offline. Connect To The Internet To Refresh.')));
-    }finally{if(mounted)setState(()=>loading=false);}
+    }finally{
+      _homeSkeletonTimer?.cancel();
+      if(mounted)setState(()=>{loading=false,_showHomeSkeleton=false});
+    }
   }
   Future<void> _auth()async{
     if(!supabaseConfigured){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase is not configured.')));return;}
@@ -292,19 +321,22 @@ class _RevosHomePageState extends State<RevosHomePage>{
       const Expanded(child:Text('Shop By Category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
       TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
+    SliverToBoxAdapter(child:_showHomeSkeleton&&categoryRows.isEmpty
+      ? const _HomeCategorySkeletonStrip()
+      : SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
       final row=categoryRows[i];final cat=row['name'].toString();final logo=row['image_url']?.toString()??'';
       return GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:cat,products:(products.where((p)=>p.category.toLowerCase()==cat.toLowerCase()).toList()..sort(_compareProductRatings)),onAdd:_add))),child:SizedBox(width:68,child:Column(children:[
         Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular Products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular Products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(_showHomeSkeleton&&list.isEmpty)const _HomeSkeletonBar(width:42,height:12) else Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
     SliverPadding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((ctx, i) {
+          if(_showHomeSkeleton&&list.isEmpty)return const _HomeSkeletonCard();
           final p = list[i];
-          return InkWell(
+          final card=InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
             )),
@@ -360,13 +392,14 @@ class _RevosHomePageState extends State<RevosHomePage>{
               ]),
             ),
           );
-        }, childCount: list.length),
+          return _animateHomeHandoff?_HomeHandoffFade(index:i,child:card):card;
+        }, childCount: _showHomeSkeleton&&list.isEmpty?4:list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .68,
         ),
       ),
     ),
-    SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
+    SliverToBoxAdapter(child: list.isEmpty&&!loading ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
@@ -970,6 +1003,52 @@ int _compareProductRatings(FarmProduct a,FarmProduct b){final r=b.ratingAverage.
 class _ProductRatingInline extends StatelessWidget{
  const _ProductRatingInline({required this.product});final FarmProduct product;
  @override Widget build(BuildContext context)=>Row(children:[const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:15),const SizedBox(width:3),Text(product.reviewCount==0?'No Reviews':'${product.ratingAverage.toStringAsFixed(1)} · ${product.reviewCount}',style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:Theme.of(context).colorScheme.onSurfaceVariant))]);
+}
+class _HomeSkeletonBar extends StatelessWidget{
+  const _HomeSkeletonBar({this.width=64,this.height=12});
+  final double width,height;
+  @override Widget build(BuildContext context)=>Container(width:width,height:height,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(8)));
+}
+class _HomeSkeletonCard extends StatelessWidget{
+  const _HomeSkeletonCard();
+  @override Widget build(BuildContext context)=>Container(
+    clipBehavior:Clip.antiAlias,
+    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withValues(alpha:.65))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest)),
+      Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const _HomeSkeletonBar(width:105,height:12),const SizedBox(height:9),
+        const _HomeSkeletonBar(width:72,height:10),const SizedBox(height:8),
+        const _HomeSkeletonBar(width:88,height:14),const SizedBox(height:8),
+        Row(children:[for(var i=0;i<5;i++)Padding(padding:const EdgeInsets.only(right:4),child:Container(width:7,height:7,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,shape:BoxShape.circle)))])
+      ]))
+    ])
+  );
+}
+class _HomeCategorySkeletonStrip extends StatelessWidget{
+  const _HomeCategorySkeletonStrip();
+  @override Widget build(BuildContext context)=>SizedBox(height:92,child:ListView.separated(
+    padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,physics:const NeverScrollableScrollPhysics(),itemCount:5,
+    separatorBuilder:(_,__)=>const SizedBox(width:12),
+    itemBuilder:(context,index)=>const SizedBox(width:68,child:Column(children:[
+      _HomeSkeletonBar(width:58,height:58),SizedBox(height:6),_HomeSkeletonBar(width:52,height:10)
+    ]))
+  ));
+}
+class _HomeHandoffFade extends StatefulWidget{
+  const _HomeHandoffFade({required this.index,required this.child});
+  final int index;final Widget child;
+  @override State<_HomeHandoffFade> createState()=>_HomeHandoffFadeState();
+}
+class _HomeHandoffFadeState extends State<_HomeHandoffFade> with SingleTickerProviderStateMixin{
+  late final AnimationController _controller=AnimationController(vsync:this,duration:const Duration(milliseconds:200));
+  Timer? _delay;
+  @override void initState(){
+    super.initState();
+    _delay=Timer(Duration(milliseconds:(widget.index~/2)*50),(){if(mounted)_controller.forward();});
+  }
+  @override void dispose(){_delay?.cancel();_controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>FadeTransition(opacity:CurvedAnimation(parent:_controller,curve:Curves.easeOut),child:widget.child);
 }
 class FarmProduct {
   const FarmProduct({
