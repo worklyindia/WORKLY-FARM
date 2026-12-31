@@ -133,3 +133,11 @@ alter table public.seller_wallet_holds
 alter table public.seller_wallet_holds
   add constraint seller_wallet_holds_status_check
   check (status = any (array['in_transit','held','refund_requested','released','refunded']::text[]));
+
+
+-- Return requests can be marked picked_up only after a carrier handover webhook.
+alter table public.return_requests
+  drop constraint if exists return_requests_status_check;
+alter table public.return_requests
+  add constraint return_requests_status_check
+  check (status = any (array['requested','approved','rejected','pickup_scheduled','picked_up','received','refund_pending','refunded','closed']::text[]));
