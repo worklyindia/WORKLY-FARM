@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -110,10 +111,10 @@ class _SupportPageState extends State<SupportPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Help & Support')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(WorklySpace.x4),
         children: [
           Card(child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(WorklySpace.x4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Customer Support', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
@@ -153,7 +154,7 @@ class _SupportPageState extends State<SupportPage> {
           const SizedBox(height: 24),
           Text('Your Support Requests', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(WorklySpace.x5), child: CircularProgressIndicator())),
           if (!_loading && _requests.isEmpty) const Text('No Support Requests Yet.'),
           for (final r in _requests) Card(
             margin: const EdgeInsets.only(bottom: 8),
