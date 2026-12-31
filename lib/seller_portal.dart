@@ -260,14 +260,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         images.add(imageUrl);
       }
       String? videoUrl=removeVideo?null:oldVideoUrl;
-      if(newVideo!=null){
-        final ext=newVideo!.name.split('.').last.toLowerCase();
-        final safeExt=['mp4','mov','webm'].contains(ext)?ext:'mp4';
-        final mime=safeExt=='mov'?'video/quicktime':safeExt=='webm'?'video/webm':'video/mp4';
-        final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
-        await db.storage.from('product-videos').upload(path,File(newVideo!.path),fileOptions:FileOptions(contentType:mime));
-        videoUrl=db.storage.from('product-videos').getPublicUrl(path);
-      }
+      if(newVideo!=null)throw Exception('Product video uploads are temporarily disabled until a secure video scanning and transcoding pipeline is available.');
       final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim()),'gst_price_inclusive':gstPriceInclusive,'management_mode':managementMode};
       if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'management_mode':widget.adminManaged?'workly_mart':managementMode,'status':'active'});}
       else{await db.from('products').update({...values,'status':widget.adminManaged?widget.product!['status']:'active'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
@@ -704,7 +697,7 @@ class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
     if(ok!=true){name.dispose();slug.dispose();order.dispose();return;}
     try{
       var imageUrl=category?['image_url']?.toString();
-      if(image!=null){final uid=db.auth.currentUser!.id;final path='$uid/category-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(image!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));imageUrl=db.storage.from('product-images').getPublicUrl(path);}
+      if(image!=null){final uploaded=await SecureMediaUpload.uploadXFile(image!,purpose:'category-logo');imageUrl=uploaded['url']?.toString();if(imageUrl==null)throw Exception('Secure category upload did not return a public URL.');}
       final values={'name':name.text.trim(),'slug':slug.text.trim().isEmpty?name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'),'-').replaceAll(RegExp(r'^-|-$'),''):slug.text.trim(),'sort_order':int.tryParse(order.text)??0,'image_url':imageUrl,'is_active':true};
       if(category==null)await db.from('categories').insert(values);else await db.from('categories').update(values).eq('id',category['id']);
       widget.onChanged();
