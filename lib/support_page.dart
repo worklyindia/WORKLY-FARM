@@ -117,7 +117,7 @@ class _SupportPageState extends State<SupportPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Customer Support', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              const Text('Submit A Complaint For Orders, Payments, Delivery, Returns, Refunds Or Account Privacy. Your Ticket And Replies Will Appear Below.'),
+              const Text('Contact support about orders, payments, delivery, returns, refunds or account privacy. Your ticket and replies appear below.'),
               const SizedBox(height: 12),
               const Text('We Aim To Acknowledge Consumer Complaints Within 48 Hours And Resolve Them Within One Month, As Required By Applicable E-Commerce Rules.'),
               const SizedBox(height: 8),
