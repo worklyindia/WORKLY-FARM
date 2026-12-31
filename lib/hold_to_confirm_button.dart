@@ -51,7 +51,12 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
     if(accepted==true&&mounted)await _execute();
   }
   @override Widget build(BuildContext context){
-    return Semantics(
+    return Listener(
+      behavior:HitTestBehavior.opaque,
+      onPointerDown:(_)=>_start(),
+      onPointerUp:(_)=>_cancel(),
+      onPointerCancel:(_)=>_cancel(),
+      child:Semantics(
       button:true,enabled:!_running&&!_completed,
       label:'Hold for one second to ${widget.label}. Activate for an accessible confirmation dialog.',
       onTap:_accessibleConfirm,
@@ -62,12 +67,7 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
           }
           return KeyEventResult.ignored;
         },
-        child:Listener(
-          behavior:HitTestBehavior.opaque,
-          onPointerDown:(_)=>_start(),
-          onPointerUp:(_)=>_cancel(),
-          onPointerCancel:(_)=>_cancel(),
-          child:WorklyPressable(
+        child:WorklyPressable(
             child:AnimatedBuilder(
               animation:_progress,
               builder:(context,child)=>Stack(
@@ -86,9 +86,9 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
                 ],
               ),
             ),
-          ),
         ),
       ),
+    ),
     );
   }
 }
