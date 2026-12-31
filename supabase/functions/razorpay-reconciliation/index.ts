@@ -46,10 +46,34 @@ Deno.serve(async(req:Request)=>{
       for(const order of data??[])orderMap.set(order.id,order);
     }
 
+    const capturedByWorklyOrder=new Map<string,any[]>();
+    for(const tx of localRows){
+      if(tx.status==="captured"){
+        const list=capturedByWorklyOrder.get(tx.order_id)??[];
+        list.push(tx);
+        capturedByWorklyOrder.set(tx.order_id,list);
+      }
+    }
+    const multipleCapturedOrders:any[]=[];
+    for(const [worklyOrderId,capturedRows] of capturedByWorklyOrder){
+      if(capturedRows.length>1){
+        multipleCapturedOrders.push({
+          order_id:worklyOrderId,
+          mismatch_type:"multiple_captured_provider_orders_for_one_workly_order",
+          local_amount_paise:capturedRows.reduce((sum:number,row:any)=>sum+Math.round(Number(row.amount)*100),0),
+          local_payment_status:"multiple_captured",
+          details:{captured_attempts:capturedRows.map((row:any)=>({
+            provider_order_id:row.provider_order_id,
+            provider_payment_id:row.provider_payment_id,
+            amount_paise:Math.round(Number(row.amount)*100)
+          }))}
+        });
+      }
+    }
     const localByProviderId=new Map<string,any>();
     for(const tx of localRows)if(tx.provider_order_id)localByProviderId.set(tx.provider_order_id,tx);
     const seenProviderIds=new Set<string>();
-    const mismatches:any[]=[];
+    const mismatches:any[]=multipleCapturedOrders;
     let providerCount=0;
     const auth="Basic "+btoa(kid+":"+secret);
 
@@ -66,11 +90,11 @@ Deno.serve(async(req:Request)=>{
         const providerId=String(providerOrder.id??"");
         if(!providerId)continue;
         const local=localByProviderId.get(providerId);
-        const worklyOrderId=String(providerOrder.notes?.workly_order_id??"");
+        const worklyOrderId=String(providerOrder.notes?.workly_order_id??"");\n        const validWorklyOrderId=/^[0-9a-f-]{36}$/i.test(worklyOrderId)?worklyOrderId:null;
         if(!local){
           if(worklyOrderId||String(providerOrder.receipt??"").startsWith("wm_")){
             mismatches.push({
-              order_id:worklyOrderId||null,provider_order_id:providerId,
+              order_id:validWorklyOrderId,provider_order_id:providerId,
               mismatch_type:"provider_order_without_local_payment",
               provider_amount_paise:Number(providerOrder.amount)||null,
               provider_order_status:providerOrder.status??null,
