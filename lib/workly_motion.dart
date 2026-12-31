@@ -34,17 +34,17 @@ class _WorklyPressableState extends State<WorklyPressable>
   late final AnimationController _scale =
       AnimationController.unbounded(vsync: this)..value = 1;
   final Set<int> _activePointers = <int>{};
+  bool _reducedPressed=false;
 
   void _setScale(double target) {
     if (!mounted) return;
     _scale.stop();
     if (MediaQuery.of(context).disableAnimations) {
-      _scale.animateTo(
-        target,
-        duration: WorklyMotion.reducedMotionFade,
-        curve: Curves.easeOut,
-      );
+      _scale.value=1;
+      final pressed=target<1;
+      if(_reducedPressed!=pressed)setState(()=>_reducedPressed=pressed);
     } else {
+      if(_reducedPressed)setState(()=>_reducedPressed=false);
       _scale.animateWith(
         SpringSimulation(WorklyMotion.fingerSpring, _scale.value, target, 0),
       );
@@ -71,14 +71,22 @@ class _WorklyPressableState extends State<WorklyPressable>
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _scale,
         child: widget.child,
-        builder: (context, child) => Transform.scale(
-          scale: _scale.value,
-          child: Listener(
-            onPointerDown: _down,
-            onPointerUp: _up,
-            onPointerCancel: _up,
-            child: child,
-          ),
-        ),
+        builder: (context, child) {
+          final listener=Listener(
+            onPointerDown:_down,
+            onPointerUp:_up,
+            onPointerCancel:_up,
+            child:child,
+          );
+          if(MediaQuery.of(context).disableAnimations){
+            return AnimatedOpacity(
+              opacity:_reducedPressed?.88:1,
+              duration:WorklyMotion.reducedMotionFade,
+              curve:Curves.easeOut,
+              child:listener,
+            );
+          }
+          return Transform.scale(scale:_scale.value,child:listener);
+        },
       );
 }
