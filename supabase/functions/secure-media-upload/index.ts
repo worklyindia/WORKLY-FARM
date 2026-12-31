@@ -50,12 +50,29 @@ async function readLimited(req: Request): Promise<Uint8Array> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Use POST to upload a photo." }, 405);
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !service) return json({ error: "Upload service is not configured." }, 503);
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // Public product/category/seller images are served through this response so nosniff is guaranteed.
+    if (req.method === "GET") {
+      const path = new URL(req.url).searchParams.get("path") || "";
+      if (!/^[0-9a-fA-F-]{36}\\/[0-9a-fA-F-]{36}\\.jpg$/.test(path)) return json({ error: "Invalid media path." }, 400);
+      const { data: file, error } = await admin.storage.from("product-images").download(path);
+      if (error || !file) return json({ error: "Photo not found." }, 404);
+      return new Response(file, { status: 200, headers: {
+        ...cors, "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+        "Content-Disposition": 'inline; filename="photo.jpg"', "Cache-Control": "public, max-age=3600, immutable",
+      }});
+    }
+    if (req.method !== "POST") return json({ error: "Use POST to upload a photo." }, 405);
   try {
     const url = Deno.env.get("SUPABASE_URL");
     const anon = Deno.env.get("SUPABASE_ANON_KEY");
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !anon || !service) return json({ error: "Upload service is not configured." }, 503);
+    if (!url || !anon) return json({ error: "Upload service is not configured." }, 503);
     const auth = req.headers.get("Authorization") || "";
     if (!auth.startsWith("Bearer ")) return json({ error: "Sign in before uploading a photo." }, 401);
     const userClient = createClient(url, anon, { global: { headers: { Authorization: auth } }, auth: { persistSession: false, autoRefreshToken: false } });
@@ -66,7 +83,6 @@ Deno.serve(async (req) => {
     const allowed = ["product-image", "seller-logo", "category-logo", "profile-avatar"];
     if (!allowed.includes(purpose)) return json({ error: "This upload type is not supported." }, 400);
 
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
     const isAdmin = profile?.role === "admin";
     if (purpose === "category-logo" && !isAdmin) return json({ error: "Only an authorised admin can upload category logos." }, 403);
@@ -111,7 +127,8 @@ Deno.serve(async (req) => {
       return json({ path, signedUrl: signed.signedUrl, expiresIn: 3600, contentType: "image/jpeg" }, 201);
     }
     const { data: publicData } = admin.storage.from(bucket).getPublicUrl(path);
-    return json({ path, url: publicData.publicUrl, contentType: "image/jpeg" }, 201);
+    const publicUrl = url + "/functions/v1/secure-media-upload?path=" + encodeURIComponent(path);
+    return json({ path, url: publicUrl, contentType: "image/jpeg" }, 201);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Photo upload failed. Please try again.";
     const safe = /too large|dimensions|unsupported|invalid image|empty|choose a real|svg/i.test(message) ? message : "Photo processing failed. Please choose a standard JPEG, PNG or WebP photo.";
