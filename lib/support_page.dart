@@ -113,6 +113,7 @@ class _SupportPageState extends State<SupportPage> {
       appBar: AppBar(title: const Text('Help & Support')),
       body: ListView(
         padding: const EdgeInsets.all(WorklySpace.x4),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Card(child: Padding(
             padding: const EdgeInsets.all(WorklySpace.x4),
