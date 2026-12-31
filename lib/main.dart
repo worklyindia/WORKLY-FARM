@@ -1325,7 +1325,7 @@ class _CartPageState extends State<_CartPage> {
                       contentPadding:EdgeInsets.symmetric(horizontal:16,vertical:16),
                     ),
                     selectedItemBuilder:(context)=>rows.map((r)=>Align(
-                      alignment:Alignment.centerLeft,
+                      alignment:AlignmentDirectional.centerStart,
                       child:Text(
                         '${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
                         maxLines:3,softWrap:true,overflow:TextOverflow.ellipsis,
@@ -1352,7 +1352,7 @@ class _CartPageState extends State<_CartPage> {
                   )),
                 ],
                 if(adding)...[
-                  if(rows.isNotEmpty)Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+                  if(rows.isNotEmpty)Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
                     onPressed:()=>setDialogState(()=>adding=false),
                     icon:const Icon(Icons.arrow_back),label:const Text('Choose Saved Address'),
                   )),
@@ -1846,7 +1846,7 @@ class _OrderDetailsPage extends StatelessWidget {
           _line(context,'Delivery Status',_title(raw['current_status'])),
           if(raw['etd']!=null)_line(context,'Expected Delivery',_date(raw['etd'])),
           if(raw['tracking_url']!=null&&raw['tracking_url'].toString().isNotEmpty)
-            Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:()=>launchUrl(Uri.parse(raw['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Open Delivery Tracking'))),
+            Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(onPressed:()=>launchUrl(Uri.parse(raw['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new),label:const Text('Open Delivery Tracking'))),
         ],
         for(final raw in assignments) if(raw is Map)...[
           _line(context,'Delivery Partner',((raw['delivery_partner_profiles'] as Map?)?['full_name']??'Not Assigned').toString()),
@@ -1992,7 +1992,7 @@ class _AccountPage extends StatelessWidget {
     if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
       const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
-      const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.center),
+      const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.start),
       const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
     ]))));
     return _MoreAccountHub(user:user,onOrdersTap:onOrdersTap);
@@ -2140,7 +2140,7 @@ class _EmptyPage extends StatelessWidget {
         const SizedBox(height: 14),
         Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text(subtitle, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Align(alignment: AlignmentDirectional.centerStart, child: Text(subtitle, textAlign: TextAlign.start, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
       ]),
     ),
   );
