@@ -120,7 +120,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:20,fontWeight:FontWeight.w900,letterSpacing:-.3)),
-        Text('Everything Store',maxLines:1,overflow:TextOverflow.ellipsis,
+        Text('Shop Everything',maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
       ])),
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
@@ -134,7 +134,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:16,offset:const Offset(0,5))],
         border:Border.all(color:Theme.of(context).dividerColor)),
         child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width:10),Expanded(child:Text('Search Products, Brands And Categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
+          const SizedBox(width:10),Expanded(child:Text('Search products, brands and categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
             style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:14))),]))))),
     SliverToBoxAdapter(
       child: Padding(
@@ -267,13 +267,13 @@ class _RevosHomePageState extends State<RevosHomePage>{
         ),
       ),
     ),
-    SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No matching products found'))) : const SizedBox.shrink()),
+    SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No products match your search'))) : const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
     body:categoryRows.isEmpty
-      ?const Center(child:Text('No active categories yet'))
+      ?const Center(child:Text('No categories available yet'))
       :GridView.builder(
         padding:const EdgeInsets.fromLTRB(16,12,16,28),
         gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
@@ -365,7 +365,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
   @override Widget build(BuildContext context){
     if(!supabaseConfigured||Supabase.instance.client.auth.currentUser==null){
       return Scaffold(appBar:AppBar(title:const Text('Wishlist')),
-        body:const _EmptyPage(icon:Icons.favorite_border,title:'Sign In To View Wishlist',subtitle:'Your Saved Products Will Appear Here.'));
+        body:const _EmptyPage(icon:Icons.favorite_border,title:'Sign in to view your wishlist',subtitle:'Your Saved Products Will Appear Here.'));
     }
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       appBar:AppBar(title:const Text('Wishlist',style:TextStyle(fontWeight:FontWeight.w900)),
@@ -374,7 +374,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
         if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError)return Center(child:Text('Wishlist Unavailable: '+snapshot.error.toString()));
         final products=snapshot.data??[];
-        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your Wishlist Is Empty',subtitle:'Save Products You Love And Find Them Here.');
+        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your wishlist is empty',subtitle:'Save products to find them here.');
         return GridView.builder(padding:const EdgeInsets.fromLTRB(16,14,16,24),itemCount:products.length,
           gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),
           itemBuilder:(context,index){
@@ -517,7 +517,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         ])),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
-          const Text('Order & delivery tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          const Text('Order tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
           const SizedBox(height:10),
           ...productOrders.map((order){
             final assignments=order['delivery_assignments'] is List?order['delivery_assignments'] as List:<dynamic>[];
@@ -535,7 +535,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
                   .eq('assignment_id',assignment['id'].toString()).order('recorded_at',ascending:false),
                 builder:(context,snapshot){
                   final points=snapshot.data??[];
-                  if(points.isEmpty)return const Padding(padding:EdgeInsets.only(top:6),child:Text('Live location will appear when the delivery partner starts sharing GPS.'));
+                  if(points.isEmpty)return const Padding(padding:EdgeInsets.only(top:6),child:Text('Live location appears when your delivery partner shares GPS.'));
                   final point=points.first;
                   final lat=(point['latitude'] as num).toDouble(),lng=(point['longitude'] as num).toDouble();
                   return Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
@@ -544,7 +544,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
                   ]);
                 },
               ),
-              if(assignment==null)const Text('Delivery partner assignment is pending.'),
+              if(assignment==null)const Text('Waiting for a delivery partner.'),
               if(assignment?['proof_note']!=null&&assignment!['proof_note'].toString().isNotEmpty)
                 Text('Delivery update: ${assignment['proof_note']}'),
             ])));
@@ -562,7 +562,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             const Text('Write a review',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
             const SizedBox(height:8),Row(children:List.generate(5,(i)=>IconButton(onPressed:()=>setState(()=>rating=i+1),
               icon:Icon(i<rating?Icons.star:Icons.star_border,color:const Color(0xFFFFB300))))),
-            TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Share your experience',border:OutlineInputBorder())),
+            TextField(controller:reviewText,maxLines:3,decoration:const InputDecoration(hintText:'Write a product review',border:OutlineInputBorder())),
             const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
           ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
@@ -671,7 +671,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         controller:controller,focusNode:focusNode,textInputAction:TextInputAction.search,
         onSubmitted:(value){query=value.trim();_searchSubmitted=true;_search();FocusScope.of(context).unfocus();},
         decoration:InputDecoration(
-          hintText:'Search Products, Brands And Categories',
+          hintText:'Search products, brands and categories',
           prefixIcon:const Icon(Icons.search),
           suffixIcon:Row(mainAxisSize:MainAxisSize.min,children:[
             IconButton(tooltip:'Wishlist',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border)),
