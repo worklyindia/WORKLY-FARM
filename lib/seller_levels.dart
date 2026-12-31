@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'workly_theme.dart';
@@ -28,7 +29,7 @@ class _SellerLevelPageState extends State<SellerLevelPage> {
     }
   }
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Performance'), actions: [IconButton(tooltip: 'Seller Level Guide', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SellerLevelGuidePage())), icon: const Icon(Icons.info_outline)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Text('Performance'), actions: [IconButton(tooltip: 'Seller Level Guide', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SellerLevelGuidePage())), icon: const Icon(Icons.info_outline)), IconButton(onPressed: load, tooltip: 'Refresh', icon: const WorklyIcon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator()) :
       error != null ? Center(child: Padding(padding: const EdgeInsets.all(WorklySpace.x6), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
       stats == null ? const Center(child: Text('Performance data unavailable.')) :
