@@ -561,7 +561,7 @@ class _VelocityTiltState extends State<_VelocityTilt> {
       tiltX=(tiltX-event.delta.dy/size.height*1.2).clamp(-0.2094,0.2094);
     });
   }
-  void _reset(){if(mounted)setState(()=>{tiltX=0;tiltY=0;});}
+  void _reset(){if(mounted)setState(() {tiltX=0;tiltY=0;});}
   @override Widget build(BuildContext context)=>Listener(
     onPointerMove:_move,onPointerUp:(_)=>_reset(),onPointerCancel:(_)=>_reset(),
     child:AnimatedContainer(
@@ -994,7 +994,7 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
     final previous=favorite;
     final next=!previous;
     // Optimistic UI: the heart responds before the network round-trip.
-    setState(()=>{favorite=next;saving=true;});
+    setState(() {favorite=next;saving=true;});
     try{
       final db=Supabase.instance.client;
       if(next){
@@ -1634,7 +1634,7 @@ class _CartPageState extends State<_CartPage> {
       final payload = jsonDecode(result.body) as Map<String, dynamic>;
       if (!mounted) return;
       if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
-        setState(()=>{_paymentPending=false;_checkoutDone=true;});
+        setState(() {_paymentPending=false;_checkoutDone=true;});
         final orderId = payload['order_id']?.toString();
         if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
         _refresh();
