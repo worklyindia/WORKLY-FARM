@@ -1441,7 +1441,7 @@ class _CartPageState extends State<_CartPage> {
         if(sellerFee>0)Text('Seller-Paid Delivery (Not Added To Your Bill): ₹${sellerFee.toStringAsFixed(2)}'),
         const SizedBox(height:8),Text('You Pay: ₹${(subtotal+customerFee).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),const Text('Rates Are Estimated And Valid For 10 Minutes.',style:TextStyle(fontSize:11)),
-      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(result['payment']=='cod'?'Place COD Order':'Pay ₹${(subtotal+customerFee).toStringAsFixed(2)}'))]));
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(result['payment']=='cod'?'Place COD Order • ₹${(subtotal+customerFee).toStringAsFixed(2)}':'Pay ₹${(subtotal+customerFee).toStringAsFixed(2)}'))]));
       if(accepted!=true)return;
       final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
       _refresh();
