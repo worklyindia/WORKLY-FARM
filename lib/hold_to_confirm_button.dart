@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'workly_motion.dart';
 
 class HoldToConfirmButton extends StatefulWidget {
@@ -63,9 +62,9 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
           return KeyEventResult.ignored;
         },
         child:WorklyPressable(
-          child:GestureDetector(
+          child:Listener(
             behavior:HitTestBehavior.opaque,
-            onTapDown:(_)=>_start(),onTapUp:(_)=>_cancel(),onTapCancel:_cancel,
+            onPointerDown:(_)=>_start(),onPointerUp:(_)=>_cancel(),onPointerCancel:(_)=>_cancel,
             child:AnimatedBuilder(
               animation:_progress,
               builder:(context,child)=>Stack(
