@@ -203,7 +203,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Everything you need,\\nall in one place.',
+                    'Everything you need,\nall in one place.',
                     style: TextStyle(color: Colors.white, fontSize: 23, height: 1.08, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 7),
@@ -1298,7 +1298,7 @@ class _CartPageState extends State<_CartPage> {
         useSafeArea:true,
         backgroundColor:Colors.transparent,
         builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>Container(
-          height:MediaQuery.sizeOf(ctx).height*0.94,
+          height:MediaQuery.sizeOf(ctx).height*0.98,
           decoration:BoxDecoration(
             color:Theme.of(ctx).colorScheme.surface,
             borderRadius:const BorderRadius.vertical(top:Radius.circular(26)),
@@ -1327,7 +1327,7 @@ class _CartPageState extends State<_CartPage> {
                     selectedItemBuilder:(context)=>rows.map((r)=>Align(
                       alignment:Alignment.centerLeft,
                       child:Text(
-                        '${r['label']} • ${r['recipient_name']}\\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
+                        '${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
                         maxLines:3,softWrap:true,overflow:TextOverflow.ellipsis,
                       ),
                     )).toList(),
@@ -1336,7 +1336,7 @@ class _CartPageState extends State<_CartPage> {
                       child:Padding(
                         padding:const EdgeInsets.symmetric(vertical:8),
                         child:Text(
-                          '${r['label']} • ${r['recipient_name']}\\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
+                          '${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
                           maxLines:4,softWrap:true,overflow:TextOverflow.visible,
                         ),
                       ),
