@@ -227,3 +227,6 @@ revoke all on function public.settle_seller_wallet_return_charges(uuid) from pub
 grant execute on function public.settle_seller_wallet_return_charges(uuid) to service_role;
 revoke all on function public.finalize_razorpay_customer_refund(uuid) from public,anon,authenticated;
 grant execute on function public.finalize_razorpay_customer_refund(uuid) to service_role;
+
+revoke all on function public.settle_verified_return_charge_after_invoice() from public,anon,authenticated;
+grant execute on function public.settle_verified_return_charge_after_invoice() to service_role;
