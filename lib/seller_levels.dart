@@ -30,7 +30,7 @@ class _SellerLevelPageState extends State<SellerLevelPage> {
     appBar: AppBar(title: const Text('Performance'), actions: [IconButton(tooltip: 'Seller Level Guide', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SellerLevelGuidePage())), icon: const Icon(Icons.info_outline)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator()) :
       error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
-      stats == null ? const Center(child: Text('Seller Performance Is Not Available.')) :
+      stats == null ? const Center(child: Text('Performance data unavailable.')) :
       _SellerPerformanceContent(stats: stats!, protection: protection, storeName: widget.storeName, logoUrl: widget.logoUrl),
   );
 }
@@ -110,7 +110,7 @@ class _SellerPerformanceContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text(level == 'Diamond Seller' ? 'Top Seller Level Achieved' : '${_pct(stats['level_progress'])} Progress To $next', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
-        Align(alignment: AlignmentDirectional.centerStart, child: Text('Next Level: $next • ${_n(stats['next_level_orders'])} Delivered Orders Required', textAlign: TextAlign.start, style: const TextStyle(fontWeight: FontWeight.w700))),
+        Align(alignment: AlignmentDirectional.centerStart, child: Text('Next level: $next • ${_n(stats['next_level_orders'])} more delivered orders', textAlign: TextAlign.start, style: const TextStyle(fontWeight: FontWeight.w700))),
         const SizedBox(height: 8),
         Align(alignment: AlignmentDirectional.centerStart, child: Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Maintain Verified Service Quality And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.start, style: Theme.of(context).textTheme.bodySmall)),
       ]))),
@@ -135,7 +135,7 @@ class _SellerPerformanceContent extends StatelessWidget {
         );
       }),
       const SizedBox(height: 10),
-      const Text('Performance Overview', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const Text('Performance', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       const SizedBox(height: 10),
       GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: metrics.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.65),
@@ -188,24 +188,24 @@ class SellerLevelGuidePage extends StatelessWidget {
     appBar: AppBar(title: const Text('Seller Level Guide')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-        Text('How Seller Levels Work', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        Text('How seller levels work', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         SizedBox(height: 8), Text('Your level is recalculated from completed deliveries, verified seller-fault rate and customer product ratings. Levels recognise consistent service quality. There is no fixed calendar waiting period; you qualify when all requirements are met.'),
       ]))),
-      const SizedBox(height: 14), const Text('All Seller Levels', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 14), const Text('Seller levels', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       _tier('New Seller', 'Starting level before the Bronze requirements are met.', Icons.storefront_outlined),
       _tier('Bronze Seller', '10 Delivered Orders • 3.5/5 Minimum Rating • Verified Seller-Fault Rate Up To 10%.', Icons.workspace_premium_outlined),
       _tier('Silver Seller', '30 Delivered Orders • 3.8/5 Minimum Rating • Verified Seller-Fault Rate Up To 8%.', Icons.workspace_premium_outlined),
       _tier('Gold Seller', '100 Delivered Orders • 4.0/5 Minimum Rating • Verified Seller-Fault Rate Up To 6%.', Icons.workspace_premium_outlined),
       _tier('Platinum Seller', '300 Delivered Orders • 4.3/5 Minimum Rating • Verified Seller-Fault Rate Up To 4%.', Icons.workspace_premium_outlined),
       _tier('Diamond Seller', '750 Delivered Orders • 4.6/5 Minimum Rating • Verified Seller-Fault Rate Up To 2%.', Icons.diamond_outlined),
-      const SizedBox(height: 14), const Text('What Your Level Does', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 14), const Text('Level benefits', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       _note('Seller Badge', 'Shows your earned level as a trust and service-quality signal on supported seller and product surfaces.'),
       _note('Performance Tracking', 'Helps you monitor completed orders, ratings, verified faults, refunds and delivery performance in one place.'),
-      const SizedBox(height: 14), const Text('When Can Your Level Drop?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 14), const Text('When your level can drop', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       _note('Verified Seller Faults', 'Wrong item, confirmed quality failure or failure to dispatch can raise your verified fault rate. If it crosses your current tier limit, your level can be recalculated lower.'),
       _note('Lower Customer Rating', 'If your average product rating falls below the minimum for your tier, you may no longer qualify for that tier.'),
       _note('Recalculation', 'The level is based on current qualifying totals and quality measures. A level is not permanently locked once earned.'),
-      const SizedBox(height: 14), const Text('How To Improve Or Recover', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 14), const Text('Improve your level', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
       _note('Dispatch On Time', 'Process orders promptly, upload accurate tracking and hand over the correct product.'),
       _note('Protect Product Quality', 'Use accurate descriptions, correct sizes and careful packaging to prevent verified faults.'),
       _note('Resolve Customer Issues', 'Respond to genuine complaints and improve the issues behind low ratings.'),
