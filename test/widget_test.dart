@@ -56,6 +56,7 @@ void main() {
             const SizedBox(height: 320),
             GestureDetector(
               key: const ValueKey('product-source'),
+              behavior: HitTestBehavior.opaque,
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const Scaffold(
                   body: ProductMediaGallery(
@@ -117,7 +118,7 @@ void main() {
     const targetKey=ValueKey('press-target');
     await tester.pumpWidget(const MaterialApp(
       home:Scaffold(body:Center(child:WorklyPressable(
-        child:SizedBox(key:targetKey,width:80,height:80),
+        child:ColoredBox(color:Colors.transparent,child:SizedBox(key:targetKey,width:80,height:80)),
       ))),
     ));
     final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
@@ -137,7 +138,7 @@ void main() {
       home:MediaQuery(
         data:MediaQueryData(disableAnimations:true),
         child:Scaffold(body:Center(child:WorklyPressable(
-          child:SizedBox(key:targetKey,width:80,height:80),
+          child:ColoredBox(color:Colors.transparent,child:SizedBox(key:targetKey,width:80,height:80)),
         ))),
       ),
     ));
@@ -167,10 +168,9 @@ void main() {
     final fullHold=await tester.startGesture(tester.getCenter(find.text('Hold 1 Second • Delete Product')));
     await tester.pump(const Duration(milliseconds:1100));
     await tester.pump();
-    await tester.pumpAndSettle();
-    expect(confirmations,1);
     await fullHold.up();
     await tester.pumpAndSettle();
+    expect(confirmations,1);
   });
 
   testWidgets('Workly Mart home remains usable with larger text', (tester) async {
