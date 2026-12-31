@@ -845,7 +845,7 @@ class SellerWalletPage extends StatefulWidget {
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
  final db=Supabase.instance.client; bool loading=true,busy=false,_refreshing=false; String? error; Timer? _walletRefreshTimer;
- num balance=0,holdBalance=0,pendingOrderSales=0; int pendingOrderCount=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[];
+ num balance=0,holdBalance=0,pendingOrderSales=0; int pendingOrderCount=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[],pendingHistory=[];
  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
  @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
