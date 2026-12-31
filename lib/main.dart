@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'hold_to_confirm_button.dart';
 import 'package:flutter/services.dart';
 import 'shiprocket_customer_services.dart';
@@ -551,25 +552,47 @@ class _VelocityTilt extends StatefulWidget {
   final Widget child;
   @override State<_VelocityTilt> createState()=>_VelocityTiltState();
 }
-class _VelocityTiltState extends State<_VelocityTilt> {
-  double tiltX=0,tiltY=0;
+class _VelocityTiltState extends State<_VelocityTilt> with TickerProviderStateMixin {
+  late final AnimationController _x=AnimationController.unbounded(vsync:this)..addListener(_sync);
+  late final AnimationController _y=AnimationController.unbounded(vsync:this)..addListener(_sync);
+  double tiltX=0,tiltY=0,lastVelocityX=0,lastVelocityY=0;
+  static const double _limit=.2094; // 12 degrees
+  void _sync(){if(mounted)setState((){tiltX=_x.value;tiltY=_y.value;});}
   void _move(PointerEvent event){
     if(MediaQuery.of(context).disableAnimations)return;
     final size=context.size;
     if(size==null||size.isEmpty)return;
-    setState((){
-      tiltY=(tiltY+event.delta.dx/size.width*1.2).clamp(-0.2094,0.2094);
-      tiltX=(tiltX-event.delta.dy/size.height*1.2).clamp(-0.2094,0.2094);
-    });
+    // Let vertical page scrolling win; the listener never claims the gesture.
+    if(event.delta.dy.abs()>event.delta.dx.abs()*1.25){
+      _springBack();
+      return;
+    }
+    _x.stop();_y.stop();
+    final nx=((event.localPosition.dy/size.height)-.5)*_limit*-1;
+    final ny=((event.localPosition.dx/size.width)-.5)*_limit;
+    lastVelocityX=(-event.delta.dy/size.height*60*.55).clamp(-2.2,2.2);
+    lastVelocityY=(event.delta.dx/size.width*60*.55).clamp(-2.2,2.2);
+    _x.value=nx.clamp(-_limit,_limit);
+    _y.value=ny.clamp(-_limit,_limit);
+    if(mounted)setState((){tiltX=_x.value;tiltY=_y.value;});
   }
-  void _reset(){if(mounted)setState(() {tiltX=0;tiltY=0;});}
+  void _springBack(){
+    if(MediaQuery.of(context).disableAnimations){
+      _x.value=0;_y.value=0;
+      if(mounted)setState((){tiltX=0;tiltY=0;});
+      return;
+    }
+    const spring=SpringDescription(mass:1,stiffness:420,damping:38);
+    _x.animateWith(SpringSimulation(spring,_x.value,0,lastVelocityX));
+    _y.animateWith(SpringSimulation(spring,_y.value,0,lastVelocityY));
+    lastVelocityX=0;lastVelocityY=0;
+  }
+  @override void dispose(){_x.dispose();_y.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Listener(
-    onPointerMove:_move,onPointerUp:(_)=>_reset(),onPointerCancel:(_)=>_reset(),
-    child:AnimatedContainer(
-      duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?80:260),
-      curve:Curves.easeOutCubic,
-      transform:Matrix4.identity()..setEntry(3,2,0.0015)..rotateX(tiltX)..rotateY(tiltY),
-      transformAlignment:Alignment.center,
+    onPointerMove:_move,onPointerUp:(_)=>_springBack(),onPointerCancel:(_)=>_springBack(),
+    child:Transform(
+      alignment:Alignment.center,
+      transform:Matrix4.identity()..setEntry(3,2,.0015)..rotateX(tiltX)..rotateY(tiltY),
       child:widget.child,
     ),
   );
