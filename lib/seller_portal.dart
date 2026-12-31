@@ -287,7 +287,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
 
     ]));
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(WorklySpace.x4),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
     TextField(controller:name,decoration:const InputDecoration(labelText:'Product name',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:description,maxLines:4,decoration:const InputDecoration(labelText:'Description',border:OutlineInputBorder())),
     const SizedBox(height:12),DropdownButtonFormField<String>(value:categoryId,decoration:const InputDecoration(labelText:'Category',border:OutlineInputBorder()),items:categories.map((c)=>DropdownMenuItem(value:c['id'].toString(),child:Text(c['name'].toString()))).toList(),onChanged:(v)=>setState(()=>categoryId=v)),
