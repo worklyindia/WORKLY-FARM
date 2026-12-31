@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'workly_motion.dart';
@@ -9,22 +10,32 @@ class HoldToConfirmButton extends StatefulWidget {
   @override State<HoldToConfirmButton> createState()=>HoldToConfirmButtonState();
 }
 class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _progress=AnimationController(vsync:this,duration:const Duration(seconds:1))
-    ..addStatusListener((status){if(status==AnimationStatus.completed&&_holding)_execute();});
+  late final AnimationController _progress=AnimationController(vsync:this,duration:const Duration(seconds:1));
+  Timer? _holdTimer;
   bool _holding=false,_running=false,_completed=false;
-  @override void dispose(){_progress.dispose();super.dispose();}
+  @override void dispose(){_holdTimer?.cancel();_progress.dispose();super.dispose();}
   void _start(){
     if(_running||_completed)return;
+    _holdTimer?.cancel();
     setState(()=>_holding=true);
     _progress.forward(from:0);
+    _holdTimer=Timer(const Duration(seconds:1),(){
+      if(!mounted||!_holding)return;
+      _holdTimer=null;
+      _execute();
+    });
   }
   void _cancel(){
     if(!_holding)return;
+    _holdTimer?.cancel();
+    _holdTimer=null;
     setState(()=>_holding=false);
-    if(_progress.status!=AnimationStatus.completed)_progress.reverse();
+    _progress.reverse();
   }
   Future<void> _execute() async {
     if(_running||_completed)return;
+    _holdTimer?.cancel();
+    _holdTimer=null;
     _holding=false;
     setState(()=>_running=true);
     try{
