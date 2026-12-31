@@ -2348,13 +2348,13 @@ Future<String?> _showOrderActionSheet(BuildContext context,{required String titl
   return await showModalBottomSheet<String>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Theme.of(context).colorScheme.surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),builder:(ctx)=>DraggableScrollableSheet(expand:false,initialChildSize:0.72,minChildSize:0.48,maxChildSize:0.94,builder:(ctx,scroll)=>SingleChildScrollView(controller:scroll,padding:EdgeInsets.fromLTRB(20,12,20,20+MediaQuery.of(ctx).viewInsets.bottom),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
   Center(child:Container(width:42,height:4,decoration:BoxDecoration(color:Theme.of(ctx).dividerColor,borderRadius:BorderRadius.circular(8)))),
   const SizedBox(height:18),Text(title,style:Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
-  const SizedBox(height:8),Text(isRefund?'Review the refund estimate before submitting. Reverse courier charges are confirmed by the delivery partner.':'Review the cancellation amount before confirming.'),
+  const SizedBox(height:8),Text(isRefund?'The original delivery charge paid at checkout will be deducted from the product price.':'Review the cancellation amount before confirming.'),
   const SizedBox(height:18),
   _orderSheetLine(ctx,'Product Price','₹${productPrice.toStringAsFixed(2)}'),
   _orderSheetLine(ctx,'Delivery Charge','₹${deliveryCharge.toStringAsFixed(2)}'),
-  if(isRefund)_orderSheetLine(ctx,'Refund Charges (Estimated Customer Share)','− ₹${refundCharge.toStringAsFixed(2)}'),
+  if(isRefund)_orderSheetLine(ctx,'Refund Charges (Original Delivery Charge Paid)','− ₹${refundCharge.toStringAsFixed(2)}'),
   const Divider(height:24),
-  _orderSheetLine(ctx,isRefund?'Estimated Refund Amount':'Total Refund Amount','₹${refundAmount.toStringAsFixed(2)}',bold:true),
+  _orderSheetLine(ctx,isRefund?'Refund Amount':'Total Refund Amount','₹${refundAmount.toStringAsFixed(2)}',bold:true),
   const SizedBox(height:16),
   TextField(controller:reason,minLines:2,maxLines:4,decoration:InputDecoration(labelText:isRefund?'Refund Reason':'Cancellation Reason',hintText:'Enter the reason',border:const OutlineInputBorder())),
   const SizedBox(height:18),
@@ -2365,13 +2365,13 @@ Future<String?> _showOrderActionSheet(BuildContext context,{required String titl
 }
 
 Future<void> _createOrderRefundRequest(BuildContext context,Map<String,dynamic> order) async {
+ // Use the exact delivery charge paid by the customer at checkout.
+ // Refund charges are deducted from the product amount, not added to delivery.
  final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
  final paidTotal=((order['total_amount'] as num?)??((order['subtotal'] as num?)??0)).toDouble();
  final productPrice=(paidTotal-deliveryCharge).clamp(0,double.infinity).toDouble();
- double customerPercent=0;
- try {final cost=await Supabase.instance.client.from('shared_delivery_cost_settings').select('customer_percent,is_enabled').eq('id',1).maybeSingle();if(cost!=null&&cost['is_enabled']==true)customerPercent=((cost['customer_percent'] as num?)??25).toDouble();} catch(_){}
- final refundCharge=deliveryCharge*customerPercent/100;
- final refundAmount=(productPrice+deliveryCharge-refundCharge).clamp(0,double.infinity).toDouble();
+ final refundCharge=deliveryCharge;
+ final refundAmount=(productPrice-refundCharge).clamp(0,double.infinity).toDouble();
  final reason=await _showOrderActionSheet(context,title:'Confirm Refund Request',actionLabel:'Confirm Refund',productPrice:productPrice,deliveryCharge:deliveryCharge,refundCharge:refundCharge,refundAmount:refundAmount,isRefund:true);
  if(reason==null)return;
  try{
