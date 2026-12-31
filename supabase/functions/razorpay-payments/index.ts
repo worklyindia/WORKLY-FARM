@@ -494,13 +494,18 @@ Deno.serve(async(req)=>{
     return json({error:"Payment order, amount, or currency mismatch"},409);
   if(payment.status!=="captured")return json({verified:false,status:payment.status??"pending",message:"Payment is not captured yet"},409);
   const now=new Date().toISOString();
-  const {error:updateError}=await admin.from("payment_transactions").update({
+  const {data:updated,error:updateError}=await admin.from("payment_transactions").update({
     provider_payment_id:paymentId,status:"captured",signature_verified:true,captured_at:payment.created_at?new Date(Number(payment.created_at)*1000).toISOString():now,updated_at:now
-  }).eq("id",tx.id);
+  }).eq("id",tx.id).eq("status",tx.status).is("provider_payment_id",null).select("id").maybeSingle();
   if(updateError)return json({error:"Payment record update failed"},500);
+  if(!updated){
+    const {data:current}=await admin.from("payment_transactions").select("status,provider_payment_id").eq("id",tx.id).maybeSingle();
+    if(current?.status!=="captured"||current?.provider_payment_id!==paymentId)
+      return json({error:"Another payment verification already settled this order. Do not pay again; contact Workly Mart support if the order is not updated."},409);
+  }
   const {error:orderError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id).eq("customer_id",u.user.id);
-  if(orderError)return json({error:"Order payment update failed"},500);
-  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId});
+  if(orderError)return json({error:"Payment is captured; order confirmation is being reconciled. Do not pay again."},503);
+  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:!updated});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
