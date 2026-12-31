@@ -1306,6 +1306,7 @@ class _CartPageState extends State<_CartPage> {
               ]),
             ),
           );
+          return Container(
           height:availableHeight*0.98,
           decoration:BoxDecoration(
             color:Theme.of(ctx).colorScheme.surface,
