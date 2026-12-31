@@ -162,13 +162,13 @@ class _SupportPageState extends State<SupportPage> {
               subtitle: Text('${_status(r['status']?.toString() ?? 'open')} · ${_status(r['category']?.toString() ?? 'other')}'),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                Align(alignment: Alignment.centerLeft, child: Text(r['description']?.toString() ?? '')),
+                Align(alignment: AlignmentDirectional.centerStart, child: Text(r['description']?.toString() ?? '')),
                 if ((r['admin_response'] ?? '').toString().isNotEmpty) ...[
                   const Divider(),
-                  const Align(alignment: Alignment.centerLeft, child: Text('Workly Farm Response', style: TextStyle(fontWeight: FontWeight.w800))),
-                  Align(alignment: Alignment.centerLeft, child: Text(r['admin_response'].toString())),
+                  const Align(alignment: AlignmentDirectional.centerStart, child: Text('Workly Farm Response', style: TextStyle(fontWeight: FontWeight.w800))),
+                  Align(alignment: AlignmentDirectional.centerStart, child: Text(r['admin_response'].toString())),
                 ],
-                Align(alignment: Alignment.centerLeft, child: Text('Ticket: ${r['id']}\nCreated: ${r['created_at']}')),
+                Align(alignment: AlignmentDirectional.centerStart, child: Text('Ticket: ${r['id']}\nCreated: ${r['created_at']}')),
               ],
             ),
           ),
