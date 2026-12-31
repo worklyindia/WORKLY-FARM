@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -102,10 +103,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:IndexedStack(index:tab,children:[_home(list),_categories(),_OrdersPage(),_AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))])),
       bottomNavigationBar:NavigationBar(labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
-        NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
-        NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
-        NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        NavigationDestination(icon:Icon(Icons.menu,size:27),label:'More')]));
+        NavigationDestination(icon:WorklyIcon(Icons.storefront_outlined),selectedIcon:WorklyIcon(Icons.storefront,selected:true),label:'Home'),
+        NavigationDestination(icon:WorklyIcon(Icons.grid_view_outlined),selectedIcon:WorklyIcon(Icons.grid_view_rounded,selected:true),label:'Categories'),
+        NavigationDestination(icon:WorklyIcon(Icons.receipt_long_outlined),selectedIcon:WorklyIcon(Icons.receipt_long,selected:true),label:'Orders'),
+        NavigationDestination(icon:WorklyIcon(Icons.menu),selectedIcon:WorklyIcon(Icons.menu_open,selected:true),label:'More')]));
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
@@ -1096,10 +1097,10 @@ class _FarmHomePageState extends State<FarmHomePage> {
         selectedIndex: tab,
         onDestinationSelected: (value) => setState(() => tab = value),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.grid_view_outlined), label: 'Categories'),
-          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Orders'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
+          NavigationDestination(icon: WorklyIcon(Icons.home_outlined), selectedIcon: WorklyIcon(Icons.home, selected: true), label: 'Home'),
+          NavigationDestination(icon: WorklyIcon(Icons.grid_view_outlined), selectedIcon: WorklyIcon(Icons.grid_view_rounded, selected: true), label: 'Categories'),
+          NavigationDestination(icon: WorklyIcon(Icons.receipt_long_outlined), selectedIcon: WorklyIcon(Icons.receipt_long, selected: true), label: 'Orders'),
+          NavigationDestination(icon: WorklyIcon(Icons.person_outline), selectedIcon: WorklyIcon(Icons.person, selected: true), label: 'Account'),
         ],
       ),
     );
@@ -2316,7 +2317,7 @@ class _CustomerWalletPageState extends State<_CustomerWalletPage>{
  Future<void> load()async{if(mounted)setState(()=>loading=true);error=null;try{final u=db.auth.currentUser;if(u==null)throw Exception('Sign in required.');final profile=await db.from('profiles').select('customer_code').eq('id',u.id).maybeSingle();customerCode=profile?['customer_code']?.toString();final w=await db.from('customer_wallets').select('balance').eq('customer_id',u.id).maybeSingle();balance=(w?['balance'] as num?)??0;banks=List<Map<String,dynamic>>.from(await db.from('customer_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code').eq('customer_id',u.id).order('created_at',ascending:false));transactions=List<Map<String,dynamic>>.from(await db.from('customer_wallet_transactions').select('id,transaction_type,amount,description,created_at').eq('customer_id',u.id).order('created_at',ascending:false).limit(100));withdrawals=List<Map<String,dynamic>>.from(await db.from('customer_wallet_withdrawals').select('id,amount,status,utr_reference,created_at').eq('customer_id',u.id).order('created_at',ascending:false).limit(30));if(selectedBank==null&&banks.isNotEmpty)selectedBank=banks.first['id'].toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> addBank()async{final holder=TextEditingController(),bank=TextEditingController(),acc=TextEditingController(),ifsc=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Add Bank Account'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:holder,decoration:const InputDecoration(labelText:'Account Holder Name')),TextField(controller:bank,decoration:const InputDecoration(labelText:'Bank Name')),TextField(controller:acc,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Account Number')),TextField(controller:ifsc,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'IFSC Code'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));if(ok!=true)return;if(holder.text.trim().isEmpty||bank.text.trim().isEmpty||acc.text.trim().length<8||!RegExp(r'^[A-Za-z]{4}0[A-Za-z0-9]{6}$').hasMatch(ifsc.text.trim()))throw Exception('Enter valid bank details and IFSC.');final u=db.auth.currentUser!;setState(()=>busy=true);final r=await db.from('customer_wallet_bank_accounts').insert({'customer_id':u.id,'account_holder':holder.text.trim(),'bank_name':bank.text.trim(),'account_number':acc.text.trim(),'ifsc_code':ifsc.text.trim().toUpperCase()}).select('id').single();selectedBank=r['id'].toString();await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could Not Save Bank Account: $e')));}finally{holder.dispose();bank.dispose();acc.dispose();ifsc.dispose();if(mounted)setState(()=>busy=false);}}
  Future<void> withdraw()async{final v=double.tryParse(amount.text.trim());if(selectedBank==null||v==null||v<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add a bank account and enter a valid amount.')));return;}setState(()=>busy=true);try{await db.rpc('request_customer_wallet_withdrawal',params:{'p_bank_account_id':selectedBank,'p_amount':v});amount.clear();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Withdrawal Request Submitted. Admin Approval Is Pending.')));await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Withdrawal Failed: $e')));}finally{if(mounted)setState(()=>busy=false);}}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text('Wallet Could Not Load: $error')):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,tooltip:'Refresh',icon:const WorklyIcon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text('Wallet Could Not Load: $error')):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Customer ID: ${customerCode??'Not Assigned'}',style:const TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),const Text('Available Balance',style:TextStyle(fontWeight:FontWeight.w700)),Text(money(balance),style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900)),const Text('Eligible Cancelled Order And Return Refunds Are Credited Here.',style:TextStyle(fontSize:12))]))),
  const SizedBox(height:14),Row(children:[const Expanded(child:Text('Bank Account',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),TextButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add'))]),
  if(banks.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('Add Your Bank Account To Request A Withdrawal.')))else ...[
