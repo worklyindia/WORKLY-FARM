@@ -66,3 +66,9 @@ export function validateImage(bytes: Uint8Array): DetectedImage {
   }
   return image;
 }
+
+export function isSafePublicImagePath(path: string): boolean {
+  const parts = path.split("/");
+  const uuid = /^[0-9a-fA-F-]{36}$/;
+  return parts.length === 2 && uuid.test(parts[0]) && parts[1].endsWith(".jpg") && uuid.test(parts[1].slice(0, -4));
+}
