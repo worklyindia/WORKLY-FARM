@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/material.dart';
+import 'workly_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'revos_seller_tools.dart';
@@ -175,12 +176,12 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       maxHeight:1200,
       uiSettings:[AndroidUiSettings(
         toolbarTitle:'Crop Product Photo',
-        toolbarColor:const Color(0xFF0E1013),
-        toolbarWidgetColor:const Color(0xFFF2F2EF),
+        toolbarColor:Theme.of(context).scaffoldBackgroundColor,
+        toolbarWidgetColor:Theme.of(context).colorScheme.onSurface,
         statusBarLight:false,
         navBarLight:false,
-        backgroundColor:const Color(0xFF0E1013),
-        activeControlsWidgetColor:const Color(0xFF98D8A7),
+        backgroundColor:Theme.of(context).scaffoldBackgroundColor,
+        activeControlsWidgetColor:Theme.of(context).colorScheme.primary,
         lockAspectRatio:true,
         initAspectRatio:CropAspectRatioPreset.square,
       )],
@@ -278,7 +279,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       Stack(children:[
         GestureDetector(onTap:()=>replacePhoto(index),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:photo.url!=null?Image.network(photo.url!,width:112,height:104,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:112,height:104,color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image))):Image.file(File(photo.file!.path),width:112,height:104,fit:BoxFit.cover))),
         Positioned(left:5,top:5,child:CircleAvatar(radius:13,backgroundColor:Colors.black87,child:Text('${index+1}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)))),
-        Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:const Icon(Icons.delete,color:Colors.red),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
+        Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:const Icon(Icons.delete,color:Theme.of(context).colorScheme.error),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
       ]),
 
     ]));
@@ -305,7 +306,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))Center(child:TextButton.icon(onPressed:()=>setState((){newVideo=null;removeVideo=true;}),icon:const Icon(Icons.delete_outline),label:const Text('Delete'))),
     const SizedBox(height:12),TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'MRP / Original Price (₹)',helperText:'Enter the original price before discount.',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
     const SizedBox(height:12),TextField(controller:discount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Discount (%)',helperText:'Enter 0 to 90. Selling price and savings are calculated automatically.',suffixText:'%',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
-    Builder(builder:(context){final mrp=num.tryParse(price.text.trim())??0;final off=(num.tryParse(discount.text.trim())??0).clamp(0,90);final sale=mrp*(1-off/100);final saved=mrp-sale;return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Customer Price Preview',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Row(children:[Text('₹${sale.toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(width:8),Text('₹${mrp.toStringAsFixed(2)}',style:const TextStyle(decoration:TextDecoration.lineThrough,color:Colors.grey)),const Spacer(),if(off>0)Text('${off.toStringAsFixed(0)}% OFF',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.w900))]),Text('You Save ₹${saved.toStringAsFixed(2)}',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.w700))])));}),
+    Builder(builder:(context){final mrp=num.tryParse(price.text.trim())??0;final off=(num.tryParse(discount.text.trim())??0).clamp(0,90);final sale=mrp*(1-off/100);final saved=mrp-sale;return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Customer Price Preview',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Row(children:[Text('₹${sale.toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(width:8),Text('₹${mrp.toStringAsFixed(2)}',style:const TextStyle(decoration:TextDecoration.lineThrough,color:Colors.grey)),const Spacer(),if(off>0)Text('${off.toStringAsFixed(0)}% OFF',style:const TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w900))]),Text('You Save ₹${saved.toStringAsFixed(2)}',style:const TextStyle(color:Colors.green,fontWeight:FontWeight.w700))])));}),
     const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
     const SizedBox(height:20),const Text('Shipping Package Details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
     const Text('Enter the packed parcel measurements for one product unit. Use actual weight and outer package dimensions, not the unpacked product size. These details are used for delivery charge estimates and shipment booking.',style:TextStyle(fontSize:12)),
@@ -715,7 +716,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
         ),
       ]))),
       const SizedBox(height:10),
-      Text('Hold Balance: ${_money(holdBalance)}',style:const TextStyle(fontWeight:FontWeight.w800,color:Colors.orange)),
+      Text('Hold Balance: ${_money(holdBalance)}',style:const TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.tertiary)),
       const SizedBox(height:18),
       const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
@@ -724,7 +725,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
         final credit=tx['transaction_type']=='credit';
         final order=(tx['order_id']??'').toString();
         return Card(child:ListTile(
-          leading:CircleAvatar(backgroundColor:credit?Colors.green.withOpacity(.12):Colors.red.withOpacity(.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red)),
+          leading:CircleAvatar(backgroundColor:credit?Colors.green.withOpacity(.12):Colors.red.withOpacity(.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?WorklyColors.lightSuccess:Theme.of(context).colorScheme.error)),
           title:Text(tx['description']?.toString()??(credit?'Product Sale Credit':'Delivery Charge'),style:const TextStyle(fontWeight:FontWeight.w800)),
           subtitle:Text('Order #${order.length>8?order.substring(0,8):order}\n${_ist(tx['created_at'])}',style:const TextStyle(fontSize:11)),
           isThreeLine:true,
