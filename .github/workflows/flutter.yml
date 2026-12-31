@@ -175,7 +175,7 @@ jobs:
               if count != 1:
                   raise SystemExit('Could not find android Gradle block')
           if kotlin:
-              pattern = r'(?s)(buildTypes\s*\{.*?getByName\("release"\)\s*\{)'
+              pattern = r'(?s)(buildTypes\s*\{.*?\brelease\s*\{)'
               replacement = r'\1\n            signingConfig = signingConfigs.getByName("release")'
           else:
               pattern = r'(?s)(buildTypes\s*\{.*?release\s*\{)'
