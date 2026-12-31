@@ -361,7 +361,7 @@ class _SellerOrderedProduct extends StatelessWidget {
     final p = _map(item['products']), imgs = p['image_paths'] is List ? p['image_paths'] as List : [];
     final qty = (item['quantity'] as num?) ?? 0, price = (item['unit_price'] as num?) ?? 0;
     return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (imgs.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imgs.first.toString(), width: 82, height: 82, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 82, height: 82, child: Icon(Icons.image_not_supported))))
+      if (imgs.isNotEmpty) SizedBox(width:82, child: WorklyNetworkImage(url:imgs.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'Product thumbnail',radius:WorklyRadius.control))
       else const SizedBox(width: 82, height: 82, child: Icon(Icons.inventory_2_outlined)),
       const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(p['name']?.toString() ?? 'Product', style: const TextStyle(fontWeight: FontWeight.w900)),
