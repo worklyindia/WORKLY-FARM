@@ -489,7 +489,7 @@ Deno.serve(async(req)=>{
   const orderId=String(input.order_id??""),key=input.idempotency_key;
   if(!/^[0-9a-f-]{36}$/i.test(orderId)||!isUuid(key))return json({error:"Order ID and payment idempotency key are required"},422);
   const {data:order,error:orderError}=await admin.from("orders")
-   .select("id,customer_id,payment_status,payment_idempotency_key,payment_intent_result,payment_intent_amount_paise")
+   .select("id,customer_id,payment_status,payment_idempotency_key,payment_intent_result,payment_intent_amount_paise,payment_intent_receipt,payment_intent_attempt_number")
    .eq("id",orderId).eq("customer_id",userData.user.id).maybeSingle();
   if(orderError||!order)return json({error:"Order not found"},404);
   if(order.payment_idempotency_key!==key)return json({error:"Payment key does not match this order"},409);
@@ -499,7 +499,7 @@ Deno.serve(async(req)=>{
   const authHeader="Basic "+btoa(kid+":"+secret);
   if(!providerOrderId){
    // Recover a provider order created before the app lost its HTTP response.
-   const receipt=razorpayReceiptFromKey(key);
+   const receipt=String(order.payment_intent_receipt??razorpayReceiptFromKey(key,Number(order.payment_intent_attempt_number??1)));
    try{
     const lookup=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
     const lookupBody=await lookup.json().catch(()=>({}));
@@ -557,46 +557,19 @@ Deno.serve(async(req)=>{
     return json({status:"checking",checking:true,message:"A payment is authorized and still being confirmed. Do not pay again."},202);
    }
    const failed=paymentsBody.items.filter((p:any)=>p.status==="failed");
-   if(failed.length>0&&failed.length===paymentsBody.items.length){
-    return json({status:"failed",can_retry:true,order_id:orderId,message:"Razorpay confirms that all payment attempts failed. You can retry on this same order."});
-   }
-   if(paymentsBody.items.length===0&&providerOrder.status==="created"){
-    return json({status:"ready",can_retry:true,order_id:orderId,message:"No payment attempt has reached Razorpay. Retry using this same order; no new payment order will be created."});
-   }
-   return json({status:"pending",can_retry:false,order_id:orderId,message:"A payment attempt is still unresolved. Do not pay again."});
-  }catch(_){
-   await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
-   return json({status:"checking",checking:true,message:"Network status is uncertain. Do not pay again; Workly Mart will check again."},202);
-  }
- }
- if(path.endsWith("/verify-payment") || new URL(req.url).searchParams.get("action")==="verify-payment"){
-  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
-  if(!token||token===auth)return json({error:"Authentication required"},401);
-  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
-  const {data:u,error:ue}=await client.auth.getUser(token);
-  if(ue||!u.user)return json({error:"Invalid session"},401);
-  const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-verify",p_limit:12,p_window_seconds:60});
-  if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
-  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
-  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
-  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
-  const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
-  if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
-  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
-  if(!isTestModeKeyId(kid)||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
-  const expected=await hmac(secret,orderId+"|"+paymentId);
-  if(!equal(signature,expected))return json({error:"Invalid Razorpay payment signature"},401);
-  const {data:tx,error:txError}=await admin.from("payment_transactions")
-    .select("id,order_id,customer_id,provider_order_id,provider_payment_id,amount,currency,status")
-    .eq("provider","razorpay").eq("provider_order_id",orderId).maybeSingle();
-  if(txError)return json({error:"Payment intent lookup failed"},500);
-  if(!tx||tx.customer_id!==u.user.id)return json({error:"Payment intent not found for this customer"},404);
-  if(tx.status==="captured"){
-    if(tx.provider_payment_id!==paymentId)return json({error:"This order already has a different captured payment. Contact Workly Mart support; do not pay again."},409);
-    const {error:reconcileError}=await admin.rpc("apply_razorpay_payment_event",{
-      p_event_id:"verify:"+paymentId,p_event_type:"payment.captured",p_provider_order_id:orderId,
-      p_provider_payment_id:paymentId,p_amount_paise:Math.round(Number(tx.amount)*100),p_currency:"INR",
-      p_payload:{source:"server_signature_verification",payment_id:paymentId,order_id:orderId}
+    if(failed.length>0&&failed.length===paymentsBody.items.length){
+     const latestFailed=failed[failed.length-1];
+     const {error:failedTxError}=await admin.from("payment_transactions").update({
+      status:"failed",provider_payment_id:latestFailed?.id??null,
+      failure_code:latestFailed?.error_code??null,failure_message:latestFailed?.error_description??null,
+      updated_at:new Date().toISOString()
+     }).eq("provider","razorpay").eq("provider_order_id",providerOrderId);
+     if(failedTxError)return json({status:"checking",checking:true,message:"Razorpay confirms failure, but Workly Mart is saving the result. Do not pay again yet."},202);
+     const {error:failedOrderError}=await admin.from("orders").update({
+      payment_status:"failed",payment_intent_status:"failed"
+     }).eq("id",orderId).neq("payment_status","paid");
+     if(failedOrderError)return json({status:"checking",checking:true,message:"Razorpay confirms failure, but Workly Mart is saving the result. Do not pay again yet."},202);
+     return json({status:"failed",can_retry:true,order_id:orderId,message:"Razorpay confirms this attempt failed. You can retry; Workly Mart will create a new provider attempt using the same purchase key."});
     });
     if(reconcileError)return json({error:"Payment is captured; order confirmation is being reconciled. Do not pay again."},503);
     return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:true});
@@ -635,7 +608,7 @@ Deno.serve(async(req)=>{
  const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
  if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
- const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:10,p_window_seconds:60});
+ const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:100,p_window_seconds:60});
  if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
@@ -653,7 +626,7 @@ Deno.serve(async(req)=>{
  if(!Number.isSafeInteger(amount)||amount<100)return json({error:"The saved order amount is invalid"},409);
 
  const authHeader="Basic "+btoa(kid+":"+secret);
- const receipt=razorpayReceiptFromKey(idempotencyKey);
+ const receipt=String(claim.receipt??razorpayReceiptFromKey(idempotencyKey,Number(claim.attempt_number??1)));
  async function fetchByReceipt():Promise<any|null>{
   const response=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
   const data=await response.json().catch(()=>({}));
