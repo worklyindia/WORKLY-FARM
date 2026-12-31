@@ -1475,9 +1475,7 @@ class _CartPageState extends State<_CartPage> {
                 child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
                   ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:SizedBox(width:88,height:92,
                     child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
-                      ?Image.network((p['image_paths'] as List).first.toString(),fit:BoxFit.cover,
-                        errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
-                          child:const Icon(Icons.image_not_supported_outlined,size:30)))
+                      ?WorklyNetworkImage(url:(p['image_paths'] as List).first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:WorklyRadius.control)
                       :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
                         child:const Icon(Icons.shopping_bag_outlined,size:30)))),
                   const SizedBox(width:12),
@@ -1527,8 +1525,7 @@ class _ProductCard extends StatelessWidget {
         width: double.infinity, color: const Color(0xFFEFF5EC),
         child: product.imageUrl == null
             ? Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))
-            : Image.network(product.imageUrl!, fit: BoxFit.cover, width: double.infinity,
-                errorBuilder: (_, __, ___) => Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))),
+            : WorklyNetworkImage(url:product.imageUrl!,aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${product.name} product photo',radius:0),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2072,13 +2069,13 @@ class CategoryProductsPage extends StatelessWidget {
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Expanded(child:Stack(children:[
-          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?const _ProductImageFallback(compact:true):WorklyNetworkImage(url:p.imageUrl!,aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${p.name} product photo',radius:0))),
           Positioned(top:3,right:3,child:_ProductFavoriteButton(product:p)),
         ])),
         Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12)),
           if(p.sellerName!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:4,bottom:3),child:Row(children:[
-            CircleAvatar(radius:9,backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:11)),
+            (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:9,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):const CircleAvatar(radius:9,child:Icon(Icons.storefront,size:11)),
             const SizedBox(width:5),Expanded(child:Text(p.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)),
           ])),
           const SizedBox(height:4),
