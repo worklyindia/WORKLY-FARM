@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'secure_media_upload.dart';
 import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -129,12 +130,11 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       final signatureBytes = await signature.toPngBytes();
       if (signatureBytes == null) { note('Could not capture signature.'); return; }
       final assignmentId = job['id'].toString();
-      final photoPath = '$assignmentId/delivery-${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final signaturePath = '$assignmentId/signature-${DateTime.now().millisecondsSinceEpoch}.png';
-      await db.storage.from('delivery-proofs').uploadBinary(photoPath, await photo.readAsBytes(),
-        fileOptions: const FileOptions(contentType: 'image/jpeg'));
-      await db.storage.from('delivery-proofs').uploadBinary(signaturePath, signatureBytes,
-        fileOptions: const FileOptions(contentType: 'image/png'));
+      final photoUpload = await SecureMediaUpload.uploadXFile(photo, purpose: 'delivery-proof', assignmentId: assignmentId);
+      final signatureUpload = await SecureMediaUpload.uploadBytes(signatureBytes, purpose: 'delivery-proof', assignmentId: assignmentId);
+      final photoPath = photoUpload['path']?.toString();
+      final signaturePath = signatureUpload['path']?.toString();
+      if (photoPath == null || signaturePath == null) throw Exception('Secure proof upload did not return saved file paths.');
       await db.from('delivery_proofs').insert({
         'assignment_id': assignmentId, 'order_id': job['order_id'],
         'partner_id': profile!['id'], 'recipient_name': recipient.text.trim(),
