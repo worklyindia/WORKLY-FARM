@@ -1478,7 +1478,7 @@ Widget _recedeUnderSheet(BuildContext context,Widget child) {
   return AnimatedBuilder(
     animation:animation,
     builder:(context,_) {
-      final progress=Curves.easeOutCubic.transform(animation.value.clamp(0.0,1.0));
+      final progress=Curves.easeOutCubic.transform(animation.value.clamp(0.0,1.0).toDouble());
       return Transform.scale(
         scale:1-0.08*progress,
         child:ClipRRect(
