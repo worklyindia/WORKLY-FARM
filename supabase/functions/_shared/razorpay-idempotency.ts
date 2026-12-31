@@ -1,8 +1,12 @@
 import { isUuid } from "./request-idempotency.ts";
 
-export function razorpayReceiptFromKey(key: unknown): string {
+export function razorpayReceiptFromKey(key: unknown, attemptNumber = 1): string {
   if (!isUuid(key)) throw new Error("A valid UUID payment key is required");
-  return "wm_" + key.replaceAll("-", "").toLowerCase();
+  if (!Number.isInteger(attemptNumber) || attemptNumber < 1 || attemptNumber > 99) {
+    throw new Error("Payment attempt must be between 1 and 99");
+  }
+  const base = "wm_" + key.replaceAll("-", "").toLowerCase();
+  return attemptNumber === 1 ? base : base + "_" + attemptNumber;
 }
 
 export function isTestModeKeyId(keyId: unknown): keyId is string {
