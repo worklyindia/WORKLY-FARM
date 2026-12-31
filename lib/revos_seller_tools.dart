@@ -78,7 +78,7 @@ class _RevosSellerToolsPageState extends State<RevosSellerToolsPage> {
           const SizedBox(height: 18),
           Text('₹${grossSales.toStringAsFixed(2)}', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w900, color: const Color(0xFF176B3A))),
           const SizedBox(height: 6),
-          const Text('Gross sales from delivered orders'),
+          const Text('Sales from delivered orders'),
           const Divider(height: 28),
           Row(children: [
             const Icon(Icons.local_shipping_outlined, color: Color(0xFF176B3A)),
@@ -88,7 +88,7 @@ class _RevosSellerToolsPageState extends State<RevosSellerToolsPage> {
           ]),
         ]))),
         const SizedBox(height: 10),
-        Text('Only completed deliveries are included in this sales summary.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text('Includes delivered orders only.', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
       ])),
     );
   }
