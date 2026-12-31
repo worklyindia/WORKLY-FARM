@@ -45,14 +45,14 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;String category='All',query='';bool loading=false;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   @override void initState(){
     super.initState();
     _load();
   }
   Future<void> _load()async{
     if(!mounted)return;
-    setState(()=>loading=true);
+    setState(()=>{loading=true,loadError=null});
     final prefs=await SharedPreferences.getInstance();
     // Render the last real server snapshot immediately when offline or while refreshing.
     final cachedProducts=prefs.getString('workly_mart_products_v1');
@@ -64,7 +64,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       try{categoryRows=List<Map<String,dynamic>>.from((jsonDecode(cachedCategories) as List).map((e)=>Map<String,dynamic>.from(e)));}catch(_){ }
     }
     if(mounted)setState((){});
-    if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
+    if(!supabaseConfigured){if(mounted)setState(()=>{loading=false,loadError='The live product catalogue is not connected.'});return;}
     try{
       final db=Supabase.instance.client;
       final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
@@ -73,11 +73,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
       final freshCategories=List<Map<String,dynamic>>.from(cats);
       await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
-      if(mounted)setState(()=>products=freshProducts);
-      if(mounted)setState(()=>categoryRows=freshCategories);
+      if(mounted)setState(()=>{products=freshProducts,categoryRows=freshCategories,loadError=null});
     }catch(_){
-      // Keep the last real cached catalogue; never substitute demo/fake listings.
-      if(mounted&&products.isEmpty)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No Saved Products Available Offline. Connect To The Internet To Refresh.')));
+      // Keep the last real server snapshot; never substitute demo/fake listings.
+      if(mounted)setState(()=>loadError='Could not refresh the catalogue. Showing saved products when available.');
     }finally{if(mounted)setState(()=>loading=false);}
   }
   Future<void> _auth()async{
@@ -228,9 +227,10 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       alignment: Alignment.center,
                       child: p.imageUrl == null
-                        ? Text(p.emoji, style: const TextStyle(fontSize: 52))
+                        ? const _ProductImageFallback(compact:true)
                         : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
+                            errorBuilder: (_, __, ___) => const _ProductImageFallback(compact:true),
+                            loadingBuilder:(context,child,progress)=>progress==null?child:const _ProductImageFallback(compact:true)),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
                   ]),
@@ -269,7 +269,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         ),
       ),
     ),
-    SliverToBoxAdapter(child: list.isEmpty ? const Padding(padding: EdgeInsets.all(30), child: Center(child: Text('No products match your search'))) : const SizedBox.shrink()),
+    SliverToBoxAdapter(child:list.isEmpty?Padding(padding:const EdgeInsets.all(30),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(loadError!=null?Icons.cloud_off_outlined:Icons.inventory_2_outlined,size:38,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(height:10),Text(loadError!=null?'Catalogue unavailable':query.trim().isNotEmpty?'No products match your search':'No products available right now',style:const TextStyle(fontWeight:FontWeight.w800)),if(loadError!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(loadError!,textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),if(loadError!=null)TextButton.icon(onPressed:loading?null:_load,icon:const Icon(Icons.refresh),label:const Text('Try again'))]))):const SizedBox.shrink()),
   ]));
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
@@ -403,10 +403,10 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final total=widget.images.length+(widget.videoUrl?.isNotEmpty==true?1:0);
-    if(total==0)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:Text(widget.placeholder,style:const TextStyle(fontSize:100)));
+    if(total==0)return const _ProductImageFallback();
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
-        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72)))));
+        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>const _ProductImageFallback(),loadingBuilder:(context,child,progress)=>progress==null?child:const _ProductImageFallback()));
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
       if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
