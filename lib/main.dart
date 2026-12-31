@@ -1606,15 +1606,18 @@ class _CheckoutTotalRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
       Expanded(child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
-      Text('${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: valueColor,
-            decoration: (label == 'Product Price' && valueColor == Colors.grey) ||
-                    (label == 'Delivery Charge' && valueColor == Colors.grey)
-                ? TextDecoration.lineThrough
-                : TextDecoration.none,
-          )),
+      _AnimatedNumberText(
+        value:'${value < 0 ? '-₹' : '₹'}${value.abs().toStringAsFixed(2)}',
+        style:TextStyle(
+          fontWeight:FontWeight.w800,
+          color:valueColor,
+          fontFeatures:const [FontFeature.tabularFigures()],
+          decoration:(label=='Product Price'&&valueColor==Colors.grey)||
+              (label=='Delivery Charge'&&valueColor==Colors.grey)
+              ?TextDecoration.lineThrough
+              :TextDecoration.none,
+        ),
+      ),
     ]),
   );
 }
@@ -2489,7 +2492,7 @@ class _CartPageState extends State<_CartPage> {
                     Row(children:[
                       IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q-1),
                         icon:const Icon(Icons.remove_circle_outline)),
-                      Text(q.toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+                      _AnimatedNumberText(value:q.toString(),style:const TextStyle(fontWeight:FontWeight.w800,fontFeatures:[FontFeature.tabularFigures()])),
                       IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q+1),
                         icon:const Icon(Icons.add_circle_outline)),
                     ]),
@@ -2499,7 +2502,7 @@ class _CartPageState extends State<_CartPage> {
           )),
           SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+              const Text('Subtotal'), _AnimatedNumberText(value:'₹${total.toStringAsFixed(2)}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,fontFeatures:[FontFeature.tabularFigures()])),
             ])),
             FilledButton(
               onPressed:_checkoutBusy||_paymentPending||_checkoutDone?null:_checkout,
