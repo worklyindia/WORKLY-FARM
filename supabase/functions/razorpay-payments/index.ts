@@ -251,7 +251,7 @@ Deno.serve(async(req)=>{
   let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
   if(returnId){
    const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description").eq("id",returnId).maybeSingle();
-   if(rrError||!rr||!["picked_up","in_transit","received"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund is blocked until the courier confirms that the return parcel has been handed over"},409);
+   if(rrError||!rr||!["picked_up","in_transit","received","refund_pending"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund is blocked until the courier confirms that the return parcel has been handed over"},409);
    const returnType=String(input.return_type??rr.return_type??"").toLowerCase();
    if(!["customer_changed_mind","seller_fault"].includes(returnType))return json({error:"Admin must select a valid return reason category"},422);
    const productBase=Number(input.amount);
