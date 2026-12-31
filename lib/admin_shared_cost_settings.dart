@@ -70,7 +70,7 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
       Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Delivery Cost Split',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),
-        const Text('Set How The Live Courier Charge Is Shared. The Total Must Equal 100%. Saved Values Apply To New Delivery Quotes And Shipments.'),
+        const Text('Set how delivery charges are shared. Percentages must total 100%. Changes apply to new quotes and shipments.'),
         const SizedBox(height:18),
         field('Customer Share',customer,'Added To Customer Checkout Total'),
         field('Seller Share',seller,'Deducted From Seller Settlement After Delivery'),
@@ -90,7 +90,7 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
         )),
       ]))),
       const SizedBox(height:8),
-      const ListTile(leading:Icon(Icons.info_outline),title:Text('Existing Orders Are Protected'),subtitle:Text('Confirmed order delivery breakdowns remain unchanged. Updated percentages apply to new quotes after the setting is saved.')),
+      const ListTile(leading:Icon(Icons.info_outline),title:Text('Existing Orders Are Protected'),subtitle:Text('Confirmed order charges stay unchanged. New percentages apply to quotes created after you save.')),
     ]),
   );
 }
