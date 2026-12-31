@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'workly_icon.dart';
 import 'workly_spacing.dart';
+import 'workly_image.dart';
+import 'workly_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'seller_portal.dart';
 import 'admin_shared_cost_settings.dart';
@@ -102,7 +104,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
             final mode=row['management_mode']=='workly_mart'?'workly_mart':'seller';
             return Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[
-                if(images.isNotEmpty)SizedBox(width:58,child:WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} thumbnail',radius:WorklyRadius.control)),
+                if(images.isNotEmpty)SizedBox(width:58,child:WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${row['name']??'Product'} thumbnail',radius:WorklyRadius.control)),
                 const SizedBox(width:10),
                 Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text(row['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
