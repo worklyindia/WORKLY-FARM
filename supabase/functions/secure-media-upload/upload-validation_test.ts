@@ -45,12 +45,13 @@ Deno.test("rejects traversal and arbitrary stored object names", () => {
 Deno.test("re-encoding removes a JPEG comment containing script text", async () => {
   const wasm = await Deno.readFile(new URL("magick.wasm", import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.30")));
   await initializeImageMagick(wasm);
-  let base: Uint8Array | null = null;
+  const baseHolder: { value?: Uint8Array } = {};
   await ImageMagick.read("logo:", async (image) => {
     image.resize(16, 16);
-    await image.write(MagickFormat.Jpeg, (data) => { base = new Uint8Array(data); });
+    await image.write(MagickFormat.Jpeg, (data) => { baseHolder.value = new Uint8Array(data); });
   });
-  if (!(base instanceof Uint8Array)) throw new Error("Test JPEG could not be generated.");
+  const base = baseHolder.value;
+  if (!base) throw new Error("Test JPEG could not be generated.");
   const comment = new TextEncoder().encode("<script>alert('safe-test')</script>");
   const length = comment.length + 2;
   const marker = new Uint8Array([0xff, 0xfe, (length >> 8) & 0xff, length & 0xff, ...comment]);
@@ -58,11 +59,12 @@ Deno.test("re-encoding removes a JPEG comment containing script text", async () 
   withComment.set(base.slice(0, 2), 0);
   withComment.set(marker, 2);
   withComment.set(base.slice(2), 2 + marker.length);
-  let clean: Uint8Array | null = null;
+  const cleanHolder: { value?: Uint8Array } = {};
   await ImageMagick.read(withComment, MagickFormat.Jpeg, async (image) => {
-    await image.write(MagickFormat.Jpeg, (data) => { clean = new Uint8Array(data); });
+    await image.write(MagickFormat.Jpeg, (data) => { cleanHolder.value = new Uint8Array(data); });
   });
-  if (!(clean instanceof Uint8Array)) throw new Error("Sanitized JPEG was not generated.");
+  const clean = cleanHolder.value;
+  if (!clean) throw new Error("Sanitized JPEG was not generated.");
   const text = new TextDecoder().decode(clean);
   assertEquals(text.includes("<script>alert('safe-test')</script>"), false);
 });
