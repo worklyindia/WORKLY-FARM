@@ -148,17 +148,86 @@ class RevosHomePage extends StatefulWidget {
   const RevosHomePage({super.key});
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
-class _RevosHomePageState extends State<RevosHomePage>{
+class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProviderStateMixin{
   int tab=0;double _tabDirection=1;String category='All',query='';bool loading=false;bool _showHomeSkeleton=false;bool _animateHomeHandoff=false;Timer? _homeSkeletonTimer;Timer? _homeHandoffTimer;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  late final AnimationController _tabPillController;
   @override void initState(){
     super.initState();
+    _tabPillController=AnimationController.unbounded(vsync:this)..value=0;
     _load();
   }
   @override
   void dispose(){
     _homeSkeletonTimer?.cancel();
     _homeHandoffTimer?.cancel();
+    _tabPillController.dispose();
     super.dispose();
+  }
+  void _selectTab(int value){
+    if(value==tab)return;
+    setState((){_tabDirection=value>tab?1.0:-1.0;tab=value;});
+    _tabPillController.stop();
+    if(MediaQuery.of(context).disableAnimations){
+      _tabPillController.value=value.toDouble();
+    }else{
+      _tabPillController.animateWith(
+        SpringSimulation(WorklyMotion.fingerSpring,_tabPillController.value,value.toDouble(),0),
+      );
+    }
+  }
+  Widget _bottomNavigationBar(){
+    const labels=['Home','Categories','Orders','More'];
+    const icons=[Icons.storefront_outlined,Icons.grid_view_rounded,Icons.receipt_long_outlined,Icons.menu];
+    const selectedIcons=[Icons.storefront,Icons.grid_view_rounded,Icons.receipt_long,Icons.menu];
+    return SafeArea(
+      top:false,
+      child:Container(
+        height:80,
+        decoration:BoxDecoration(
+          color:Theme.of(context).colorScheme.surface,
+          border:Border(top:BorderSide(color:Theme.of(context).dividerColor.withValues(alpha:.65))),
+        ),
+        child:LayoutBuilder(builder:(context,constraints){
+          final cellWidth=constraints.maxWidth/labels.length;
+          return Stack(children:[
+            AnimatedBuilder(
+              animation:_tabPillController,
+              builder:(context,_)=>Positioned(
+                left:_tabPillController.value.clamp(0.0,3.0).toDouble()*cellWidth,
+                top:7,width:cellWidth,height:42,
+                child:Center(child:Container(
+                  width:58,height:34,
+                  decoration:BoxDecoration(
+                    color:Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius:BorderRadius.circular(18),
+                  ),
+                )),
+              ),
+            ),
+            Row(children:List.generate(labels.length,(index)=>Expanded(
+              child:Semantics(
+                button:true,selected:tab==index,label:labels[index],
+                child:InkWell(
+                  onTap:()=>_selectTab(index),
+                  child:SizedBox(height:80,child:Column(
+                    mainAxisAlignment:MainAxisAlignment.center,
+                    children:[
+                      Icon(tab==index?selectedIcons[index]:icons[index],size:23,
+                        color:tab==index?Theme.of(context).colorScheme.onSurface:Theme.of(context).colorScheme.onSurfaceVariant),
+                      const SizedBox(height:5),
+                      Text(labels[index],style:TextStyle(
+                        fontSize:11,fontWeight:tab==index?FontWeight.w800:FontWeight.w600,
+                        color:tab==index?Theme.of(context).colorScheme.onSurface:Theme.of(context).colorScheme.onSurfaceVariant,
+                      )),
+                    ],
+                  )),
+                ),
+              ),
+            ))),
+          ]);
+        }),
+      ),
+    );
   }
   void _cancelHomeSkeleton(){
     _homeSkeletonTimer?.cancel();
@@ -253,14 +322,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
           child:tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2)),
         ),
       )),
-      bottomNavigationBar:NavigationBar(height:88,animationDuration:Duration(milliseconds:reduceMotion?100:300),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v){
-        if(v==tab)return;
-        setState((){_tabDirection=v>tab?1.0:-1.0;tab=v;});
-      },destinations:const[
-        NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
-        NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
-        NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        NavigationDestination(icon:Icon(Icons.menu,size:27),label:'More')]));
+      bottomNavigationBar:_bottomNavigationBar());
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
