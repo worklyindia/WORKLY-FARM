@@ -140,16 +140,25 @@ Deno.serve(async(req)=>{
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
   const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
   if(error)return json({error:"Payment lookup failed"},500);
-  if(!tx){
-   // Only auto-refund a captured payment that explicitly identifies a Workly order
-   // and whose order row is confirmed absent. Existing orders are reconciled, never refunded.
+  // A payment intent can exist even if its linked Workly order row failed to persist
+  // or was removed. Treat that as orphaned, but never refund an order that exists.
+  let linkedOrderExists=false;
+  if(tx){
+   const {data:linkedOrder,error:linkedOrderError}=await admin.from("orders").select("id").eq("id",tx.order_id).maybeSingle();
+   if(linkedOrderError)return json({error:"Linked order reconciliation lookup failed"},500);
+   linkedOrderExists=!!linkedOrder;
+  }
+  if(!tx||!linkedOrderExists){
+   // Only auto-refund a captured payment whose Workly order row is confirmed absent.
+   // Existing orders are reconciled, never refunded (including Shiprocket booking failures).
    if(event.event!=="payment.captured")return json({received:true,unmatched:true});
-   const hintedOrder=String(p.notes?.workly_order_id??p.receipt??"");
+   const hintedOrder=String(tx?.order_id??p.notes?.workly_order_id??p.receipt??"");
    if(!/^[0-9a-f-]{36}$/i.test(hintedOrder))return json({received:true,unmatched:true,needs_review:true});
    const {data:existingOrder,error:orderLookupError}=await admin.from("orders").select("id").eq("id",hintedOrder).maybeSingle();
    if(orderLookupError)return json({error:"Order reconciliation lookup failed"},500);
    if(existingOrder)return json({received:true,unmatched:true,order_exists:true,needs_reconciliation:true});
    if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")return json({error:"Invalid captured amount or currency"},400);
+   if(tx&&Number(p.amount)!==Math.round(Number(tx.amount)*100))return json({error:"Captured amount does not match the saved payment intent; manual reconciliation required"},409);
    const kid=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
    if(!kid||!keySecret)return json({error:"Razorpay credentials not configured"},503);
    const amount=Number(p.amount)/100;
