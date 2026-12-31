@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAuthorizedAdmin } from "../_shared/admin-access.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -31,9 +32,11 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return json({ error: "Invalid session" }, 401);
 
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const emailAllowed = (user.email || "").toLowerCase() === "gohilvishal7600@gmail.com";
-    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    if (!emailAllowed && profile?.role !== "admin") return json({ error: "Admin access required" }, 403);
+    const { data: profile, error: profileError } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (profileError) return json({ error: "Admin authorization could not be verified" }, 500);
+    if (!isAuthorizedAdmin(user.email, profile?.role, "gohilvishal7600@gmail.com")) {
+      return json({ error: "Admin access required" }, 403);
+    }
 
     const body = await req.json().catch(() => ({}));
     if (body.action !== "list") return json({ error: "Unsupported action" }, 400);
