@@ -62,12 +62,12 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
           }
           return KeyEventResult.ignored;
         },
-        child:WorklyPressable(
-          child:GestureDetector(
-            behavior:HitTestBehavior.opaque,
-            onTapDown:(_)=>_start(),
-            onTapUp:(_)=>_cancel(),
-            onTapCancel:_cancel,
+        child:Listener(
+          behavior:HitTestBehavior.opaque,
+          onPointerDown:(_)=>_start(),
+          onPointerUp:(_)=>_cancel(),
+          onPointerCancel:(_)=>_cancel(),
+          child:WorklyPressable(
             child:AnimatedBuilder(
               animation:_progress,
               builder:(context,child)=>Stack(
