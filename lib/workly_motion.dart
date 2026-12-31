@@ -45,9 +45,14 @@ class _WorklyPressableState extends State<WorklyPressable>
       if(_reducedPressed!=pressed)setState(()=>_reducedPressed=pressed);
     } else {
       if(_reducedPressed)setState(()=>_reducedPressed=false);
-      _scale.animateWith(
-        SpringSimulation(WorklyMotion.fingerSpring, _scale.value, target, 0),
-      );
+      if (target < 1) {
+        // Press feedback is immediate; only the release is spring-settled.
+        _scale.value = target;
+      } else {
+        _scale.animateWith(
+          SpringSimulation(WorklyMotion.fingerSpring, _scale.value, target, 0),
+        );
+      }
     }
   }
 
