@@ -15,8 +15,8 @@ abstract final class WorklyColors {
   static const lightTextSecondary = Color(0xFF526057);
   static const darkText = Color(0xFFF2F2EF);
   static const darkTextSecondary = Color(0xFFB8C4BA);
-  static const lightBorder = Color(0xFFB7C5B9);
-  static const darkBorder = Color(0xFF536258);
+  static const lightBorder = Color(0xFF7A8B7D);
+  static const darkBorder = Color(0xFF66766A);
   static const lightFocus = Color(0xFF145B32);
   static const darkFocus = Color(0xFF98D7A8);
   static const lightSuccess = Color(0xFF176B3A);
