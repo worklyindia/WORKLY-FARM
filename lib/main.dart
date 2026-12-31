@@ -1201,7 +1201,7 @@ class _HomeHandoffFadeState extends State<_HomeHandoffFade> with SingleTickerPro
   Timer? _delay;
   @override void initState(){
     super.initState();
-    _delay=Timer(Duration(milliseconds:(widget.index~/2)*50),(){if(mounted)_controller.forward();});
+    _delay=Timer(Duration(milliseconds:widget.index*50),(){if(mounted)_controller.forward();});
   }
   @override void dispose(){_delay?.cancel();_controller.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>FadeTransition(opacity:CurvedAnimation(parent:_controller,curve:Curves.easeOut),child:widget.child);
