@@ -408,13 +408,26 @@ Deno.serve(async(req)=>{
    return json({error:"Razorpay payment verification failed; refund was not sent",gateway_error:paymentState.error?.description??null},409);
   }
   if(Number(paymentState.amount)!==Math.round(Number(tx.amount)*100))return json({error:"Razorpay captured amount does not match the Workly payment record"},409);
-  const refundsCheck=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(tx.provider_payment_id)}/refunds`,{headers:{Authorization:authHeader}});
-  const refundsState=await refundsCheck.json().catch(()=>({}));
-  if(!refundsCheck.ok||!Array.isArray(refundsState.items))return json({error:"Could not verify existing Razorpay refunds; no new refund was sent",gateway_error:refundsState.error?.description??null},502);
-  const alreadyRefundedPaise=refundsState.items.filter((x:any)=>x.status!=="failed").reduce((sum:number,x:any)=>sum+Number(x.amount||0),0);
+  // Razorpay returns a paginated refund list (10 by default, up to 100 per page).
+  // Read every page before calculating the remaining refundable amount or reconciling
+  // an earlier request; otherwise older refunds can be omitted from the safety check.
+  const allRefundItems:any[]=[];
+  let refundSkip=0;
+  let refundPages=0;
+  while(true){
+   const refundsCheck=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(tx.provider_payment_id)}/refunds?count=100&skip=${refundSkip}`,{headers:{Authorization:authHeader}});
+   const refundsState=await refundsCheck.json().catch(()=>({}));
+   if(!refundsCheck.ok||!Array.isArray(refundsState.items))return json({error:"Could not verify all existing Razorpay refunds; no new refund was sent",gateway_error:refundsState.error?.description??null},502);
+   allRefundItems.push(...refundsState.items);
+   if(refundsState.items.length<100)break;
+   refundSkip+=refundsState.items.length;
+   refundPages++;
+   if(refundPages>=99)return json({error:"Razorpay refund history exceeded the safe reconciliation page limit; manual review required"},503);
+  }
+  const alreadyRefundedPaise=allRefundItems.filter((x:any)=>x.status!=="failed").reduce((sum:number,x:any)=>sum+Number(x.amount||0),0);
   const refundPaise=Math.round(amount*100);
   if(alreadyRefundedPaise+refundPaise>Number(paymentState.amount))return json({error:"Refund would exceed the remaining captured amount; admin reconciliation required"},409);
-  const matchingRefund=refundsState.items.find((x:any)=>x.notes?.workly_refund_transaction_id===refundRow.id);
+  const matchingRefund=allRefundItems.find((x:any)=>x.notes?.workly_refund_transaction_id===refundRow.id);
   if(matchingRefund?.id){
    const {error:matchSaveError}=await admin.from("refund_transactions").update({provider_refund_id:matchingRefund.id,status:matchingRefund.status==="failed"?"failed":"pending",failure_message:matchingRefund.error_description??null,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
    if(matchSaveError)return json({error:"Existing Razorpay refund found but Workly ledger reconciliation failed"},500);
