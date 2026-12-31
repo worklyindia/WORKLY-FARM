@@ -307,7 +307,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList()..sort(_compareProductRatings);
     final reduceMotion=MediaQuery.of(context).disableAnimations;
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
+    return _recedeUnderSheet(context,Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:AnimatedSwitcher(
         duration:Duration(milliseconds:reduceMotion?100:300),
         reverseDuration:Duration(milliseconds:reduceMotion?100:300),
@@ -324,7 +324,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
           child:tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>_selectTab(2)),
         ),
       )),
-      bottomNavigationBar:_bottomNavigationBar());
+      bottomNavigationBar:_bottomNavigationBar()));
   }
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
