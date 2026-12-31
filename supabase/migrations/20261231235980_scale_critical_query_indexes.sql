@@ -16,8 +16,6 @@ create index if not exists idx_orders_status_created
   on public.orders (status, created_at desc);
 create index if not exists idx_customer_support_order_created
   on public.customer_support_requests (order_id, created_at desc);
-create index if not exists idx_customer_support_status_created
-  on public.customer_support_requests (status, created_at desc);
 create index if not exists idx_delivery_quotes_customer_created
   on public.delivery_quotes (customer_id, created_at desc);
 create index if not exists idx_seller_fulfillment_charges_shipment_created
