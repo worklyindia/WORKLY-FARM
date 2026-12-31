@@ -583,7 +583,7 @@ Deno.serve(async(req)=>{
   const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
   if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
-  if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
+  if(!isTestModeKeyId(kid)||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
   const expected=await hmac(secret,orderId+"|"+paymentId);
   if(!equal(signature,expected))return json({error:"Invalid Razorpay payment signature"},401);
   const {data:tx,error:txError}=await admin.from("payment_transactions")
@@ -673,30 +673,32 @@ Deno.serve(async(req)=>{
  try{
   if(saved?.razorpay_order_id){
    gateway=await fetchById(String(saved.razorpay_order_id));
-  }else{
-   try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
-   if(!gateway){
-    let createResponse:Response|undefined;
-    let createBody:any={};
-    try{
-     createResponse=await fetch("https://api.razorpay.com/v1/orders",{
-      method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},
-      body:JSON.stringify({amount,currency:"INR",receipt,notes:{workly_order_id:orderId,workly_payment_key:idempotencyKey}})
-     });
-     createBody=await createResponse.json().catch(()=>({}));
-    }catch(_){
-      // The POST may have reached Razorpay even though its response was lost.
-    }
-    if(createResponse?.ok&&createBody.id){
-     gateway=createBody;
-    }else{
-     try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
-     if(!gateway){
-      await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey});
-      return json({status:"checking",checking:true,message:"Razorpay's response is not confirmed yet. Do not pay again. Workly Mart is checking the same payment request."},202);
-     }
-    }
+  }else if(claim.create_allowed===true){
+   // Only the invocation that atomically claimed create_allowed may POST.
+   // The database flag is committed before this network call and never reset automatically.
+   let createResponse:Response|undefined;
+   let createBody:any={};
+   try{
+    createResponse=await fetch("https://api.razorpay.com/v1/orders",{
+     method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},
+     body:JSON.stringify({amount,currency:"INR",receipt,notes:{workly_order_id:orderId,workly_payment_key:idempotencyKey}})
+    });
+    createBody=await createResponse.json().catch(()=>({}));
+   }catch(_){
+    // The provider may have created the order even when its response was lost.
    }
+   if(createResponse?.ok&&createBody.id){
+    gateway=createBody;
+   }else{
+    try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
+   }
+  }else{
+   // All retries are read-only. Never issue a second provider create request.
+   try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
+  }
+  if(!gateway){
+   await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey});
+   return json({status:"checking",checking:true,message:"Razorpay has not confirmed the same payment order yet. Do not pay again; Workly Mart is checking it."},202);
   }
  }catch(_){
   await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey});
