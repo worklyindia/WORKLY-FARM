@@ -494,12 +494,39 @@ Deno.serve(async(req)=>{
   if(order.payment_idempotency_key!==key)return json({error:"Payment key does not match this order"},409);
   if(["paid","refunded","partially_refunded"].includes(String(order.payment_status??"").toLowerCase()))
    return json({status:"paid",paid:true,order_id:orderId});
-  const providerOrderId=String(order.payment_intent_result?.razorpay_order_id??"");
+  let providerOrderId=String(order.payment_intent_result?.razorpay_order_id??"");
+  const authHeader="Basic "+btoa(kid+":"+secret);
+  if(!providerOrderId){
+   // Recover a provider order created before the app lost its HTTP response.
+   const receipt="wm_"+String(key).replaceAll("-","").toLowerCase();
+   try{
+    const lookup=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
+    const lookupBody=await lookup.json().catch(()=>({}));
+    const recovered=Array.isArray(lookupBody.items)?lookupBody.items.find((item:any)=>item.receipt===receipt):null;
+    if(recovered&&recovered.id&&Number(recovered.amount)===Number(order.payment_intent_amount_paise)&&recovered.currency==="INR"){
+     providerOrderId=String(recovered.id);
+     const {data:txExisting}=await admin.from("payment_transactions").select("id,provider_order_id").eq("provider","razorpay").eq("order_id",orderId).maybeSingle();
+     if(!txExisting){
+      const {error:insertError}=await admin.from("payment_transactions").insert({
+       order_id:orderId,customer_id:userData.user.id,provider:"razorpay",provider_order_id:providerOrderId,
+       amount:Number(order.payment_intent_amount_paise)/100,currency:"INR",status:"created"
+      });
+      if(insertError)return json({status:"checking",checking:true,message:"Provider order was found. Workly Mart is repairing its payment record; do not pay again."},202);
+     }else if(txExisting.provider_order_id!==providerOrderId){
+      return json({error:"A different provider order is already linked. Manual reconciliation required; do not pay again."},409);
+     }
+     const recoveredResult={razorpay_order_id:providerOrderId,amount:Number(order.payment_intent_amount_paise),currency:"INR",receipt,provider_status:String(recovered.status??"created")};
+     const {error:saveError}=await admin.rpc("save_razorpay_payment_intent_result",{
+      p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key,p_provider_order_id:providerOrderId,p_result:recoveredResult
+     });
+     if(saveError)return json({status:"checking",checking:true,message:"Provider order was found and is being reconciled. Do not pay again."},202);
+    }
+   }catch(_){}
+  }
   if(!providerOrderId){
    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
    return json({status:"checking",checking:true,message:"Payment order is still being recovered. Do not pay again."},202);
   }
-  const authHeader="Basic "+btoa(kid+":"+secret);
   try{
    const orderResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(providerOrderId),{headers:{Authorization:authHeader}});
    const providerOrder=await orderResponse.json().catch(()=>({}));
