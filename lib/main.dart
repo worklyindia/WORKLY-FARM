@@ -2849,8 +2849,8 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
       ])),
       SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_generateSellerInvoices,icon:const Icon(Icons.picture_as_pdf_outlined),label:const Text('View / Save Seller Invoice PDF'))),
       if(refundRequests.isNotEmpty)_section(context,'Refund Request',Column(children:[for(final raw in refundRequests)if(raw is Map)_line(context,'Refund Status',_title(raw['status']))])),
-      if(order['status']=='delivered')_section(context,'Delivery Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        const Text('Choose A Return Reason And Confirm The Live Courier Charge Before Booking Reverse Pickup.'),
+      if(order['status']=='delivered'&&(refundWindowOpen||shiprocketReturns.isNotEmpty))_section(context,'Refund & Reverse Pickup',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        const Text('Choose A Reason And Courier. Admin Shared Cost Determines Customer, Seller And Workly Mart Shares. Razorpay Refund Starts Only After Courier Pickup Is Confirmed.'),
         for(final entry in returnSellers.entries) ...[
           Builder(builder:(context){
             Map? existing;
@@ -2861,6 +2861,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
               subtitle:Text('Return: '+(existing['current_status']??existing['status']??'Processing').toString()+' • AWB: '+(existing['awb_code']??'Pending').toString()),
               trailing:existing['tracking_url']!=null?IconButton(onPressed:()=>launchUrl(Uri.parse(existing!['tracking_url'].toString()),mode:LaunchMode.externalApplication),icon:const Icon(Icons.open_in_new)):null,
             );
+            if(!refundWindowOpen)return const Padding(padding:EdgeInsets.only(top:8),child:Text('24-Hour Refund Window Has Expired. New Reverse Pickup Is Unavailable.'));
             return ShiprocketReversePickupButton(orderId:order['id'].toString(),sellerId:entry.key,sellerName:entry.value);
           }),
         ],
@@ -2868,7 +2869,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
       if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
-      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
+      if(order['status']=='delivered'&&!refundWindowOpen&&shiprocketReturns.isEmpty&&returns.isEmpty)_section(context,'Refund Window',const Text('The 24-Hour Refund Window Has Expired. New Refund Requests And Reverse Pickups Are Unavailable.')),
       if(order['payment_method']?.toString().toLowerCase()=='cod'&&shiprocketReturns.any((r)=>r is Map&&RegExp(r'picked up|picked-up|pickup completed|in transit|shipped|delivered',caseSensitive:false).hasMatch((r['current_status']??'').toString()))&&codPayouts.isEmpty)
         FilledButton.icon(onPressed:()=>_submitCodRefundDetails(context,order['id'].toString()),icon:const Icon(Icons.account_balance),label:const Text('Submit COD Refund Bank Details')),
       if(codPayouts.isNotEmpty)_section(context,'COD Refund Payout',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
