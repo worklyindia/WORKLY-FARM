@@ -52,7 +52,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   }
   Future<void> _load()async{
     if(!mounted)return;
-    setState(()=>{loading=true,loadError=null});
+    setState(() { loading=true; loadError=null; });
     final prefs=await SharedPreferences.getInstance();
     // Render the last real server snapshot immediately when offline or while refreshing.
     final cachedProducts=prefs.getString('workly_mart_products_v1');
@@ -64,7 +64,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       try{categoryRows=List<Map<String,dynamic>>.from((jsonDecode(cachedCategories) as List).map((e)=>Map<String,dynamic>.from(e)));}catch(_){ }
     }
     if(mounted)setState((){});
-    if(!supabaseConfigured){if(mounted)setState(()=>{loading=false,loadError='The live product catalogue is not connected.'});return;}
+    if(!supabaseConfigured){if(mounted)setState(() { loading=false; loadError='The live product catalogue is not connected.'; });return;}
     try{
       final db=Supabase.instance.client;
       final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
@@ -73,7 +73,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       final freshCategories=List<Map<String,dynamic>>.from(cats);
       await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
-      if(mounted)setState(()=>{products=freshProducts,categoryRows=freshCategories,loadError=null});
+      if(mounted)setState(() { products=freshProducts; categoryRows=freshCategories; loadError=null; });
     }catch(_){
       // Keep the last real server snapshot; never substitute demo/fake listings.
       if(mounted)setState(()=>loadError='Could not refresh the catalogue. Showing saved products when available.');
@@ -230,7 +230,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                         ? const _ProductImageFallback(compact:true)
                         : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const _ProductImageFallback(compact:true),
-                            loadingBuilder:(context,child,progress)=>progress==null?child:const _ProductImageFallback(compact:true)),
+                            loadingBuilder:(context,child,progress)=>progress==null?child:const Center(child:CircularProgressIndicator(strokeWidth:2))),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
                   ]),
@@ -406,7 +406,7 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
     if(total==0)return const _ProductImageFallback();
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
-        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>const _ProductImageFallback(),loadingBuilder:(context,child,progress)=>progress==null?child:const _ProductImageFallback()));
+        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>const _ProductImageFallback(),loadingBuilder:(context,child,progress)=>progress==null?child:const Center(child:CircularProgressIndicator(strokeWidth:2))));
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
       if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
