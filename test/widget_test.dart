@@ -40,6 +40,76 @@ void main() {
     });
   }
 
+  testWidgets('Product shared-element transition returns to the same scroll position', (tester) async {
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
+    const heroTag = 'workly-product-test-1';
+    const imageUrl = 'https://example.invalid/product.jpg';
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => Scaffold(
+        body: ListView(
+          controller: scrollController,
+          children: [
+            const SizedBox(height: 320),
+            GestureDetector(
+              key: const ValueKey('product-source'),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const Scaffold(
+                  body: ProductMediaGallery(
+                    images: [imageUrl],
+                    videoUrl: null,
+                    placeholder: 'Product',
+                    heroTag: heroTag,
+                  ),
+                ),
+              )),
+              child: Hero(
+                tag: heroTag,
+                createRectTween: (begin, end) => MaterialRectArcTween(begin: begin, end: end),
+                child: Image.network(
+                  imageUrl,
+                  width: 180,
+                  height: 180,
+                  errorBuilder: (_, __, ___) => const SizedBox(width: 180, height: 180),
+                ),
+              ),
+            ),
+            const SizedBox(height: 1000),
+          ],
+        ),
+      )),
+    ));
+
+    scrollController.jumpTo(100);
+    await tester.pump();
+    final before = scrollController.offset;
+    await tester.tap(find.byKey(const ValueKey('product-source')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProductMediaGallery), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(scrollController.offset, closeTo(before, 0.1));
+    expect(find.byKey(const ValueKey('product-source')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Product media opens normally without a shared-element tag', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: ProductMediaGallery(
+          images: ['https://example.invalid/fallback.jpg'],
+          videoUrl: null,
+          placeholder: 'Product',
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(find.byType(ProductMediaGallery), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Workly Mart home remains usable with larger text', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);
