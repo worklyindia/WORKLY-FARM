@@ -156,6 +156,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   }
 
   Future<void> updateJob(String id, String status) async {
+    if(saving)return;
     setState(() => saving = true);
     try {
       await db.rpc('update_delivery_assignment', params: {
