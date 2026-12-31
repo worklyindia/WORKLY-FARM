@@ -12,6 +12,11 @@ String _invoiceText(dynamic value, [String fallback = 'Not Provided']) {
 double _invoiceNumber(dynamic value) =>
     value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
 String _money(double value) => 'INR ${value.toStringAsFixed(2)}';
+String _invoicePdfCode(dynamic value) {
+  final raw = value?.toString().trim() ?? '';
+  final cleaned = raw.replaceAll(RegExp(r'[^A-Za-z0-9./-]'), '');
+  return cleaned.isEmpty ? 'N/A' : cleaned;
+}
 
 Future<void> printSellerInvoice({
   required Map<String, dynamic> seller,
@@ -72,10 +77,10 @@ Future<void> printSellerInvoice({
     itemGrossTotal += lineGross;
     rows.add([
       '${i + 1}', _invoiceText(product['name'], 'Product'),
-      _invoiceText(product['hsn_code'], '—'),
+      _invoicePdfCode(product['hsn_code']),
       quantity.toStringAsFixed(quantity.truncateToDouble() == quantity ? 0 : 2),
       _money(unitPrice), _money(taxable),
-      rate > 0 ? '${rate.toStringAsFixed(2)}%' : '—',
+      rate > 0 ? '${rate.toStringAsFixed(2)}%' : 'N/A',
       _money(lineTax), _money(lineGross),
     ]);
   }
@@ -104,7 +109,7 @@ Future<void> printSellerInvoice({
       padding: const pw.EdgeInsets.only(top: 8),
       decoration: pw.BoxDecoration(border: pw.Border(top: pw.BorderSide(color: PdfColors.grey300))),
       child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-        pw.Text('Workly Mart • Marketplace Order Document', style: pw.TextStyle(fontSize: 7.5, color: muted)),
+        pw.Text('Workly Mart | Marketplace Order Document', style: pw.TextStyle(fontSize: 7.5, color: muted)),
         pw.Text('Page ${context.pageNumber} of ${context.pagesCount}', style: pw.TextStyle(fontSize: 7.5, color: muted)),
       ]),
     ),
@@ -123,7 +128,7 @@ Future<void> printSellerInvoice({
           pw.SizedBox(width: 11),
           pw.Expanded(child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
             pw.Text('WORKLY MART', style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold, color: PdfColors.white, letterSpacing: 1.1)),
-            pw.Text('SELLER TAX INVOICE', style: pw.TextStyle(fontSize: 8, color: PdfColors.white, letterSpacing: 1.4)),
+            pw.Text(gstRegistered ? 'SELLER TAX INVOICE' : 'SELLER INVOICE', style: pw.TextStyle(fontSize: 8, color: PdfColors.white, letterSpacing: 1.4)),
           ])),
           pw.Text('INVOICE', style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
         ]),
@@ -194,10 +199,10 @@ Future<void> printSellerInvoice({
         width: 235, padding: const pw.EdgeInsets.all(11),
         decoration: pw.BoxDecoration(color: PdfColors.grey100, borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8))),
         child: pw.Column(children: [
-          _summary('Taxable Value', taxableTotal),
-          if (interstate) _summary('IGST', igst),
-          if (!interstate) _summary('CGST', cgst),
-          if (!interstate) _summary('SGST', sgst),
+          _summary(gstRegistered ? 'Taxable Value' : 'Product Subtotal', taxableTotal),
+          if (gstRegistered && interstate) _summary('IGST', igst),
+          if (gstRegistered && !interstate) _summary('CGST', cgst),
+          if (gstRegistered && !interstate) _summary('SGST', sgst),
           _summary('Customer Delivery Charge', delivery),
           pw.Divider(color: PdfColors.grey500),
           pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
