@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'customer_levels.dart';
+import 'workly_theme.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -27,44 +28,14 @@ class WorklyFarmApp extends StatelessWidget {
   const WorklyFarmApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    const green = Color(0xFF176B3A);
-    const lightCanvas = Color(0xFFF5F7F3);
-    const darkCanvas = Color(0xFF0E1013);
-    final lightScheme = ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(
-      primary: const Color(0xFF176B3A), secondary: const Color(0xFF8BCF9D),
-      surface: Colors.white, surfaceContainerHighest: const Color(0xFFEDF2EC),
-    );
-    final darkScheme = ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark).copyWith(
-      primary: const Color(0xFF98D7A8), secondary: const Color(0xFF64B77D),
-      surface: const Color(0xFF171D19), surfaceContainerHighest: const Color(0xFF222B25),
-    );
-    return MaterialApp(
-      title: 'Workly Mart',
-      debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.system,
-      theme: ThemeData(
-        useMaterial3: true, colorScheme: lightScheme, scaffoldBackgroundColor: lightCanvas,
-        visualDensity: VisualDensity.standard,
-        appBarTheme: const AppBarTheme(backgroundColor: lightCanvas, elevation: 0, centerTitle: false, scrolledUnderElevation: 0),
-        cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
-        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFFDCE5DC))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFFDCE5DC))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: green, width: 1.5))),
-        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
-        navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 8, backgroundColor: Colors.white, indicatorColor: const Color(0xFFDDF1E1), labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontSize: 11, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500))),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true, brightness: Brightness.dark, colorScheme: darkScheme, scaffoldBackgroundColor: darkCanvas,
-        visualDensity: VisualDensity.standard,
-        appBarTheme: const AppBarTheme(backgroundColor: darkCanvas, elevation: 0, centerTitle: false, scrolledUnderElevation: 0),
-        cardTheme: CardThemeData(color: const Color(0xFF171D19), elevation: 0, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
-        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF171D19), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF344139))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF344139))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF98D7A8), width: 1.5))),
-        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
-        navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 8, backgroundColor: const Color(0xFF171D19), indicatorColor: const Color(0xFF294B34), labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontSize: 11, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500))),
-      ),
-      home: const RevosHomePage(),
-    );
-  }
-}
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Workly Mart',
+    debugShowCheckedModeBanner: false,
+    themeMode: ThemeMode.system,
+    theme: WorklyTheme.light(),
+    darkTheme: WorklyTheme.dark(),
+    home: const RevosHomePage(),
+  );}
 
 
 class RevosHomePage extends StatefulWidget {
