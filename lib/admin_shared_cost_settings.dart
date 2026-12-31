@@ -33,6 +33,7 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
 
   double? number(TextEditingController c)=>double.tryParse(c.text.trim());
   Future<void> save()async{
+    if(saving)return;
     final c=number(customer),s=number(seller),w=number(platform);
     if(c==null||s==null||w==null||[c,s,w].any((v)=>v<0||v>100)){
       setState(()=>error='Enter Valid Percentages Between 0 And 100.');
