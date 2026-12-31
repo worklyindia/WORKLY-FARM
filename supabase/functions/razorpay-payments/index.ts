@@ -679,6 +679,16 @@ Deno.serve(async(req)=>{
   const items=Array.isArray(data.items)?data.items:[];
   return items.find((item:any)=>item.receipt===receipt)??null;
  }
+ async function recoverByReceipt():Promise<any|null>{
+  for(let attempt=0;attempt<5;attempt++){
+   try{
+    const recovered=await fetchByReceipt();
+    if(recovered)return recovered;
+   }catch(_){}
+   if(attempt<4)await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  return null;
+ }
  async function fetchById(id:string):Promise<any>{
   const response=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(id),{headers:{Authorization:authHeader}});
   const data=await response.json().catch(()=>({}));
@@ -708,7 +718,7 @@ Deno.serve(async(req)=>{
    if(createResponse?.ok&&createBody.id){
     gateway=createBody;
    }else{
-    try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
+    gateway=await recoverByReceipt();
    }
   }else{
    // All retries are read-only. Never issue a second provider create request.
