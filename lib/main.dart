@@ -196,18 +196,18 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
-                      'THE FARMER MARKETPLACE',
+                      'YOUR EVERYDAY MARKETPLACE',
                       style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1),
                     ),
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'Fresh from farms,\\nstraight to you.',
+                    'Everything you need,\\nall in one place.',
                     style: TextStyle(color: Colors.white, fontSize: 23, height: 1.08, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 7),
                   const Text(
-                    'Discover quality crops at fair prices',
+                    'Discover great products at prices you love',
                     style: TextStyle(color: Colors.white70, fontSize: 11),
                   ),
                 ],
