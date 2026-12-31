@@ -262,7 +262,7 @@ Deno.serve(async(req)=>{
    if(orderError||!order)return json({error:"Order details unavailable for refund calculation"},500);
    const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("return_request_id",returnId).not("reverse_charge","is",null);
    if(reverseError)return json({error:"Could not verify reverse pickup charge"},500);
-   const verifiedRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&Number(x.reverse_charge)>=0);
+   const verifiedRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!==""&&Number(x.reverse_charge)>=0);
    const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
    const reverseChargeIsVerified=verifiedRows.length>0;
    const deliveryFee=Math.max(0,Number(order.delivery_fee??0));
@@ -304,15 +304,19 @@ Deno.serve(async(req)=>{
    if(String(o.payment_method||"").toLowerCase()!=="razorpay"||!["paid","captured","completed","success"].includes(String(o.payment_status||"").toLowerCase()))return json({error:"Only captured Razorpay payments can be refunded. COD orders do not require a payment refund."},409);
    const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("order_id",orderId).not("reverse_charge","is",null);
    if(reverseError)return json({error:"Could not verify actual reverse pickup charge"},500);
-   const verifiedReverseRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&Number(x.reverse_charge)>=0);
+   const verifiedReverseRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&String(x.charge_invoice_ref??"").trim()!==""&&Number(x.reverse_charge)>=0);
    const actualReverseCharge=verifiedReverseRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
+   const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
+   if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
    const productBase=Math.max(0,Number(o.subtotal??0));
    const deliveryRefundAmount=0;
-   const reversePickupDeduction=actualReverseCharge;
+   const reversePickupDeduction=Math.round(actualReverseCharge*Number(sharedCost.customer_percent))/100;
+   const sellerReverseShare=Math.round(actualReverseCharge*Number(sharedCost.seller_percent))/100;
+   const worklyReverseShare=Math.round(actualReverseCharge*Number(sharedCost.workly_mart_percent))/100;
    amount=Math.max(0,Math.round((productBase-reversePickupDeduction)*100)/100);
-   if(amount<=0)return json({error:"Calculated refund is zero or negative. Please review the verified reverse pickup invoice."},409);
+   if(amount<=0)return json({error:"Calculated refund is zero or negative. Please review the verified reverse pickup invoice and Shared Cost Settings."},409);
    productAmount=productBase;
-   refundPolicySnapshot={refund_type:"customer_cancellation",product_amount:productAmount,delivery_refund_amount:0,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:verifiedReverseRows.length>0,reverse_pickup_deduction:reversePickupDeduction,delivery_fee_refunded:false,calculation:"product subtotal minus verified actual reverse pickup charge"};
+   refundPolicySnapshot={refund_type:"customer_cancellation",product_amount:productAmount,delivery_refund_amount:0,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:verifiedReverseRows.length>0,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,delivery_fee_refunded:false,calculation:"product subtotal minus customer share of verified actual reverse pickup charge"};
   }
   if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
   const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).in("status",["captured","partially_refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
