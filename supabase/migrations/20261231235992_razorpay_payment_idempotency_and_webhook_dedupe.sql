@@ -80,6 +80,23 @@ begin
     returning * into v_order;
   end if;
 
+  -- Read the current payment state before returning any saved Checkout result.
+  select provider_order_id, amount, currency, status
+    into v_existing
+  from public.payment_transactions
+  where order_id = p_order_id and provider = 'razorpay'
+    and status in ('created','authorized','captured','partially_refunded','refunded')
+  order by created_at desc
+  limit 1;
+
+  if found and v_existing.status = 'captured' then
+    return jsonb_build_object('status', 409, 'error', 'A payment is already captured for this order. Order confirmation is being reconciled; do not pay again.');
+  end if;
+  if found and v_existing.status = 'authorized' then
+    update public.orders set payment_status = 'checking', payment_intent_status = 'authorized' where id = p_order_id;
+    return jsonb_build_object('status', 202, 'checking', true, 'error', 'A payment is already authorized. Confirm its status before trying again; do not pay again.');
+  end if;
+
   if v_order.payment_intent_result is not null
      and coalesce(v_order.payment_intent_result->>'razorpay_order_id', '') <> '' then
     return jsonb_build_object(
@@ -92,14 +109,6 @@ begin
   end if;
 
   -- Preserve/recover payment intents created before this migration.
-  select provider_order_id, amount, currency, status
-    into v_existing
-  from public.payment_transactions
-  where order_id = p_order_id and provider = 'razorpay'
-    and status in ('created','authorized','captured','partially_refunded','refunded')
-  order by created_at desc
-  limit 1;
-
   if found and v_existing.provider_order_id is not null then
     if round(v_existing.amount * 100)::bigint <> v_amount_paise then
       return jsonb_build_object('status', 409, 'error', 'Existing Razorpay amount does not match this order. Manual reconciliation required.');
