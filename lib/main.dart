@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'shiprocket_customer_services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -916,6 +917,7 @@ class _ProductCartButtonState extends State<_ProductCartButton> {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
     if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign In To Add Products To Cart.')));return;}
     if(widget.product.id==null||busy)return;
+    unawaited(HapticFeedback.selectionClick());
     setState(()=>busy=true);
     try{
       final db=Supabase.instance.client;
