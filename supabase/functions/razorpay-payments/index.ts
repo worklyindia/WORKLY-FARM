@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isUuid } from "../_shared/request-idempotency.ts";
 
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-action, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -78,11 +79,14 @@ Deno.serve(async(req)=>{
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  const path=new URL(req.url).pathname;
  if(path.endsWith("/webhook")){
+  const testKey=Deno.env.get("RAZORPAY_KEY_ID");
+  if(!testKey?.startsWith("rzp_test_"))return json({error:"Test-mode Razorpay key required; live webhook processing is disabled in this build."},503);
   const secret=Deno.env.get("RAZORPAY_WEBHOOK_SECRET");if(!secret)return json({error:"Webhook secret not configured"},503);
   const raw=await req.text(),sig=req.headers.get("x-razorpay-signature")??"";
   if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
   let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
   const eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  if(!eventId)return json({error:"Razorpay event ID is required for safe webhook processing"},400);
   await recordRazorpayAuditEvent(event,eventId);
   if(event.event==="refund.processed" || event.event==="refund.failed"){
    const orphanRefund=event.payload?.refund?.entity;
@@ -144,6 +148,22 @@ Deno.serve(async(req)=>{
   }
   const p=event.payload?.payment?.entity;
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
+  if(["payment.authorized","payment.failed","payment.captured"].includes(String(event.event??""))){
+   const {data:knownIntent,error:knownIntentError}=await admin.from("payment_transactions")
+    .select("id").eq("provider","razorpay").eq("provider_order_id",p.order_id).maybeSingle();
+   if(knownIntentError)return json({error:"Payment intent lookup failed"},500);
+   if(knownIntent){
+    if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")
+     return json({error:"Invalid payment amount or currency"},400);
+    const {data:applied,error:applyError}=await admin.rpc("apply_razorpay_payment_event",{
+     p_event_id:eventId,p_event_type:String(event.event),
+     p_provider_order_id:String(p.order_id),p_provider_payment_id:String(p.id),
+     p_amount_paise:Number(p.amount),p_currency:String(p.currency),p_payload:event
+    });
+    if(applyError){console.error("Razorpay payment event processing failed",applyError.message);return json({error:"Payment event could not be committed; Razorpay may retry it"},500);}
+    return json({received:true,...(applied??{})});
+   }
+  }
   const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount,status,provider_payment_id").eq("provider_order_id",p.order_id).maybeSingle();
   if(error)return json({error:"Payment lookup failed"},500);
   // A payment intent can exist even if its linked Workly order row failed to persist
@@ -508,36 +528,110 @@ Deno.serve(async(req)=>{
   return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:!updated});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
- const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
+ const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
  if(!token||token===auth)return json({error:"Authentication required"},401);
  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
  const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
- const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:5,p_window_seconds:60});
+ const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
+ if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
+ const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:10,p_window_seconds:60});
  if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
- const orderId=String(body.order_id??"");if(!/^[0-9a-f-]{36}$/i.test(orderId))return json({error:"Invalid order_id"},400);
- const {data:o,error:oe}=await admin.from("orders").select("id,customer_id,subtotal,delivery_fee,total_amount,status,payment_status").eq("id",orderId).maybeSingle();
- if(oe||!o||o.customer_id!==u.user.id)return json({error:"Order not found"},404);
- if(o.status==="cancelled"||o.payment_status==="paid")return json({error:"Order cannot be paid"},409);
- const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
- const orderTotal=Number(o.total_amount??(Number(o.subtotal)+Number(o.delivery_fee??0)));const amount=Math.round(orderTotal*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
- const {data:existing,error:existingError}=await admin.from("payment_transactions").select("provider_order_id,amount,currency,status").eq("order_id",o.id).eq("provider","razorpay").in("status",["created","authorized","captured","partially_refunded","refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
- if(existingError)return json({error:"Could not safely check the existing payment intent"},500);
- if(existing?.status==="captured")return json({error:"A payment is already captured for this order. Order confirmation is being reconciled; do not pay again."},409);
- if(existing?.status==="partially_refunded"||existing?.status==="refunded")return json({error:"This order already has a settled payment."},409);
- if(existing?.provider_order_id)return json({key_id:kid,razorpay_order_id:existing.provider_order_id,amount:Math.round(Number(existing.amount)*100),currency:existing.currency??"INR",order_id:o.id,reused:true});
- const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},body:JSON.stringify({amount,currency:"INR",receipt:o.id,notes:{workly_order_id:o.id}})});
- const gateway=await response.json();if(!response.ok||!gateway.id)return json({error:"Razorpay order creation failed",details:gateway.error?.description??"Gateway error"},502);
- const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:orderTotal,currency:"INR",status:"created"});
- if(ie){
-  if(ie.code==="23505"){
-   const {data:winner}=await admin.from("payment_transactions").select("provider_order_id,amount,currency,status").eq("order_id",o.id).eq("provider","razorpay").in("status",["created","authorized","captured","partially_refunded","refunded"]).maybeSingle();
-   if(winner?.status==="created"||winner?.status==="authorized")return json({key_id:kid,razorpay_order_id:winner.provider_order_id,amount:Math.round(Number(winner.amount)*100),currency:winner.currency??"INR",order_id:o.id,reused:true});
-   return json({error:"Another payment attempt already settled or is settling this order. Do not pay again."},409);
-  }
-  return json({error:"Could not store payment intent"},500);
+ const orderId=String(body.order_id??""),idempotencyKey=body.idempotency_key;
+ if(!/^[0-9a-f-]{36}$/i.test(orderId))return json({error:"Invalid order_id"},400);
+ if(!isUuid(idempotencyKey))return json({error:"A valid payment idempotency UUID is required"},422);
+
+ const {data:claim,error:claimError}=await admin.rpc("claim_razorpay_payment_intent",{
+  p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey
+ });
+ if(claimError){console.error("Razorpay payment claim failed",claimError.message);return json({error:"Could not safely reserve this payment. Do not pay again; retry with the same key."},503);}
+ if(!claim||Number(claim.status)!==200)return json({error:claim?.error??"Payment could not be started"},Number(claim?.status??500));
+ const amount=Number(claim.amount_paise);
+ if(!Number.isSafeInteger(amount)||amount<100)return json({error:"The saved order amount is invalid"},409);
+
+ const authHeader="Basic "+btoa(kid+":"+secret);
+ const receipt="wm_"+idempotencyKey.replaceAll("-","").toLowerCase();
+ async function fetchByReceipt():Promise<any|null>{
+  const response=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error?.description??"Could not recover the Razorpay order by receipt");
+  const items=Array.isArray(data.items)?data.items:[];
+  return items.find((item:any)=>item.receipt===receipt)??null;
  }
- return json({key_id:kid,razorpay_order_id:gateway.id,amount,currency:"INR",order_id:o.id});
+ async function fetchById(id:string):Promise<any>{
+  const response=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(id),{headers:{Authorization:authHeader}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.id)throw new Error(data.error?.description??"Could not verify the saved Razorpay order");
+  return data;
+ }
+
+ const saved=claim.saved_result&&typeof claim.saved_result==="object"?claim.saved_result:null;
+ let gateway:any=null;
+ try{
+  if(saved?.razorpay_order_id){
+   gateway=await fetchById(String(saved.razorpay_order_id));
+  }else{
+   try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
+   if(!gateway){
+    let createResponse:Response|undefined;
+    let createBody:any={};
+    try{
+     createResponse=await fetch("https://api.razorpay.com/v1/orders",{
+      method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json"},
+      body:JSON.stringify({amount,currency:"INR",receipt,notes:{workly_order_id:orderId,workly_payment_key:idempotencyKey}})
+     });
+     createBody=await createResponse.json().catch(()=>({}));
+    }catch(_){
+      // The POST may have reached Razorpay even though its response was lost.
+    }
+    if(createResponse?.ok&&createBody.id){
+     gateway=createBody;
+    }else{
+     try{gateway=await fetchByReceipt();}catch(_){gateway=null;}
+     if(!gateway){
+      await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey});
+      return json({status:"checking",checking:true,message:"Razorpay's response is not confirmed yet. Do not pay again. Workly Mart is checking the same payment request."},202);
+     }
+    }
+   }
+  }
+ }catch(_){
+  await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey});
+  return json({status:"checking",checking:true,message:"Payment order status is being checked with Razorpay. Do not pay again."},202);
+ }
+
+ if(!gateway?.id||(gateway.receipt!==receipt&&!saved?.legacy_reused))
+  return json({error:"Razorpay returned an order that does not match this payment key. Manual review required; do not pay again."},409);
+ if(Number(gateway.amount)!==amount||gateway.currency!=="INR")
+  return json({error:"Razorpay order amount or currency does not match the saved Workly order. Do not pay again."},409);
+ if(String(gateway.status??"")==="paid")
+  return json({status:"checking",checking:true,message:"Razorpay reports this order as paid. Payment confirmation is being reconciled; do not pay again."},202);
+
+ const paymentResult={razorpay_order_id:String(gateway.id),amount,currency:"INR",receipt:String(gateway.receipt??receipt),provider_status:String(gateway.status??"created")};
+ const {data:txExisting,error:txLookupError}=await admin.from("payment_transactions")
+  .select("id,provider_order_id,status").eq("provider","razorpay").eq("order_id",orderId).maybeSingle();
+ if(txLookupError)return json({error:"Could not verify the saved payment record. Do not pay again."},503);
+ if(!txExisting){
+  const {error:txInsertError}=await admin.from("payment_transactions").insert({
+   order_id:orderId,customer_id:u.user.id,provider:"razorpay",
+   provider_order_id:String(gateway.id),amount:amount/100,currency:"INR",status:"created"
+  });
+  if(txInsertError){
+   const {data:winner,error:winnerError}=await admin.from("payment_transactions")
+    .select("id,provider_order_id,status").eq("provider","razorpay").eq("order_id",orderId).maybeSingle();
+   if(winnerError||!winner||winner.provider_order_id!==String(gateway.id))
+    return json({error:"Payment order exists at Razorpay but its local record needs reconciliation. Do not pay again."},503);
+  }
+ }else if(txExisting.provider_order_id!==String(gateway.id)){
+  return json({error:"A different Razorpay order is already linked to this Workly order. Do not pay again; manual review required."},409);
+ }
+
+ const {error:saveError}=await admin.rpc("save_razorpay_payment_intent_result",{
+  p_order_id:orderId,p_user_id:u.user.id,p_idempotency_key:idempotencyKey,
+  p_provider_order_id:String(gateway.id),p_result:paymentResult
+ });
+ if(saveError){console.error("Razorpay result persistence failed",saveError.message);return json({status:"checking",checking:true,message:"Razorpay order exists. Workly Mart is saving its confirmation; do not pay again."},202);}
+ return json({key_id:kid,razorpay_order_id:String(gateway.id),amount,currency:"INR",order_id:orderId,reused:!!claim.reused||!!saved});
 });
