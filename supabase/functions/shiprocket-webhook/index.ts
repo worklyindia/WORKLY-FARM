@@ -111,6 +111,19 @@ Deno.serve(async(req:Request)=>{
        console.log("Automatic return refund initiated after courier handover",refundBody);
       }
      }
+     if(!returnRequest){
+      const {data:orderRefund,error:orderRefundLookupError}=await db.from("order_refund_requests").select("id,status").eq("order_id",returnRow.order_id).maybeSingle();
+      if(orderRefundLookupError)throw orderRefundLookupError;
+      if(orderRefund&&["refund_pending","picked_up"].includes(String(orderRefund.status||"").toLowerCase())){
+       const refundResponse=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/razorpay-payments",{
+        method:"POST",headers:{"Authorization":"Bearer "+Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),"Content-Type":"application/json"},
+        body:JSON.stringify({action:"create-refund",order_refund_request_id:orderRefund.id})
+       });
+       const refundBody=await refundResponse.json().catch(()=>({}));
+       if(!refundResponse.ok)throw new Error(refundBody.error||"Automatic order refund could not be started after courier handover");
+       console.log("Automatic order refund initiated after reverse courier handover",refundBody);
+      }
+     }
     }
    }
    await markAudit({event_status:"processed",matched:true,return_id:returnShipment.id,order_id:returnRow.order_id,processed_at:new Date().toISOString()});
