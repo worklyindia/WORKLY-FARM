@@ -29,13 +29,39 @@ class WorklyFarmApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const green = Color(0xFF176B3A);
+    const lightCanvas = Color(0xFFF5F7F3);
+    const darkCanvas = Color(0xFF0E1013);
+    final lightScheme = ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(
+      primary: const Color(0xFF176B3A), secondary: const Color(0xFF8BCF9D),
+      surface: Colors.white, surfaceContainerHighest: const Color(0xFFEDF2EC),
+    );
+    final darkScheme = ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark).copyWith(
+      primary: const Color(0xFF98D7A8), secondary: const Color(0xFF64B77D),
+      surface: const Color(0xFF171D19), surfaceContainerHighest: const Color(0xFF222B25),
+    );
     return MaterialApp(
-        title: 'Workly Mart',
-        debugShowCheckedModeBanner: false,
-        themeMode: ThemeMode.system,
-        theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light), scaffoldBackgroundColor: const Color(0xFFF7F8F5), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF7F8F5), elevation: 0)),
-        darkTheme: ThemeData(useMaterial3: true, brightness: Brightness.dark, colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark), scaffoldBackgroundColor: const Color(0xFF101512), appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF101512), elevation: 0), cardColor: const Color(0xFF1B241E)),
-        home: const RevosHomePage(),
+      title: 'Workly Mart',
+      debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
+      theme: ThemeData(
+        useMaterial3: true, colorScheme: lightScheme, scaffoldBackgroundColor: lightCanvas,
+        visualDensity: VisualDensity.standard,
+        appBarTheme: const AppBarTheme(backgroundColor: lightCanvas, elevation: 0, centerTitle: false, scrolledUnderElevation: 0),
+        cardTheme: CardThemeData(color: Colors.white, elevation: 0, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
+        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFFDCE5DC))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Color(0xFFDCE5DC))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: green, width: 1.5))),
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
+        navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 8, backgroundColor: Colors.white, indicatorColor: const Color(0xFFDDF1E1), labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontSize: 11, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500))),
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true, brightness: Brightness.dark, colorScheme: darkScheme, scaffoldBackgroundColor: darkCanvas,
+        visualDensity: VisualDensity.standard,
+        appBarTheme: const AppBarTheme(backgroundColor: darkCanvas, elevation: 0, centerTitle: false, scrolledUnderElevation: 0),
+        cardTheme: CardThemeData(color: const Color(0xFF171D19), elevation: 0, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
+        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF171D19), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF344139))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF344139))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF98D7A8), width: 1.5))),
+        filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 20), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)), textStyle: const TextStyle(fontWeight: FontWeight.w800))),
+        navigationBarTheme: NavigationBarThemeData(height: 68, elevation: 8, backgroundColor: const Color(0xFF171D19), indicatorColor: const Color(0xFF294B34), labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(fontSize: 11, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500))),
+      ),
+      home: const RevosHomePage(),
     );
   }
 }
@@ -112,7 +138,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
       SizedBox(
-        width:72,height:72,
+        width:58,height:58,
         child:Image.network(
           'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png',
           fit:BoxFit.contain,
@@ -122,7 +148,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
-          style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:19,fontWeight:FontWeight.w800,letterSpacing:.1)),
+          style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:20,fontWeight:FontWeight.w900,letterSpacing:-.3)),
         Text('Everything Store',maxLines:1,overflow:TextOverflow.ellipsis,
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
       ])),
@@ -132,8 +158,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:InkWell(
       borderRadius:BorderRadius.circular(16),
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SearchProductsPage(products:products,onAdd:_add))),
-      child:Container(height:52,padding:const EdgeInsets.symmetric(horizontal:15),decoration:BoxDecoration(
-        color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(16),
+      child:Container(height:54,padding:const EdgeInsets.symmetric(horizontal:16),decoration:BoxDecoration(
+        color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),
+        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.10:.035),blurRadius:16,offset:const Offset(0,5))],
         border:Border.all(color:Theme.of(context).dividerColor)),
         child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width:10),Expanded(child:Text('Search Products, Brands And Categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
