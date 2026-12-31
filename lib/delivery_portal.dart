@@ -185,7 +185,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
     ]));
     if (profile!['verification_status'] != 'approved') return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: Center(child: Padding(
       padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.hourglass_top, size: 52, color: Theme.of(context).colorScheme.tertiary),
+        Icon(Icons.hourglass_top, size: 52, color: Theme.of(context).colorScheme.tertiary),
         const SizedBox(height: 12),
         Text(profile!['verification_status'] == 'rejected' ? 'Application rejected' : 'Approval pending', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
@@ -302,8 +302,8 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
           title: Text(p['full_name'].toString()),
           subtitle: Text('${p['phone']} • ${p['vehicle_type']} • ${p['service_area'] ?? ''}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'approved'), icon: const Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)),
-            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'rejected'), icon: const Icon(Icons.cancel, color: Theme.of(context).colorScheme.error)),
+            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'approved'), icon: Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)),
+            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'rejected'), icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.error)),
           ]),
         ))),
         const SizedBox(height: 20),
