@@ -682,9 +682,20 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         ),
       )),
       if(showSuggestions)...[
-        for(final suggestion in suggestions)ListTile(dense:true,leading:const Icon(Icons.search),
-          title:Text(suggestion,maxLines:1,overflow:TextOverflow.ellipsis),
-          trailing:const Icon(Icons.north_west,size:17),onTap:()=>_choose(suggestion)),
+        SizedBox(
+          height:(MediaQuery.sizeOf(context).height*.35).clamp(80.0,240.0).toDouble(),
+          child:ListView.builder(
+            shrinkWrap:true,
+            keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
+            itemCount:suggestions.length,
+            itemBuilder:(context,index){
+              final suggestion=suggestions[index];
+              return ListTile(dense:true,leading:const Icon(Icons.search),
+                title:Text(suggestion,maxLines:1,overflow:TextOverflow.ellipsis),
+                trailing:const Icon(Icons.north_west,size:17),onTap:()=>_choose(suggestion));
+            },
+          ),
+        ),
         const Divider(height:1),
       ],
       if(query.isEmpty)const Expanded(child:SizedBox.shrink()),
