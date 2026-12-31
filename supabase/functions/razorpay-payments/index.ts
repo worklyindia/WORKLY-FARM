@@ -277,6 +277,10 @@ Deno.serve(async(req)=>{
    const {data:userData,error:userError}=await client.auth.getUser(token);
    if(userError||!userData.user)return json({error:"Invalid session"},401);
    user=userData.user;
+   const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:user.id,p_scope:"razorpay-refund",p_limit:5,p_window_seconds:60});
+   if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
+   const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
+   if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
    const {data:profile}=await admin.from("profiles").select("role").eq("id",user.id).maybeSingle();
    isAdmin=profile?.role==="admin";
   }
@@ -458,6 +462,10 @@ Deno.serve(async(req)=>{
   const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
   const {data:u,error:ue}=await client.auth.getUser(token);
   if(ue||!u.user)return json({error:"Invalid session"},401);
+  const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-verify",p_limit:12,p_window_seconds:60});
+  if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
+  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
+  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
   let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
   if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
@@ -492,6 +500,10 @@ Deno.serve(async(req)=>{
  if(!token||token===auth)return json({error:"Authentication required"},401);
  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
  const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
+ const {data:limitRows,error:limitError}=await admin.rpc("consume_api_rate_limit",{p_subject_id:u.user.id,p_scope:"razorpay-create-order",p_limit:5,p_window_seconds:60});
+ if(limitError){console.error("Razorpay rate limit check failed",limitError);return json({error:"Payment protection temporarily unavailable. Please retry shortly."},503);}
+ const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
+ if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many payment requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const orderId=String(body.order_id??"");if(!/^[0-9a-f-]{36}$/i.test(orderId))return json({error:"Invalid order_id"},400);
  const {data:o,error:oe}=await admin.from("orders").select("id,customer_id,subtotal,delivery_fee,total_amount,status,payment_status").eq("id",orderId).maybeSingle();
