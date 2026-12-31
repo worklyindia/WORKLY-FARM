@@ -664,8 +664,8 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
           if(sellers.where((s)=>s['is_suspended']==true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No removed sellers')),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
-          const Text('Products awaiting approval',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-          if(products.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No pending products')),
+          const Text('Product Listings',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
+          if(products.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No products found')),
           ...products.map((p){final images=p['image_paths'] is List?p['image_paths'] as List:[];final cat=(p['categories'] is Map)?p['categories']['name']?.toString():'Uncategorised';return Card(child:ListTile(
             leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),
             title:Text(p['name'].toString()),subtitle:Text('${p['seller_profiles'] is Map?p['seller_profiles']['store_name']??'Seller':'Seller'} • $cat • ₹${p['price']} / ${p['unit']}'),
