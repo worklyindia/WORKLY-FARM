@@ -282,7 +282,7 @@ Deno.serve(async(req)=>{
    refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_confirmed_charge:actualReverseCharge,reverse_pickup_invoice_verified:reverseChargeIsVerified,reverse_pickup_charge_basis:reverseChargeIsVerified?"verified_carrier_invoice":"confirmed_booking_quote_pending_invoice",reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,settings_id:settings.id,settings_updated_at:settings.updated_at};
    orderId=rr.order_id;returnRequestId=rr.id;
   }else if(orderRefundId){
-   const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
+   const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount,created_at").eq("id",orderRefundId).maybeSingle();
    if(rrError||!rr)return json({error:"Refund request not found"},404);
    if(!isAdmin&&rr.customer_id!==user.id)return json({error:"This refund request does not belong to you"},403);
    if(!["refund_pending","picked_up"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund request is not ready for courier-handover refund"},409);
@@ -292,7 +292,8 @@ Deno.serve(async(req)=>{
    const {data:forwardShipments,error:forwardError}=await admin.from("shiprocket_shipments").select("delivered_at").eq("order_id",rr.order_id).not("delivered_at","is",null).order("delivered_at",{ascending:false}).limit(1);
    if(forwardError)return json({error:"Could not verify delivery time"},500);
    const deliveredAt=forwardShipments?.[0]?.delivered_at?new Date(forwardShipments[0].delivered_at).getTime():0;
-   if(String(ord.status||"").toLowerCase()!=="delivered"||!deliveredAt||Date.now()>deliveredAt+24*60*60*1000)return json({error:"Refund request must be made within 24 hours of verified delivery"},409);
+   const requestedAt=rr.created_at?new Date(rr.created_at).getTime():0;
+   if(String(ord.status||"").toLowerCase()!=="delivered"||!deliveredAt||!requestedAt||requestedAt>deliveredAt+24*60*60*1000)return json({error:"Refund request must be created within 24 hours of verified delivery"},409);
    if(String(ord.payment_method||"").toLowerCase()!=="razorpay"||!["paid","captured","completed","success"].includes(String(ord.payment_status||"").toLowerCase()))return json({error:"Only captured Razorpay orders can use automatic refund"},409);
    const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref,current_status").eq("order_id",rr.order_id).not("reverse_charge","is",null);
    if(reverseError)return json({error:"Could not verify reverse courier charge"},500);
