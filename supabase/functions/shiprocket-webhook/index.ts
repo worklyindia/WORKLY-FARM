@@ -116,7 +116,9 @@ Deno.serve(async(req:Request)=>{
      if(!returnRequest){
       const {data:orderRefund,error:orderRefundLookupError}=await db.from("order_refund_requests").select("id,status").eq("order_id",returnRow.order_id).maybeSingle();
       if(orderRefundLookupError)throw orderRefundLookupError;
-      if(orderRefund&&["refund_pending","picked_up"].includes(String(orderRefund.status||"").toLowerCase())){
+      if(orderRefund&&["requested","refund_pending","picked_up"].includes(String(orderRefund.status||"").toLowerCase())){
+       const {error:orderRefundUpdateError}=await db.from("order_refund_requests").update({status:"picked_up",admin_note:"Reverse parcel handover confirmed for all sellers. Razorpay refund initiated.",reviewed_at:new Date().toISOString()}).eq("id",orderRefund.id).in("status",["requested","refund_pending","picked_up"]);
+       if(orderRefundUpdateError)throw orderRefundUpdateError;
        const refundResponse=await fetch(Deno.env.get("SUPABASE_URL")+"/functions/v1/razorpay-payments",{
         method:"POST",headers:{"Authorization":"Bearer "+Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),"Content-Type":"application/json"},
         body:JSON.stringify({action:"create-refund",order_refund_request_id:orderRefund.id})
