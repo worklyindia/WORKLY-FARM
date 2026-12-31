@@ -414,12 +414,16 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
     ]);
   }
 }
+class _ProductImageFallback extends StatelessWidget{
+ const _ProductImageFallback({this.compact=false});final bool compact;
+ @override Widget build(BuildContext context)=>Container(width:double.infinity,height:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,padding:EdgeInsets.all(compact?8:20),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.image_not_supported_outlined,size:compact?28:48,color:Theme.of(context).colorScheme.onSurfaceVariant),if(!compact)...[const SizedBox(height:8),Text('Product image unavailable',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)]]));
+}
 class _ProductVideoPlayer extends StatefulWidget{const _ProductVideoPlayer({required this.url});final String url;@override State<_ProductVideoPlayer> createState()=>_ProductVideoPlayerState();}
 class _ProductVideoPlayerState extends State<_ProductVideoPlayer>{
  late final VideoPlayerController player=VideoPlayerController.networkUrl(Uri.parse(widget.url));
  @override void initState(){super.initState();player.initialize().then((_){if(mounted)setState((){});});}
  @override void dispose(){player.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>Container(color:Colors.black,child:player.value.isInitialized?Stack(alignment:Alignment.center,children:[AspectRatio(aspectRatio:player.value.aspectRatio,child:VideoPlayer(player)),IconButton(onPressed:(){setState(()=>player.value.isPlaying?player.pause():player.play());},icon:Icon(player.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]):const Center(child:CircularProgressIndicator()));
+ @override Widget build(BuildContext context)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:failed?const _ProductImageFallback():player.value.isInitialized?Stack(alignment:Alignment.center,children:[AspectRatio(aspectRatio:player.value.aspectRatio,child:VideoPlayer(player)),IconButton(onPressed:(){setState(()=>player.value.isPlaying?player.pause():player.play());},icon:Icon(player.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]):const Center(child:CircularProgressIndicator()));
 }
 
 class ProductDetailsPage extends StatefulWidget {
