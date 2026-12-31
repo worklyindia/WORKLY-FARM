@@ -449,8 +449,13 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                       alignment: Alignment.center,
                       child: p.imageUrl == null
                         ? const Icon(Icons.inventory_2_outlined, size: 52)
-                        : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined, size: 52)),
+                        : (p.id==null
+                            ? $img
+                            : Hero(
+                                tag:'workly-product-${p.id}',
+                                createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),
+                                child:$img,
+                              )),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
                   ]),
