@@ -83,13 +83,13 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       ]))));
     }
     final active=products.where((p)=>p['status']=='active').length;
-    final pending=products.where((p)=>p['status']=='pending_review').length;
+    final pending=0;
     return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
                 GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[
           _metric('Products',products.length,Icons.inventory_2_outlined),
           _metric('Active',active,Icons.check_circle_outline),
-          _metric('Pending review',pending,Icons.hourglass_top),
+          _metric('Drafts',pending,Icons.edit_note),
           _metric('Orders',orders.length,Icons.receipt_long_outlined),
         ]),
         const SizedBox(height:18),
@@ -275,8 +275,8 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         videoUrl=db.storage.from('product-videos').getPublicUrl(path);
       }
       final values={'name':name.text.trim(),'description':description.text.trim(),'category_id':categoryId,'price':p,'discount_percent':d,'unit':unit,'available_quantity':q,'state':seller['state'],'district':seller['district'],'image_paths':images,'video_url':videoUrl,'shipping_weight_kg':sw,'shipping_length_cm':sl,'shipping_breadth_cm':sb,'shipping_height_cm':sh,'shipping_package_type':packageType,'hsn_code':hsnCode.text.trim().isEmpty?null:hsnCode.text.trim(),'gst_rate':gstRate.text.trim().isEmpty?null:num.tryParse(gstRate.text.trim()),'gst_price_inclusive':gstPriceInclusive,'management_mode':managementMode};
-      if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'management_mode':widget.adminManaged?'workly_mart':managementMode,'status':'pending_review'});}
-      else{await db.from('products').update({...values,'status':widget.adminManaged?widget.product!['status']:'pending_review'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
+      if(widget.product==null){await db.from('products').insert({...values,'seller_id':seller['id'],'management_mode':widget.adminManaged?'workly_mart':managementMode,'status':'active'});}
+      else{await db.from('products').update({...values,'status':widget.adminManaged?widget.product!['status']:'active'}).eq('id',widget.product!['id']).eq('seller_id',seller['id']);}
       final retained=images.toSet();
       for(final oldUrl in originalImages){if(!retained.contains(oldUrl))await _removeStored('product-images',oldUrl);}
       if(oldVideoUrl!=null&&oldVideoUrl!=videoUrl)await _removeStored('product-videos',oldVideoUrl);
@@ -600,7 +600,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     try{await db.rpc('admin_cleanup_expired_seller_products');}catch(_){}
     return Future.wait([
     db.from('seller_profiles').select('id,user_id,store_name,owner_name,state,district,address,logo_url,verification_status,is_suspended,reapply_after,created_at,profiles!seller_profiles_user_id_fkey(full_name,phone),products(id,name,price,unit,status,image_paths,discount_percent,categories(name))').order('created_at',ascending:false),
-    db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name)').eq('status','pending_review').order('created_at',ascending:false),
+    db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,status,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name)').order('created_at',ascending:false),
     db.from('categories').select('*').order('sort_order'),
   ]);}
   Future<void> moderateSeller(Map<String,dynamic> seller,String status)async{
@@ -669,10 +669,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
           ...products.map((p){final images=p['image_paths'] is List?p['image_paths'] as List:[];final cat=(p['categories'] is Map)?p['categories']['name']?.toString():'Uncategorised';return Card(child:ListTile(
             leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),
             title:Text(p['name'].toString()),subtitle:Text('${p['seller_profiles'] is Map?p['seller_profiles']['store_name']??'Seller':'Seller'} • $cat • ₹${p['price']} / ${p['unit']}'),
-            trailing:Wrap(children:[
-              IconButton(onPressed:()async{await db.from('products').update({'status':'active'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.check_circle,color:Colors.green)),
-              IconButton(onPressed:()async{await db.from('products').update({'status':'rejected'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.cancel,color:Colors.red)),
-            ]),
+            trailing:Text(_title(p['status']),style:const TextStyle(fontWeight:FontWeight.w700)),
           ));}),
         ]),
         AdminCategoryManagerPage(categories:categories,onChanged:()=>setState(refresh)),
@@ -1066,16 +1063,13 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
       Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),
       if(r['admin_note']!=null)Text('Admin Note: ${r['admin_note']}'),
       _AdminRefundAccountingPanel(orderId:r['order_id'].toString(),customerId:r['customer_id'].toString()),
-      if(r['status']=='received')Row(children:[
-        Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),
-        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Verify Return And Refund Via Razorpay'))),
-      ]) else if(r['status']=='pending'||r['status']=='approved')const Text('Waiting For Delivery Reverse Pickup And Seller Receipt. No Refund Can Be Issued Yet.'),
+      const Text('Automatic Refund Workflow. Admin Approval Is Not Required. This Screen Is For Status Monitoring Only.'),
 
     ]))],
   )),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-  if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
-  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),if(r['status']=='received')SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Verify Return And Refund Via Razorpay')))else const Text('Waiting For Delivery Reverse Pickup And Seller Receipt. Refund Is Locked.')]))),
+  if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Return Refund Records')),
+  for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),const Text('Return And Refund Status Is Managed Automatically. Admin Approval Is Not Required.')]))),
  ]));
 }
 

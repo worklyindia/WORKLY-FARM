@@ -2340,16 +2340,44 @@ Future<void> _submitCodRefundDetails(BuildContext context,String orderId) async 
  finally{holder.dispose();bank.dispose();account.dispose();ifsc.dispose();upi.dispose();}
 }
 
-Future<void> _createOrderRefundRequest(BuildContext context,String orderId) async {
+Widget _orderSheetLine(BuildContext context,String label,String value,{bool bold=false})=>Padding(padding:const EdgeInsets.only(bottom:10),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[Expanded(child:Text(label,style:TextStyle(fontWeight:bold?FontWeight.w800:FontWeight.w500))),const SizedBox(width:12),Text(value,style:TextStyle(fontWeight:bold?FontWeight.w900:FontWeight.w600,fontSize:bold?16:14))]));
+
+Future<String?> _showOrderActionSheet(BuildContext context,{required String title,required String actionLabel,required double productPrice,required double deliveryCharge,required double refundCharge,required double refundAmount,required bool isRefund}) async {
  final reason=TextEditingController();
+ try {
+  return await showModalBottomSheet<String>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Theme.of(context).colorScheme.surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),builder:(ctx)=>DraggableScrollableSheet(expand:false,initialChildSize:0.72,minChildSize:0.48,maxChildSize:0.94,builder:(ctx,scroll)=>SingleChildScrollView(controller:scroll,padding:EdgeInsets.fromLTRB(20,12,20,20+MediaQuery.of(ctx).viewInsets.bottom),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Center(child:Container(width:42,height:4,decoration:BoxDecoration(color:Theme.of(ctx).dividerColor,borderRadius:BorderRadius.circular(8)))),
+  const SizedBox(height:18),Text(title,style:Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
+  const SizedBox(height:8),Text(isRefund?'Review the refund estimate before submitting. Reverse courier charges are confirmed by the delivery partner.':'Review the cancellation amount before confirming.'),
+  const SizedBox(height:18),
+  _orderSheetLine(ctx,'Product Price','₹${productPrice.toStringAsFixed(2)}'),
+  _orderSheetLine(ctx,'Delivery Charge','₹${deliveryCharge.toStringAsFixed(2)}'),
+  if(isRefund)_orderSheetLine(ctx,'Refund Charges (Estimated Customer Share)','− ₹${refundCharge.toStringAsFixed(2)}'),
+  const Divider(height:24),
+  _orderSheetLine(ctx,isRefund?'Estimated Refund Amount':'Total Refund Amount','₹${refundAmount.toStringAsFixed(2)}',bold:true),
+  const SizedBox(height:16),
+  TextField(controller:reason,minLines:2,maxLines:4,decoration:InputDecoration(labelText:isRefund?'Refund Reason':'Cancellation Reason',hintText:'Enter the reason',border:const OutlineInputBorder())),
+  const SizedBox(height:18),
+  Row(children:[Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel'))),const SizedBox(width:12),Expanded(child:FilledButton(onPressed:()=>Navigator.pop(ctx,reason.text.trim()),child:Text(actionLabel)))]),
+  const SizedBox(height:8),const Text('Swipe down to close this sheet.',style:TextStyle(fontSize:12)),
+ ]))));
+ } finally {reason.dispose();}
+}
+
+Future<void> _createOrderRefundRequest(BuildContext context,Map<String,dynamic> order) async {
+ final productPrice=((order['subtotal'] as num?)??0).toDouble();
+ final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
+ double customerPercent=25;
+ try {final cost=await Supabase.instance.client.from('shared_delivery_cost_settings').select('customer_percent,is_enabled').eq('id',1).maybeSingle();if(cost!=null&&cost['is_enabled']==true)customerPercent=((cost['customer_percent'] as num?)??25).toDouble();} catch(_){}
+ final refundCharge=deliveryCharge*customerPercent/100;
+ final refundAmount=(productPrice+deliveryCharge-refundCharge).clamp(0,double.infinity).toDouble();
+ final reason=await _showOrderActionSheet(context,title:'Confirm Refund Request',actionLabel:'Confirm Refund',productPrice:productPrice,deliveryCharge:deliveryCharge,refundCharge:refundCharge,refundAmount:refundAmount,isRefund:true);
+ if(reason==null)return;
  try{
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Request Refund'),content:TextField(controller:reason,maxLines:3,decoration:const InputDecoration(labelText:'Refund Reason',hintText:'Describe the issue')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Submit Request'))]));
-  if(ok!=true)return;
-  if(reason.text.trim().length<5)throw Exception('Enter a refund reason with at least 5 characters.');
-  await Supabase.instance.client.rpc('request_order_refund',params:{'p_order_id':orderId,'p_reason':reason.text.trim()});
-  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Refund Request Submitted. Razorpay Refund Will Start After Reverse Courier Pickup Is Confirmed.')));
+  if(reason.length<5)throw Exception('Enter a refund reason with at least 5 characters.');
+  await Supabase.instance.client.rpc('request_order_refund',params:{'p_order_id':order['id'].toString(),'p_reason':reason});
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Refund Request Submitted. Refund Processing Starts After Reverse Courier Pickup Is Confirmed.')));
  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Request Failed: $e')));}
- finally{reason.dispose();}
 }
 
 class _OrdersPage extends StatefulWidget {
@@ -2839,7 +2867,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
       if(returns.isNotEmpty)_section(context,'Return / Refund',Column(children:[
         for(final raw in returns)if(raw is Map)_line(context,'Return Status',_title(raw['status'])),
       ])),
-      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order['id'].toString()),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
+      if(order['status']=='delivered'&&refundWindowOpen&&refundRequests.isEmpty&&order['payment_method']?.toString().toLowerCase()=='razorpay')FilledButton.icon(onPressed:()=>_createOrderRefundRequest(context,order),icon:const Icon(Icons.currency_rupee),label:const Text('Request Refund (24 Hours)')),
       if(order['payment_method']?.toString().toLowerCase()=='cod'&&shiprocketReturns.any((r)=>r is Map&&RegExp(r'picked up|picked-up|pickup completed|in transit|shipped|delivered',caseSensitive:false).hasMatch((r['current_status']??'').toString()))&&codPayouts.isEmpty)
         FilledButton.icon(onPressed:()=>_submitCodRefundDetails(context,order['id'].toString()),icon:const Icon(Icons.account_balance),label:const Text('Submit COD Refund Bank Details')),
       if(codPayouts.isNotEmpty)_section(context,'COD Refund Payout',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -3381,87 +3409,25 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
 }
 
 
-Future<String?> _createCancellationRequest(BuildContext context, String orderId) async {
-  final reason = TextEditingController();
-  String? createdRequestId;
-  try {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Order'),
-        content: TextField(controller: reason, decoration: const InputDecoration(labelText: 'Cancellation Reason')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Back')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm Cancellation')),
-        ],
-      ),
-    );
-    if (ok != true) return null;
-    if (reason.text.trim().isEmpty) throw Exception('Enter A Cancellation Reason.');
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) throw Exception('Sign In Required.');
-    final requestId = await Supabase.instance.client.rpc(
-      'request_customer_order_cancellation',
-      params: {'p_order_id': orderId, 'p_reason': reason.text.trim()},
-    );
-    createdRequestId = requestId.toString();
-    final order = await Supabase.instance.client.from('orders')
-      .select('payment_method,payment_status').eq('id', orderId).single();
-    final razorpayPaid = (order['payment_method']?.toString().toLowerCase() == 'razorpay') &&
-      ['paid','captured','completed','success'].contains(order['payment_status']?.toString().toLowerCase());
-    if (razorpayPaid) {
-      final refund = await Supabase.instance.client.functions.invoke('razorpay-payments', body: {
-        'action': 'create-refund',
-        'cancellation_request_id': requestId.toString(),
-      });
-      if (refund.status < 200 || refund.status >= 300) {
-        final details = refund.data is Map ? (refund.data as Map)['error']?.toString() : null;
-        throw Exception('Order Cancelled. Razorpay Refund Needs Retry: ${details ?? 'Contact Workly Support.'}');
-      }
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order Cancelled Successfully. Razorpay Refund Initiated To Your Original Payment Method.')),
-      );
-    } else {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Order Cancelled Successfully.')),
-      );
-    }
-    return createdRequestId;
-  } catch (error) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Cancellation: $error')),
-    );
-    return createdRequestId;
-  } finally {
-    reason.dispose();
-  }
+Future<String?> _createCancellationRequest(BuildContext context, Map<String,dynamic> order) async {
+ final productPrice=((order['subtotal'] as num?)??0).toDouble();
+ final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
+ final total=(order['total_amount'] as num?)?.toDouble()??productPrice+deliveryCharge;
+ final reason=await _showOrderActionSheet(context,title:'Confirm Order Cancellation',actionLabel:'Confirm Cancellation',productPrice:productPrice,deliveryCharge:deliveryCharge,refundCharge:0,refundAmount:total,isRefund:false);
+ if(reason==null)return null;
+ String? createdRequestId;
+ try {
+  if(reason.isEmpty)throw Exception('Enter a cancellation reason.');
+  if(Supabase.instance.client.auth.currentUser==null)throw Exception('Sign In Required.');
+  final requestId=await Supabase.instance.client.rpc('request_customer_order_cancellation',params:{'p_order_id':order['id'].toString(),'p_reason':reason});
+  createdRequestId=requestId.toString();
+  final payment=await Supabase.instance.client.from('orders').select('payment_method,payment_status').eq('id',order['id'].toString()).single();
+  final paid=payment['payment_method']?.toString().toLowerCase()=='razorpay'&&['paid','captured','completed','success'].contains(payment['payment_status']?.toString().toLowerCase());
+  if(paid){final refund=await Supabase.instance.client.functions.invoke('razorpay-payments',body:{'action':'create-refund','cancellation_request_id':requestId.toString()});if(refund.status<200||refund.status>=300){final details=refund.data is Map?(refund.data as Map)['error']?.toString():null;throw Exception('Order Cancelled. Refund Retry Needed: ${details??'Contact Workly Support.'}');}}
+  if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(paid?'Order Cancelled. Full Refund Initiated.':'Order Cancelled Successfully.')));
+  return createdRequestId;
+ } catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation: $e')));return createdRequestId;}
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Kept as a dedicated tracking screen for order-detail navigation.
 // ignore: unused_element
