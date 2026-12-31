@@ -135,6 +135,8 @@ Deno.serve(async(req)=>{
       const paymentStatus=refunded>=Number(paymentTx.amount)?"refunded":"partially_refunded";
       const {error:paymentUpdateError}=await admin.from("payment_transactions").update({status:paymentStatus,updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
       if(paymentUpdateError)return json({error:"Payment refund status update failed"},500);
+      const {error:orderPaymentUpdateError}=await admin.from("orders").update({payment_status:paymentStatus}).eq("id",record.order_id);
+      if(orderPaymentUpdateError)return json({error:"Order payment refund status update failed"},500);
      }
     }
    }
