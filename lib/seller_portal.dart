@@ -83,7 +83,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       ]))));
     }
     final active=products.where((p)=>p['status']=='active').length;
-    final pending=0;
+    final pending=products.where((p)=>p['status']=='draft').length;
     return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
                 GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[

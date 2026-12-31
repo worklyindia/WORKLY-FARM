@@ -2906,7 +2906,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
         OutlinedButton.icon(
           onPressed: cancellationBusy ? null : () async {
             setState(() => cancellationBusy = true);
-            final requestId = await _createCancellationRequest(context, order['id'].toString());
+            final requestId = await _createCancellationRequest(context, order);
             if (!mounted) return;
             if (requestId != null) {
               final updated = List<dynamic>.from(order['customer_order_cancellation_requests'] is List
