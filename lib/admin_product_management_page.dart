@@ -40,6 +40,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
   bool loading=true;
   String filter='all';
   String? error;
+  final Set<String> updatingModes={};
 
   Future<void> createProduct() async {
     try {
@@ -73,11 +74,15 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
     if(mounted)setState(()=>loading=false);
   }
   Future<void> setMode(Map<String,dynamic> row,String mode)async{
+    final id=row['id'].toString();
+    if(updatingModes.contains(id))return;
+    setState(()=>updatingModes.add(id));
     try{
-      await db.from('products').update({'management_mode':mode}).eq('id',row['id']);
-      await load();
+      await db.from('products').update({'management_mode':mode}).eq('id',id);
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product Management Updated.')));
+      await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}
+    finally{if(mounted)setState(()=>updatingModes.remove(id));}
   }
   @override Widget build(BuildContext context){
     final visible=rows.where((r)=>filter=='all'||r['management_mode']==filter).toList();
@@ -110,7 +115,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
               DropdownButtonFormField<String>(
                 value:mode,decoration:const InputDecoration(labelText:'Product Management',border:OutlineInputBorder(),isDense:true),
                 items:const [DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
-                onChanged:(v){if(v!=null&&v!=mode)setMode(row,v);},
+                onChanged:updatingModes.contains(row['id'].toString())?null:(v){if(v!=null&&v!=mode)setMode(row,v);},
               ),
               Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
                 onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
