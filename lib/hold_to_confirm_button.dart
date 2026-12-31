@@ -51,7 +51,6 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
     if(accepted==true&&mounted)await _execute();
   }
   @override Widget build(BuildContext context){
-    final reduce=MediaQuery.of(context).disableAnimations;
     return Semantics(
       button:true,enabled:!_running&&!_completed,
       label:'Hold for one second to ${widget.label}. Activate for an accessible confirmation dialog.',
