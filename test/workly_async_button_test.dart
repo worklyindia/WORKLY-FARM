@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:workly_mart/workly_async_button.dart';
+import 'package:workly_farm/workly_async_button.dart';
 
 void main() {
   testWidgets('locks repeated taps and confirms only after async success', (tester) async {
