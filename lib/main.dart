@@ -1769,7 +1769,7 @@ class _CartPage extends StatefulWidget {
 class _CartPageState extends State<_CartPage> {
   late Future<List<Map<String, dynamic>>> cartFuture;
   FarmProduct? _lastPurchasedProduct;
-  bool _checkoutBusy=false,_paymentPending=false,_checkoutDone=false;
+  bool _checkoutBusy=false,_paymentPending=false,_checkoutDone=false,_canRetryRazorpayPayment=false;
   String? _activeRazorpayOrderId;
   String? _activeRazorpayPaymentKey;
   final SingleFlightAction _checkoutAction = SingleFlightAction();
@@ -1787,7 +1787,7 @@ class _CartPageState extends State<_CartPage> {
   void dispose() { _razorpay.clear(); super.dispose(); }
   Future<void> _markRazorpayOrderPaid(String orderId) async {
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() {_paymentPending=false;_checkoutDone=true;});
+    if (mounted) setState(() {_paymentPending=false;_checkoutDone=true;_canRetryRazorpayPayment=false;});
     await prefs.remove('workly_pending_razorpay_order');
     await prefs.remove('workly_pending_razorpay_key');
     if (orderId.isNotEmpty) await _autoBookDelivery(orderId);
@@ -1821,10 +1821,10 @@ class _CartPageState extends State<_CartPage> {
       final payload = decoded is Map ? Map<String, dynamic>.from(decoded) : <String,dynamic>{};
       if (payload['paid'] == true || payload['status'] == 'paid') {
         await _markRazorpayOrderPaid(orderId);
-      } else if (payload['status'] == 'failed' && payload['can_retry'] == true) {
-        if (mounted) setState(() => _paymentPending=false);
+      } else if ((payload['status'] == 'failed' || payload['status'] == 'ready') && payload['can_retry'] == true) {
+        if (mounted) setState(() {_paymentPending=false;_canRetryRazorpayPayment=true;});
       } else {
-        if (mounted) setState(() => _paymentPending=true);
+        if (mounted) setState(() {_paymentPending=true;_canRetryRazorpayPayment=false;});
       }
       return payload;
     } catch (_) {
@@ -2606,6 +2606,17 @@ class _CartPageState extends State<_CartPage> {
       }
     }
   }
+  Future<void> _retryRazorpayPayment() async {
+    final prefs = await SharedPreferences.getInstance();
+    final orderId = _activeRazorpayOrderId ?? prefs.getString('workly_pending_razorpay_order');
+    final phone = prefs.getString('workly_pending_razorpay_phone') ?? '';
+    if (orderId == null || orderId.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Payment Order Reference Is Missing. Do Not Create Another Payment.')));
+      return;
+    }
+    await _startRazorpayPayment(orderId, phone);
+  }
+
   Future<void> _startRazorpayPayment(String orderId, String phone) async {
     final user = Supabase.instance.client.auth.currentUser;
     final session = Supabase.instance.client.auth.currentSession;
@@ -2619,9 +2630,10 @@ class _CartPageState extends State<_CartPage> {
     await prefs.setString(paymentKeyName, paymentKey);
     await prefs.setString('workly_pending_razorpay_order', orderId);
     await prefs.setString('workly_pending_razorpay_key', paymentKey);
+    await prefs.setString('workly_pending_razorpay_phone', phone);
     _activeRazorpayOrderId = orderId;
     _activeRazorpayPaymentKey = paymentKey;
-    if (mounted) setState(() => _paymentPending=true);
+    if (mounted) setState(() {_paymentPending=true;_canRetryRazorpayPayment=false;});
 
     try {
       final response = await http.post(
@@ -2748,14 +2760,16 @@ class _CartPageState extends State<_CartPage> {
               const Text('Subtotal'), _AnimatedNumberText(value:'₹${total.toStringAsFixed(2)}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,fontFeatures:[FontFeature.tabularFigures()])),
             ])),
             FilledButton(
-              onPressed:_checkoutBusy||_paymentPending||_checkoutDone?null:_checkout,
+              onPressed:_checkoutBusy||_paymentPending||_checkoutDone?null:_canRetryRazorpayPayment? _retryRazorpayPayment : _checkout,
               child:_checkoutBusy
                 ?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))
                 :_paymentPending
-                  ?const Text('Payment Verification Pending')
+                  ?const Text('Checking Payment — Do Not Pay Again')
                   :_checkoutDone
                     ?const Icon(Icons.check_rounded)
-                    :const Text('Checkout'),
+                    :_canRetryRazorpayPayment
+                      ?const Text('Retry Payment')
+                      :const Text('Checkout'),
             ),
           ]))),
         ]);
