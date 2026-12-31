@@ -2904,7 +2904,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
           SizedBox(width:10),
           Expanded(child:Text('This Order Has Been Cancelled. Payment And Refund Status Are Shown Above.')),
         ]))),
-      if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty)
+      if((order['status']=='pending'||order['status']=='confirmed')&&cancellations.isEmpty&&!parcelHandedOver)
         OutlinedButton.icon(
           onPressed: cancellationBusy ? null : () async {
             setState(() => cancellationBusy = true);
@@ -3421,6 +3421,13 @@ Future<String?> _createCancellationRequest(BuildContext context, Map<String,dyna
  try {
   if(reason.isEmpty)throw Exception('Enter a cancellation reason.');
   if(Supabase.instance.client.auth.currentUser==null)throw Exception('Sign In Required.');
+  final shiprocketCancel=await Supabase.instance.client.functions.invoke('shiprocket-api',body:{
+   'action':'cancel_order','order_id':order['id'].toString(),
+  });
+  if(shiprocketCancel.status<200||shiprocketCancel.status>=300){
+   final details=shiprocketCancel.data is Map?(shiprocketCancel.data as Map)['error']?.toString():null;
+   throw Exception(details??'Delivery cancellation could not be confirmed. Order was not cancelled.');
+  }
   final requestId=await Supabase.instance.client.rpc('request_customer_order_cancellation',params:{'p_order_id':order['id'].toString(),'p_reason':reason});
   createdRequestId=requestId.toString();
   final payment=await Supabase.instance.client.from('orders').select('payment_method,payment_status').eq('id',order['id'].toString()).single();
