@@ -360,8 +360,17 @@ class SellerOrdersPage extends StatefulWidget {
   @override State<SellerOrdersPage> createState()=>_SellerOrdersPageState();
 }
 class _SellerOrdersPageState extends State<SellerOrdersPage>{
-  Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
+  final Set<String> updatingOrders={};
+  Future<void> update(String orderId,String status)async{
+    if(updatingOrders.contains(orderId))return;
+    setState(()=>updatingOrders.add(orderId));
+    try{
+      await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}
+    finally{if(mounted)setState(()=>updatingOrders.remove(orderId));}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:updatingOrders.contains(f['order_id'].toString())?null:()=>update(f['order_id'].toString(),next),child:updatingOrders.contains(f['order_id'].toString())?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):Text('Mark $next'))])])));}));
 }
 class FarmAdminPage extends StatefulWidget {
   const FarmAdminPage({super.key});
@@ -373,6 +382,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
   final search=TextEditingController();
   late TabController tabs;
   late Future<List<dynamic>> future;
+  final Set<String> moderatingSellers={};
   @override void initState(){super.initState();tabs=TabController(length:11,vsync:this);refresh();}
   @override void dispose(){tabs.dispose();search.dispose();super.dispose();}
   void refresh(){future=_loadDashboard();}
@@ -384,8 +394,14 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     db.from('categories').select('*').order('sort_order'),
   ]);}
   Future<void> moderateSeller(Map<String,dynamic> seller,String status)async{
-    try{await db.from('seller_profiles').update({'verification_status':status}).eq('id',seller['id']);if(mounted)setState(refresh);}
-    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller update failed: $e')));}
+    final id=seller['id'].toString();
+    if(moderatingSellers.contains(id))return;
+    setState(()=>moderatingSellers.add(id));
+    try{
+      await db.from('seller_profiles').update({'verification_status':status}).eq('id',id);
+      if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller $status successfully.')));setState(refresh);}
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller update failed: $e')));}
+    finally{if(mounted)setState(()=>moderatingSellers.remove(id));}
   }
   Widget sellerCard(Map<String,dynamic> seller,{required bool application}){
     final ps=seller['products'] is List?seller['products'] as List:[];
@@ -397,8 +413,8 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
       Wrap(spacing:6,runSpacing:6,children:categories.map((c)=>Chip(label:Text(c),visualDensity:VisualDensity.compact)).toList()),
       Text('${ps.length} products • ${seller['verification_status']} ${seller['is_suspended']==true?'• Removed':''}',style:Theme.of(context).textTheme.bodySmall),
       if(application)Row(children:[
-        Expanded(child:FilledButton.icon(onPressed:()=>moderateSeller(seller,'approved'),icon:const Icon(Icons.check),label:const Text('Approve'))),
-        const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:()=>moderateSeller(seller,'rejected'),icon:const Icon(Icons.close),label:const Text('Reject'))),
+        Expanded(child:FilledButton.icon(onPressed:moderatingSellers.contains(seller['id'].toString())?null:()=>moderateSeller(seller,'approved'),icon:moderatingSellers.contains(seller['id'].toString())?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.check),label:const Text('Approve'))),
+        const SizedBox(width:8),Expanded(child:OutlinedButton.icon(onPressed:moderatingSellers.contains(seller['id'].toString())?null:()=>moderateSeller(seller,'rejected'),icon:const Icon(Icons.close),label:const Text('Reject'))),
       ]),
     ])));
   }
