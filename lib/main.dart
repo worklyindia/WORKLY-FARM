@@ -128,11 +128,11 @@ class _RevosHomePageState extends State<RevosHomePage>{
       IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
       ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:InkWell(
-      borderRadius:BorderRadius.circular(16),
+      borderRadius:BorderRadius.circular(WorklyRadius.card),
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SearchProductsPage(products:products,onAdd:_add))),
       child:Container(height:54,padding:const EdgeInsets.symmetric(horizontal:16),decoration:BoxDecoration(
-        color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),
-        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:16,offset:const Offset(0,5))],
+        color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(WorklyRadius.card),
+        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:10,offset:const Offset(0,3))],
         border:Border.all(color:Theme.of(context).dividerColor)),
         child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
           const SizedBox(width:10),Expanded(child:Text('Search products, brands and categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
@@ -166,7 +166,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: const Color(0x33FFFFFF),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(WorklyRadius.featured),
                     ),
                     child: const Text(
                       'YOUR EVERYDAY MARKETPLACE',
@@ -197,7 +197,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
       final row=categoryRows[i];final cat=row['name'].toString();final logo=row['image_url']?.toString()??'';
       return GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:cat,products:products.where((p)=>p.category.toLowerCase()==cat.toLowerCase()).toList(),onAdd:_add))),child:SizedBox(width:68,child:Column(children:[
-        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
+        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(WorklyRadius.card),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.card),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:WorklySpace.x4,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
@@ -210,12 +210,12 @@ class _RevosHomePageState extends State<RevosHomePage>{
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
             )),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(WorklyRadius.card),
             child: Container(
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(WorklyRadius.featured),
                 border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.72)),
                 boxShadow: [BoxShadow(color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .12 : .045), blurRadius: 18, offset: const Offset(0, 7))],
               ),
@@ -286,7 +286,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
           final colors=Theme.of(context).colorScheme;
           return Material(
             color:colors.surface,
-            borderRadius:BorderRadius.circular(22),
+            borderRadius:BorderRadius.circular(WorklyRadius.featured),
             clipBehavior:Clip.antiAlias,
             child:InkWell(
               onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
@@ -298,9 +298,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
               )),
               child:Container(
                 decoration:BoxDecoration(
-                  borderRadius:BorderRadius.circular(22),
+                  borderRadius:BorderRadius.circular(WorklyRadius.featured),
                   border:Border.all(color:colors.outlineVariant.withOpacity(.58)),
-                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:18,offset:const Offset(0,7))],
+                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:10,offset:const Offset(0,3))],
                   gradient:LinearGradient(
                     begin:Alignment.topLeft,end:Alignment.bottomRight,
                     colors:[colors.surface,colors.primaryContainer.withOpacity(.22)],
@@ -409,7 +409,7 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
       if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
-      if(total>1)Positioned(top:12,right:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(20)),child:Text('${page+1}/$total',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))))
+      if(total>1)Positioned(top:12,right:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(WorklyRadius.featured)),child:Text('${page+1}/$total',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700))))
     ]);
   }
 }
@@ -576,12 +576,12 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           onPressed:()async{await widget.onAdd();},
           icon:const Icon(Icons.shopping_cart_outlined),
           label:const Text('Add to cart',maxLines:1),
-          style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+          style:OutlinedButton.styleFrom(minimumSize:const Size(0,54),side:BorderSide(color:Theme.of(context).colorScheme.primary,width:1.4),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card))),
         )),
         const SizedBox(width:10),
         Expanded(child:FilledButton(
           onPressed:()async{await widget.onAdd();if(mounted)Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage()));},
-          style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD600),foregroundColor:const Color(0xFF202020),minimumSize:const Size(0,54),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+          style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD600),foregroundColor:const Color(0xFF202020),minimumSize:const Size(0,54),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card))),
           child:Text('Buy at ₹${unitPrice.toStringAsFixed(0)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
         )),
       ]),
@@ -680,8 +680,8 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
           ]),
           filled:true,fillColor:colors.surface,
           contentPadding:const EdgeInsets.symmetric(vertical:13),
-          border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:colors.outlineVariant)),
-          enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:colors.outlineVariant)),
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),borderSide:BorderSide(color:colors.outlineVariant)),
+          enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),borderSide:BorderSide(color:colors.outlineVariant)),
         ),
       )),
       if(showSuggestions)...[
@@ -857,9 +857,9 @@ class _MarketplaceProductCard extends StatelessWidget {
   @override Widget build(BuildContext context){
     final colors=Theme.of(context).colorScheme;
     return InkWell(
-      onTap:onTap,borderRadius:BorderRadius.circular(18),
+      onTap:onTap,borderRadius:BorderRadius.circular(WorklyRadius.card),
       child:Container(clipBehavior:Clip.antiAlias,
-        decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(22),
+        decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(WorklyRadius.featured),
           border:Border.all(color:colors.outlineVariant.withOpacity(.65)),
           boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .12 : .045),blurRadius:18,offset:const Offset(0,7))]),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1118,7 +1118,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: Theme.of(context).colorScheme.surface,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(WorklyRadius.card), borderSide: BorderSide.none),
             ),
           ),
         )),
@@ -1127,7 +1127,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(WorklyRadius.featured),
               gradient: const LinearGradient(colors: [Color(0xFF145B32), Color(0xFF398B4E)]),
             ),
             child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1476,10 +1476,10 @@ class _CartPageState extends State<_CartPage> {
               final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
               final q = (row['quantity'] as num?) ?? 1;
               return Card(elevation:0,clipBehavior:Clip.antiAlias,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),
                   side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),
                 child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(width:88,height:92,
+                  ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:SizedBox(width:88,height:92,
                     child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
                       ?Image.network((p['image_paths'] as List).first.toString(),fit:BoxFit.cover,
                         errorBuilder:(_,__,___)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -1526,7 +1526,7 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     color: Theme.of(context).colorScheme.surface,
     elevation: 0,
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE9ECE7))),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(WorklyRadius.card), side: const BorderSide(color: Color(0xFFE9ECE7))),
     clipBehavior: Clip.antiAlias,
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Container(
