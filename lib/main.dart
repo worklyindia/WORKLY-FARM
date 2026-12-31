@@ -119,7 +119,7 @@ class _WishlistHeaderButtonState extends State<_WishlistHeaderButton>{
      padding:const EdgeInsets.symmetric(horizontal:4,vertical:1),
      decoration:const BoxDecoration(color:Colors.red,shape:BoxShape.circle),
      alignment:Alignment.center,
-     child:Text(count>99?'99+':count.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
+     child:_AnimatedNumberText(value:count>99?'99+':count.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,fontFeatures:[FontFeature.tabularFigures()])),
     )),
    ]),
   ),
