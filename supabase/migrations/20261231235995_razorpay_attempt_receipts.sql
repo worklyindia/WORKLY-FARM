@@ -88,6 +88,12 @@ begin
   where order_id=p_order_id and provider='razorpay'
   order by created_at desc limit 1;
 
+  if found and v_existing.status='failed'
+     and v_order.payment_intent_status in ('checking','authorized','late_authorization_review') then
+    return jsonb_build_object('status',202,'checking',true,
+      'error','A payment attempt failed, but the complete provider order is not yet confirmed failed. Do not pay again.');
+  end if;
+
   if found and v_existing.status in ('captured','partially_refunded','refunded') then
     return jsonb_build_object('status',409,'error','A payment is already captured for this order. Order confirmation is being reconciled; do not pay again.');
   end if;
