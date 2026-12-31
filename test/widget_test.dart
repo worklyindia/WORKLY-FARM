@@ -48,7 +48,9 @@ void main() {
     const heroTag = 'workly-product-test-1';
     const imageUrl = 'https://example.invalid/product.jpg';
 
+    final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigatorKey,
       home: Builder(builder: (context) => Scaffold(
         body: ListView(
           controller: scrollController,
@@ -92,7 +94,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ProductMediaGallery), findsOneWidget);
 
-    await tester.pageBack();
+    navigatorKey.currentState!.pop();
     await tester.pumpAndSettle();
     expect(scrollController.offset, closeTo(before, 0.1));
     expect(find.byKey(const ValueKey('product-source')), findsOneWidget);
@@ -123,12 +125,13 @@ void main() {
     ));
     final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
     await tester.pump(const Duration(milliseconds:16));
-    final pressTransform = find.ancestor(of: find.byKey(targetKey), matching: find.byType(Transform));
-    final pressedScale=tester.widget<Transform>(pressTransform.first).transform.getMaxScaleOnAxis();
+    final pressTransform = find.descendant(of: find.byType(WorklyPressable), matching: find.byType(Transform));
+    expect(pressTransform, findsOneWidget);
+    final pressedScale=tester.widget<Transform>(pressTransform).transform.getMaxScaleOnAxis();
     expect(pressedScale,lessThan(1));
     await gesture.up();
     await tester.pumpAndSettle();
-    final releasedScale=tester.widget<Transform>(pressTransform.first).transform.getMaxScaleOnAxis();
+    final releasedScale=tester.widget<Transform>(pressTransform).transform.getMaxScaleOnAxis();
     expect(releasedScale,closeTo(1,0.001));
   });
 
