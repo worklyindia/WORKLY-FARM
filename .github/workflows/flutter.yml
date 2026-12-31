@@ -19,7 +19,7 @@ jobs:
       - name: Set Up Deno For Edge Function Authorization Tests
         uses: denoland/setup-deno@v2
       - name: Test Supabase Edge Function Authorization
-        run: deno test supabase/functions/admin-auth-users/index_test.ts supabase/functions/place-order/index_test.ts supabase/functions/razorpay-payments/index_test.ts supabase/functions/secure-media-upload/upload-validation_test.ts
+        run: deno test --allow-read supabase/functions/admin-auth-users/index_test.ts supabase/functions/place-order/index_test.ts supabase/functions/razorpay-payments/index_test.ts supabase/functions/secure-media-upload/upload-validation_test.ts
       - name: Type Check Razorpay Edge Functions
         run: deno check supabase/functions/razorpay-payments/index.ts supabase/functions/razorpay-reconciliation/index.ts supabase/functions/secure-media-upload/index.ts
       - name: Set Up Flutter
