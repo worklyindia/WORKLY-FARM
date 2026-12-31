@@ -2368,7 +2368,7 @@ Future<void> _createOrderRefundRequest(BuildContext context,Map<String,dynamic> 
  // Use the exact delivery charge paid by the customer at checkout.
  // Refund charges are deducted from the product amount, not added to delivery.
  final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
- final paidTotal=((order['total_amount'] as num?)??((order['subtotal'] as num?)??0)).toDouble();
+ final paidTotal=((order['total_amount'] as num?)??(((order['subtotal'] as num?)??0)+(order['delivery_fee'] as num? ?? 0))).toDouble();
  final productPrice=(paidTotal-deliveryCharge).clamp(0,double.infinity).toDouble();
  final refundCharge=deliveryCharge;
  final refundAmount=(productPrice-refundCharge).clamp(0,double.infinity).toDouble();
