@@ -476,6 +476,68 @@ Deno.serve(async(req)=>{
   if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated. Product subtotal less verified actual reverse pickup charge; original delivery fee is not refunded."}).eq("id",cancelRequestId);
   return json({refund_id:gateway.id,status:gateway.status??"pending",refund_amount:amount,product_amount:(returnRequestId||orderRequestId||cancelRequestId)?productAmount:null,delivery_refund_amount:(returnRequestId||orderRequestId||cancelRequestId)?deliveryRefundAmount:null,reverse_pickup_deduction:(returnRequestId||orderRequestId||cancelRequestId)?reversePickupDeduction:null});
  }
+ if(path.endsWith("/payment-status") || new URL(req.url).searchParams.get("action")==="payment-status"){
+  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
+  if(!token||token===auth)return json({error:"Authentication required"},401);
+  const caller=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+  const {data:userData,error:userError}=await caller.auth.getUser(token);
+  if(userError||!userData.user)return json({error:"Invalid session"},401);
+  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
+  if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required."},503);
+  let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+  const orderId=String(input.order_id??""),key=input.idempotency_key;
+  if(!/^[0-9a-f-]{36}$/i.test(orderId)||!isUuid(key))return json({error:"Order ID and payment idempotency key are required"},422);
+  const {data:order,error:orderError}=await admin.from("orders")
+   .select("id,customer_id,payment_status,payment_idempotency_key,payment_intent_result,payment_intent_amount_paise")
+   .eq("id",orderId).eq("customer_id",userData.user.id).maybeSingle();
+  if(orderError||!order)return json({error:"Order not found"},404);
+  if(order.payment_idempotency_key!==key)return json({error:"Payment key does not match this order"},409);
+  if(["paid","refunded","partially_refunded"].includes(String(order.payment_status??"").toLowerCase()))
+   return json({status:"paid",paid:true,order_id:orderId});
+  const providerOrderId=String(order.payment_intent_result?.razorpay_order_id??"");
+  if(!providerOrderId){
+   await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+   return json({status:"checking",checking:true,message:"Payment order is still being recovered. Do not pay again."},202);
+  }
+  const authHeader="Basic "+btoa(kid+":"+secret);
+  try{
+   const orderResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(providerOrderId),{headers:{Authorization:authHeader}});
+   const providerOrder=await orderResponse.json().catch(()=>({}));
+   if(!orderResponse.ok||providerOrder.id!==providerOrderId||Number(providerOrder.amount)!==Number(order.payment_intent_amount_paise)||providerOrder.currency!=="INR"){
+    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+    return json({status:"checking",checking:true,message:"Razorpay status could not yet be verified. Do not pay again."},202);
+   }
+   const paymentsResponse=await fetch("https://api.razorpay.com/v1/orders/"+encodeURIComponent(providerOrderId)+"/payments",{headers:{Authorization:authHeader}});
+   const paymentsBody=await paymentsResponse.json().catch(()=>({}));
+   if(!paymentsResponse.ok||!Array.isArray(paymentsBody.items)){
+    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+    return json({status:"checking",checking:true,message:"Razorpay payment status is temporarily unavailable. Do not pay again."},202);
+   }
+   const captured=paymentsBody.items.find((p:any)=>p.status==="captured"&&p.order_id===providerOrderId&&p.currency==="INR"&&Number(p.amount)===Number(order.payment_intent_amount_paise));
+   if(captured){
+    const {error:applyError}=await admin.rpc("apply_razorpay_payment_event",{
+     p_event_id:"status-check:"+captured.id,p_event_type:"payment.captured",p_provider_order_id:providerOrderId,
+     p_provider_payment_id:String(captured.id),p_amount_paise:Number(captured.amount),p_currency:"INR",
+     p_payload:{source:"payment_status_reconciliation",payment_id:captured.id,order_id:providerOrderId}
+    });
+    if(applyError)return json({status:"checking",checking:true,message:"Razorpay confirms payment, and Workly Mart is reconciling the order. Do not pay again."},202);
+    return json({status:"paid",paid:true,order_id:orderId,payment_id:captured.id});
+   }
+   const authorized=paymentsBody.items.find((p:any)=>p.status==="authorized"&&p.order_id===providerOrderId);
+   if(authorized){
+    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+    return json({status:"checking",checking:true,message:"A payment is authorized and still being confirmed. Do not pay again."},202);
+   }
+   const failed=paymentsBody.items.filter((p:any)=>p.status==="failed");
+   if(failed.length>0&&failed.length===paymentsBody.items.length){
+    return json({status:"failed",can_retry:true,order_id:orderId,message:"Razorpay confirms that all payment attempts failed. You can retry on this same order."});
+   }
+   return json({status:"pending",can_retry:paymentsBody.items.length===0,order_id:orderId,message:"No successful payment is confirmed yet. Do not start a new payment order."});
+  }catch(_){
+   await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
+   return json({status:"checking",checking:true,message:"Network status is uncertain. Do not pay again; Workly Mart will check again."},202);
+  }
+ }
  if(path.endsWith("/verify-payment") || new URL(req.url).searchParams.get("action")==="verify-payment"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
@@ -490,7 +552,7 @@ Deno.serve(async(req)=>{
   const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
   if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
-  if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+  if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required. Live-mode payment operations are disabled in this build."},503);
   const expected=await hmac(secret,orderId+"|"+paymentId);
   if(!equal(signature,expected))return json({error:"Invalid Razorpay payment signature"},401);
   const {data:tx,error:txError}=await admin.from("payment_transactions")
@@ -500,7 +562,11 @@ Deno.serve(async(req)=>{
   if(!tx||tx.customer_id!==u.user.id)return json({error:"Payment intent not found for this customer"},404);
   if(tx.status==="captured"){
     if(tx.provider_payment_id!==paymentId)return json({error:"This order already has a different captured payment. Contact Workly Mart support; do not pay again."},409);
-    const {error:reconcileError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id).eq("customer_id",u.user.id);
+    const {error:reconcileError}=await admin.rpc("apply_razorpay_payment_event",{
+      p_event_id:"verify:"+paymentId,p_event_type:"payment.captured",p_provider_order_id:orderId,
+      p_provider_payment_id:paymentId,p_amount_paise:Math.round(Number(tx.amount)*100),p_currency:"INR",
+      p_payload:{source:"server_signature_verification",payment_id:paymentId,order_id:orderId}
+    });
     if(reconcileError)return json({error:"Payment is captured; order confirmation is being reconciled. Do not pay again."},503);
     return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:true});
   }
@@ -513,19 +579,23 @@ Deno.serve(async(req)=>{
   if(payment.order_id!==orderId||payment.currency!=="INR"||Number(payment.amount)!==Math.round(Number(tx.amount)*100))
     return json({error:"Payment order, amount, or currency mismatch"},409);
   if(payment.status!=="captured")return json({verified:false,status:payment.status??"pending",message:"Payment is not captured yet"},409);
-  const now=new Date().toISOString();
-  const {data:updated,error:updateError}=await admin.from("payment_transactions").update({
-    provider_payment_id:paymentId,status:"captured",signature_verified:true,captured_at:payment.created_at?new Date(Number(payment.created_at)*1000).toISOString():now,updated_at:now
-  }).eq("id",tx.id).eq("status",tx.status).is("provider_payment_id",null).select("id").maybeSingle();
-  if(updateError)return json({error:"Payment record update failed"},500);
-  if(!updated){
-    const {data:current}=await admin.from("payment_transactions").select("status,provider_payment_id").eq("id",tx.id).maybeSingle();
-    if(current?.status!=="captured"||current?.provider_payment_id!==paymentId)
-      return json({error:"Another payment verification already settled this order. Do not pay again; contact Workly Mart support if the order is not updated."},409);
+  if(payment.status==="failed"){
+    const {error:failedError}=await admin.rpc("apply_razorpay_payment_event",{
+      p_event_id:"verify-failed:"+paymentId,p_event_type:"payment.failed",p_provider_order_id:orderId,
+      p_provider_payment_id:paymentId,p_amount_paise:Number(payment.amount),p_currency:String(payment.currency),
+      p_payload:{source:"server_payment_status_verification",payment_id:paymentId,order_id:orderId}
+    });
+    if(failedError)return json({error:"Payment failure status is being reconciled. Do not pay again yet."},503);
+    return json({verified:false,status:"failed",can_retry:true,order_id:tx.order_id});
   }
-  const {error:orderError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id).eq("customer_id",u.user.id);
-  if(orderError)return json({error:"Payment is captured; order confirmation is being reconciled. Do not pay again."},503);
-  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:!updated});
+  if(payment.status!=="captured")return json({verified:false,status:payment.status??"pending",message:"Payment is not captured yet. Do not pay again while status is pending."},409);
+  const {data:applied,error:applyError}=await admin.rpc("apply_razorpay_payment_event",{
+    p_event_id:"verify:"+paymentId,p_event_type:"payment.captured",p_provider_order_id:orderId,
+    p_provider_payment_id:paymentId,p_amount_paise:Number(payment.amount),p_currency:String(payment.currency),
+    p_payload:{source:"server_signature_verification",payment_id:paymentId,order_id:orderId}
+  });
+  if(applyError)return json({error:"Payment is captured; order confirmation is being reconciled. Do not pay again."},503);
+  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId,reused:!!applied?.duplicate});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\\s+/i,"");
