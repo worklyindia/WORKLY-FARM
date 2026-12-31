@@ -87,12 +87,16 @@ Deno.serve(async(req)=>{
   if(event.event==="refund.processed" || event.event==="refund.failed"){
    const orphanRefund=event.payload?.refund?.entity;
    if(orphanRefund?.id){
-    const {data:orphan,error:orphanLookupError}=await admin.from("razorpay_orphan_payment_refunds").select("id").eq("provider_refund_id",orphanRefund.id).maybeSingle();
+    const {data:orphan,error:orphanLookupError}=await admin.from("razorpay_orphan_payment_refunds").select("id,workly_order_id").eq("provider_refund_id",orphanRefund.id).maybeSingle();
     if(orphanLookupError)return json({error:"Orphan refund lookup failed"},500);
     if(orphan){
      const orphanStatus=event.event==="refund.processed"?"processed":"failed";
      const {error:orphanUpdateError}=await admin.from("razorpay_orphan_payment_refunds").update({status:orphanStatus,failure_message:orphanRefund.error_description??null,updated_at:new Date().toISOString()}).eq("id",orphan.id);
      if(orphanUpdateError)return json({error:"Orphan refund status update failed"},500);
+     if(orphanStatus==="processed"&&orphan.workly_order_id){
+      const {error:orderRefundError}=await admin.from("orders").update({payment_status:"refunded"}).eq("id",orphan.workly_order_id).eq("status","cancelled");
+      if(orderRefundError)return json({error:"Orphan refund confirmed but cancelled order status update failed"},500);
+     }
      return json({received:true,orphan_refund:true,status:orphanStatus});
     }
    }
@@ -144,9 +148,10 @@ Deno.serve(async(req)=>{
   // or was removed. Treat that as orphaned, but never refund an order that exists.
   let linkedOrderExists=false;
   if(tx){
-   const {data:linkedOrder,error:linkedOrderError}=await admin.from("orders").select("id").eq("id",tx.order_id).maybeSingle();
+   const {data:linkedOrder,error:linkedOrderError}=await admin.from("orders").select("id,status").eq("id",tx.order_id).maybeSingle();
    if(linkedOrderError)return json({error:"Linked order reconciliation lookup failed"},500);
-   linkedOrderExists=!!linkedOrder;
+   // A payment captured after the order was cancelled must be refunded, not re-opened.
+   linkedOrderExists=!!linkedOrder&&String(linkedOrder.status??"").toLowerCase()!=="cancelled";
   }
   if(!tx||!linkedOrderExists){
    // Only auto-refund a captured payment whose Workly order row is confirmed absent.
@@ -154,9 +159,28 @@ Deno.serve(async(req)=>{
    if(event.event!=="payment.captured")return json({received:true,unmatched:true});
    const hintedOrder=String(tx?.order_id??p.notes?.workly_order_id??p.receipt??"");
    if(!/^[0-9a-f-]{36}$/i.test(hintedOrder))return json({received:true,unmatched:true,needs_review:true});
-   const {data:existingOrder,error:orderLookupError}=await admin.from("orders").select("id").eq("id",hintedOrder).maybeSingle();
+   const {data:existingOrder,error:orderLookupError}=await admin.from("orders").select("id,customer_id,total_amount,subtotal,delivery_fee,status").eq("id",hintedOrder).maybeSingle();
    if(orderLookupError)return json({error:"Order reconciliation lookup failed"},500);
-   if(existingOrder)return json({received:true,unmatched:true,order_exists:true,needs_reconciliation:true});
+   if(existingOrder&&String(existingOrder.status??"").toLowerCase()!=="cancelled"){
+    // Recover the rare case where the order row persisted but the payment-intent
+    // insert failed. Match the exact captured amount before recording it as paid.
+    if(tx)return json({received:true,unmatched:true,order_exists:true,needs_reconciliation:true});
+    const expectedAmount=Number(existingOrder.total_amount??(Number(existingOrder.subtotal??0)+Number(existingOrder.delivery_fee??0)));
+    if(!Number.isFinite(expectedAmount)||Math.round(expectedAmount*100)!==Number(p.amount))return json({received:true,order_exists:true,needs_reconciliation:true,reason:"Captured amount does not match order total"});
+    const {error:reconcileInsertError}=await admin.from("payment_transactions").insert({
+     order_id:existingOrder.id,customer_id:existingOrder.customer_id,provider:"razorpay",
+     provider_order_id:p.order_id,provider_payment_id:p.id,amount:expectedAmount,currency:"INR",
+     status:"captured",signature_verified:true,webhook_event_id:eventId,
+     captured_at:new Date().toISOString()
+    });
+    if(reconcileInsertError){
+     const {data:priorTx,error:priorTxError}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
+     if(priorTxError||!priorTx||priorTx.order_id!==existingOrder.id||Math.round(Number(priorTx.amount)*100)!==Number(p.amount))return json({error:"Payment intent reconciliation failed; manual review required"},500);
+    }
+    const {error:reconcileOrderError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",existingOrder.id);
+    if(reconcileOrderError)return json({error:"Payment verified but order reconciliation failed"},500);
+    return json({received:true,order_exists:true,payment_reconciled:true,order_id:existingOrder.id});
+   }
    if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")return json({error:"Invalid captured amount or currency"},400);
    if(tx&&Number(p.amount)!==Math.round(Number(tx.amount)*100))return json({error:"Captured amount does not match the saved payment intent; manual reconciliation required"},409);
    const kid=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
