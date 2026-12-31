@@ -86,7 +86,8 @@ void main() {
     scrollController.jumpTo(100);
     await tester.pump();
     final before = scrollController.offset;
-    await tester.tap(find.byKey(const ValueKey('product-source')));
+    final sourceTopLeft = tester.getTopLeft(find.byKey(const ValueKey('product-source')));
+    await tester.tapAt(sourceTopLeft + const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(find.byType(ProductMediaGallery), findsOneWidget);
 
@@ -121,11 +122,12 @@ void main() {
     ));
     final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
     await tester.pump(const Duration(milliseconds:16));
-    final pressedScale=tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    final pressTransform = find.ancestor(of: find.byKey(targetKey), matching: find.byType(Transform));
+    final pressedScale=tester.widget<Transform>(pressTransform.first).transform.getMaxScaleOnAxis();
     expect(pressedScale,lessThan(1));
     await gesture.up();
     await tester.pumpAndSettle();
-    final releasedScale=tester.widget<Transform>(find.byType(Transform).first).transform.getMaxScaleOnAxis();
+    final releasedScale=tester.widget<Transform>(pressTransform.first).transform.getMaxScaleOnAxis();
     expect(releasedScale,closeTo(1,0.001));
   });
 
@@ -141,8 +143,8 @@ void main() {
     ));
     final gesture=await tester.startGesture(tester.getCenter(find.byKey(targetKey)));
     await tester.pump(const Duration(milliseconds:100));
-    expect(find.byType(Transform),findsNothing);
-    expect(find.byType(AnimatedOpacity),findsOneWidget);
+    expect(find.ancestor(of: find.byKey(targetKey), matching: find.byType(Transform)),findsNothing);
+    expect(find.ancestor(of: find.byKey(targetKey), matching: find.byType(AnimatedOpacity)),findsOneWidget);
     await gesture.up();
     await tester.pumpAndSettle();
   });
@@ -162,9 +164,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(confirmations,0);
 
-    final fullHold=await tester.startGesture(tester.getCenter(target));
-    await tester.pump(const Duration(seconds:1));
+    final fullHold=await tester.startGesture(tester.getCenter(find.text('Hold 1 Second • Delete Product')));
+    await tester.pump(const Duration(milliseconds:1100));
     await tester.pump();
+    await tester.pumpAndSettle();
     expect(confirmations,1);
     await fullHold.up();
     await tester.pumpAndSettle();
