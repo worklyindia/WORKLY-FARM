@@ -740,7 +740,7 @@ Deno.serve(async(req)=>{
  if(String(gateway.status??"")==="paid")
   return json({status:"checking",checking:true,message:"Razorpay reports this order as paid. Payment confirmation is being reconciled; do not pay again."},202);
 
- const paymentResult={razorpay_order_id:String(gateway.id),amount,currency:"INR",receipt:String(gateway.receipt??receipt),provider_status:String(gateway.status??"created")};
+ const paymentResult={razorpay_order_id:String(gateway.id),amount,currency:"INR",receipt:String(gateway.receipt??receipt),provider_status:String(gateway.status??"created"),legacy_reused:!!saved?.legacy_reused};
  const {data:txExisting,error:txLookupError}=await admin.from("payment_transactions")
   .select("id,provider_order_id,status").eq("provider","razorpay").eq("order_id",orderId).in("status",["created","authorized","captured","partially_refunded","refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
  if(txLookupError)return json({error:"Could not verify the saved payment record. Do not pay again."},503);
