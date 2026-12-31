@@ -1,5 +1,6 @@
 import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { detectImage, validateImage } from "./upload-validation.ts";
+import { detectImage, validateImage, isSafePublicImagePath } from "./upload-validation.ts";
+import { ImageMagick, initializeImageMagick, MagickFormat } from "npm:@imagemagick/magick-wasm@0.0.30";
 
 Deno.test("rejects text renamed to jpg", () => {
   assertEquals(detectImage(new TextEncoder().encode("not really a jpeg")), null);
@@ -33,4 +34,35 @@ Deno.test("rejects decompression-sized dimensions", () => {
   png.set([0x49,0x48,0x44,0x52],12);
   png.set([0,0x40,0,0],16); png.set([0,0x40,0,0],20);
   assertThrows(() => validateImage(png), Error, "dimensions are too large");
+});
+
+Deno.test("rejects traversal and arbitrary stored object names", () => {
+  assertEquals(isSafePublicImagePath("../avatar.jpg"), false);
+  assertEquals(isSafePublicImagePath("user/avatar.jpg"), false);
+  assertEquals(isSafePublicImagePath("00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111.jpg"), true);
+});
+
+Deno.test("re-encoding removes a JPEG comment containing script text", async () => {
+  const wasm = await Deno.readFile(new URL("magick.wasm", import.meta.resolve("npm:@imagemagick/magick-wasm@0.0.30")));
+  await initializeImageMagick(wasm);
+  let base: Uint8Array | null = null;
+  await ImageMagick.read("logo:", async (image) => {
+    image.resize(16, 16);
+    await image.write(MagickFormat.Jpeg, (data) => { base = new Uint8Array(data); });
+  });
+  if (!(base instanceof Uint8Array)) throw new Error("Test JPEG could not be generated.");
+  const comment = new TextEncoder().encode("<script>alert('safe-test')</script>");
+  const length = comment.length + 2;
+  const marker = new Uint8Array([0xff, 0xfe, (length >> 8) & 0xff, length & 0xff, ...comment]);
+  const withComment = new Uint8Array(base.length + marker.length);
+  withComment.set(base.slice(0, 2), 0);
+  withComment.set(marker, 2);
+  withComment.set(base.slice(2), 2 + marker.length);
+  let clean: Uint8Array | null = null;
+  await ImageMagick.read(withComment, MagickFormat.Jpeg, async (image) => {
+    await image.write(MagickFormat.Jpeg, (data) => { clean = new Uint8Array(data); });
+  });
+  if (!(clean instanceof Uint8Array)) throw new Error("Sanitized JPEG was not generated.");
+  const text = new TextDecoder().decode(clean);
+  assertEquals(text.includes("<script>alert('safe-test')</script>"), false);
 });
