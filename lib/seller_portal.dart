@@ -838,13 +838,15 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
 }
 
 
+Map<String,dynamic> _walletMap(dynamic v)=>v is Map?Map<String,dynamic>.from(v):<String,dynamic>{};
+
 class SellerWalletPage extends StatefulWidget {
  const SellerWalletPage({super.key,required this.sellerId}); final String sellerId;
  @override State<SellerWalletPage> createState()=>_SellerWalletPageState();
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
  final db=Supabase.instance.client; bool loading=true,busy=false,_refreshing=false; String? error; Timer? _walletRefreshTimer;
- num balance=0,holdBalance=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[];
+ num balance=0,holdBalance=0,pendingOrderSales=0; int pendingOrderCount=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[];
  @override void initState(){super.initState();load();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
  List<Widget> _combinedWalletHistory(){
@@ -870,6 +872,16 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
   holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
+  final pendingRows=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('status,orders(status,order_items(seller_id,quantity,unit_price))').eq('seller_id',widget.sellerId).order('updated_at',ascending:false).limit(200));
+  pendingOrderSales=0;pendingOrderCount=0;
+  for(final row in pendingRows){
+    final order=_walletMap(row['orders']);
+    final status=(order['status']??row['status']??'').toString().toLowerCase();
+    if(status.contains('deliver')||status.contains('cancel')||status.contains('refund')||status.contains('return')||status.contains('fail'))continue;
+    final lines=order['order_items'] is List?order['order_items'] as List:[];
+    final total=lines.where((x)=>_walletMap(x)['seller_id']?.toString()==widget.sellerId).fold<num>(0,(sum,x){final line=_walletMap(x);return sum+((line['quantity'] as num?)??0)*((line['unit_price'] as num?)??0);});
+    if(total>0){pendingOrderSales+=total;pendingOrderCount++;}
+  }
  }catch(e){error=e.toString();}finally{_refreshing=false;if(mounted)setState(()=>loading=false);}}
  Future<void> addBank()async{final h=TextEditingController(),b=TextEditingController(),n=TextEditingController(),i=TextEditingController();try{
   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Add Bank Account'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:h,decoration:const InputDecoration(labelText:'Account Holder Name')),TextField(controller:b,decoration:const InputDecoration(labelText:'Bank Name')),TextField(controller:n,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Account Number')),TextField(controller:i,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'IFSC Code'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save Account'))]));
@@ -893,6 +905,13 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     Text('Hold Balance: ${money(holdBalance)}',style:const TextStyle(color:Colors.orange,fontWeight:FontWeight.w800)),
     const Text('Only Available Balance Can Be Withdrawn. Hold Balance Is Locked Until Settlement.'),
   ]))),
+  Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Pending Order Sales',style:TextStyle(fontWeight:FontWeight.w800)),
+    Text(money(pendingOrderSales),style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900)),
+    Text('$pendingOrderCount Active Order(s) • Not Withdrawable Yet'),
+    const Text('These sales move to Hold Balance after delivery confirmation, then become available after the settlement hold period.'),
+  ]))),
+  const SizedBox(height:10),
   const SizedBox(height:16),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add Bank'))]),
   if(banks.isEmpty)const Text('Add Your Bank Account To Request A Withdrawal.'),
   for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
