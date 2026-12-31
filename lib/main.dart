@@ -2264,6 +2264,44 @@ Future<void> _retryCancellationRefund(BuildContext context, String cancellationR
   }
 }
 
+Future<void> _retryFailedRefundTransaction(BuildContext context, Map<String,dynamic> refund, Future<void> Function() refresh) async {
+  try {
+    final body = <String,dynamic>{'action':'create-refund'};
+    final returnId = refund['return_request_id']?.toString();
+    final orderRefundId = refund['order_refund_request_id']?.toString();
+    final cancellationId = refund['cancellation_request_id']?.toString();
+    if (returnId != null && returnId.isNotEmpty) {
+      final productAmount = (refund['product_amount'] as num?)?.toDouble();
+      if (productAmount == null || productAmount <= 0) throw Exception('Saved product refund calculation is missing; safe retry is blocked.');
+      final returnRow = await Supabase.instance.client.from('return_requests')
+          .select('return_type').eq('id', returnId).single();
+      final returnType = returnRow['return_type']?.toString();
+      if (returnType != 'customer_changed_mind' && returnType != 'seller_fault') {
+        throw Exception('Saved return type is missing; safe retry is blocked.');
+      }
+      body.addAll({'return_request_id':returnId,'amount':productAmount,'return_type':returnType});
+    } else if (orderRefundId != null && orderRefundId.isNotEmpty) {
+      body['order_refund_request_id'] = orderRefundId;
+    } else if (cancellationId != null && cancellationId.isNotEmpty) {
+      body['cancellation_request_id'] = cancellationId;
+    } else {
+      throw Exception('Refund request reference is missing; safe retry is blocked.');
+    }
+    final response = await Supabase.instance.client.functions.invoke('razorpay-payments',body:body);
+    if (response.status < 200 || response.status >= 300) {
+      final details = response.data is Map ? (response.data as Map)['error']?.toString() : null;
+      throw Exception(details ?? 'Razorpay refund retry failed.');
+    }
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content:Text('Refund Retry Submitted. Razorpay Confirmation Is Still Required.')),
+    );
+    await refresh();
+  } catch (e) {
+    await refresh();
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Retry: $e')));
+  }
+}
+
 Future<void> _createReturnRequest(BuildContext context, String orderId) async {
   final reason = TextEditingController();
   final details = TextEditingController();
@@ -2638,7 +2676,7 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
             .select('id,provider,provider_order_id,provider_payment_id,amount,currency,status,created_at,captured_at')
             .eq('order_id', orderId).order('created_at', ascending: false),
         db.from('refund_transactions')
-            .select('id,provider,provider_refund_id,amount,status,failure_message,created_at,updated_at')
+            .select('id,provider,provider_refund_id,amount,status,failure_message,return_request_id,order_refund_request_id,cancellation_request_id,product_amount,created_at,updated_at')
             .eq('order_id', orderId).order('created_at', ascending: false),
         db.from('customer_order_cancellation_requests')
             .select('id,reason,status,admin_note,created_at,reviewed_at')
@@ -2836,6 +2874,11 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
               _line(context,'Refund Reference',refund['provider_refund_id'].toString()),
             if(refund['failure_message']!=null && refund['failure_message'].toString().isNotEmpty)
               _line(context,'Refund Note',refund['failure_message'].toString()),
+            if(refund['status']?.toString().toLowerCase()=='failed')
+              SizedBox(width:double.infinity,child:OutlinedButton.icon(
+                onPressed:financialDetailsLoading?null:()=>_retryFailedRefundTransaction(context,Map<String,dynamic>.from(refund),_loadFinancialDetails),
+                icon:const Icon(Icons.refresh),label:const Text('Retry Razorpay Refund'),
+              )),
           ],
         ] else if(order['status']=='cancelled' && order['payment_method']?.toString().toLowerCase()=='razorpay' && order['payment_status']?.toString().toLowerCase()!='refunded' && !financialDetailsLoading)
           const Text('Refund Transaction Is Not Recorded Yet. Please Check Again Or Contact Workly Mart Support.'),
