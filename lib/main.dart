@@ -866,6 +866,47 @@ String _formatProductPrice(num value) {
   return whole?'₹${value.toStringAsFixed(0)}':'₹${value.toStringAsFixed(2)}';
 }
 
+class _AnimatedNumberText extends StatelessWidget {
+  const _AnimatedNumberText({required this.value,required this.style});
+  final String value;
+  final TextStyle style;
+  @override Widget build(BuildContext context) {
+    final reduce=MediaQuery.of(context).disableAnimations;
+    final fontSize=style.fontSize??14;
+    final chars=value.split('');
+    return Semantics(
+      label:value,
+      child:ExcludeSemantics(
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          for(var i=0;i<chars.length;i++)
+            SizedBox(
+              width:fontSize*.66,
+              height:fontSize*1.35,
+              child:ClipRect(
+                child:AnimatedSwitcher(
+                  duration:Duration(milliseconds:reduce?90:260),
+                  switchInCurve:Curves.easeOutCubic,
+                  switchOutCurve:Curves.easeInCubic,
+                  transitionBuilder:(child,animation)=>reduce
+                    ?FadeTransition(opacity:animation,child:child)
+                    :SlideTransition(
+                      position:Tween<Offset>(begin:const Offset(0,.85),end:Offset.zero).animate(animation),
+                      child:FadeTransition(opacity:animation,child:child),
+                    ),
+                  layoutBuilder:(current,previous)=>Stack(
+                    alignment:Alignment.center,
+                    children:[...previous,current??const SizedBox.shrink()],
+                  ),
+                  child:Text(chars[i],key:ValueKey<String>('$i-${chars[i]}'),textAlign:TextAlign.center,style:style),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _ProductPriceBlock extends StatelessWidget {
   const _ProductPriceBlock({required this.product,required this.compact});
   final FarmProduct product;
@@ -883,9 +924,13 @@ class _ProductPriceBlock extends StatelessWidget {
             opacity:animation,
             child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,0.22),end:Offset.zero).animate(animation),child:child),
           ),
-          child:Text('${_formatProductPrice(finalPrice)} / ${product.unit}',
-            key:ValueKey<String>('${finalPrice.toStringAsFixed(2)}-${product.unit}'),
-            style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A),fontFeatures:const [FontFeature.tabularFigures()])),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            _AnimatedNumberText(
+              value:_formatProductPrice(finalPrice),
+              style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A),fontFeatures:const [FontFeature.tabularFigures()]),
+            ),
+            Text(' / ${product.unit}',style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A))),
+          ]),
         ),
         if(discount>0)Text(_formatProductPrice(product.price),
           style:TextStyle(fontSize:compact?10:13,color:Theme.of(context).colorScheme.onSurfaceVariant,
