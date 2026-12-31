@@ -242,8 +242,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Theme.of(context).dividerColor),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.72)),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .12 : .045), blurRadius: 18, offset: const Offset(0, 7))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(
@@ -325,7 +326,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
               child:Container(
                 decoration:BoxDecoration(
                   borderRadius:BorderRadius.circular(22),
-                  border:Border.all(color:colors.outlineVariant.withOpacity(.72)),
+                  border:Border.all(color:colors.outlineVariant.withOpacity(.58)),
+                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness==Brightness.dark?.10:.035),blurRadius:18,offset:const Offset(0,7))],
                   gradient:LinearGradient(
                     begin:Alignment.topLeft,end:Alignment.bottomRight,
                     colors:[colors.surface,colors.primaryContainer.withOpacity(.22)],
