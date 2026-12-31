@@ -2934,7 +2934,9 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
           if(raw['admin_note']!=null && raw['admin_note'].toString().isNotEmpty)
             _line(context,'Update',raw['admin_note'].toString()),
         ],
-        if(order['status']=='cancelled'&&order['payment_method']?.toString().toLowerCase()=='razorpay'&&order['payment_status']?.toString().toLowerCase()!='refunded'&&cancellations.first is Map)
+        if(order['status']=='cancelled'&&order['payment_method']?.toString().toLowerCase()=='razorpay'
+            && ['paid','captured','completed','success','partially_refunded'].contains(order['payment_status']?.toString().toLowerCase())
+            && cancellations.first is Map)
           SizedBox(width:double.infinity,child:FilledButton.icon(
             onPressed:financialDetailsLoading?null:()=>_retryCancellationRefund(context,(cancellations.first as Map)['id'].toString(),_loadFinancialDetails),
             icon:const Icon(Icons.refresh),label:const Text('Check / Retry Refund'),
