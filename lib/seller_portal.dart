@@ -937,7 +937,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
        boxShadow:[BoxShadow(color:const Color(0xFF174A2E).withOpacity(.22),blurRadius:20,offset:const Offset(0,8))],
       ),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFFBDECC9)),const SizedBox(width:8),const Expanded(child:Text('Available Balance',style:TextStyle(color:Color(0xFFD8F4DF,fontWeight:FontWeight.w700))),),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.white.withOpacity(.13),borderRadius:BorderRadius.circular(30)),child:const Text('WITHDRAWABLE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.5)))]),
+       Row(children:[const Icon(Icons.account_balance_wallet_outlined,color:Color(0xFFBDECC9)),const SizedBox(width:8),const Expanded(child:Text('Available Balance',style:TextStyle(color:Color(0xFFD8F4DF),fontWeight:FontWeight.w700))),),Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:Colors.white.withOpacity(.13),borderRadius:BorderRadius.circular(30)),child:const Text('WITHDRAWABLE',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800,letterSpacing:.5)))]),
        const SizedBox(height:12),
        FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(balance),style:const TextStyle(color:Colors.white,fontSize:34,fontWeight:FontWeight.w900))),
        const SizedBox(height:5),
