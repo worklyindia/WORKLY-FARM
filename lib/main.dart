@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'secure_media_upload.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'dart:math';
@@ -3827,21 +3828,19 @@ class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
   final name=TextEditingController(),phone=TextEditingController();bool loading=true,saving=false,editing=false,uploadingAvatar=false;String? error,avatarUrl,customerCode;
   @override void initState(){super.initState();_load();}
   @override void dispose(){name.dispose();phone.dispose();super.dispose();}
-  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=row?['avatar_url']?.toString();customerCode=row?['customer_code']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
+  Future<void> _load()async{try{final user=Supabase.instance.client.auth.currentUser;if(user==null)throw Exception('Sign in required.');final row=await Supabase.instance.client.from('profiles').select('full_name,phone,avatar_url,customer_code').eq('id',user.id).maybeSingle();name.text=(row?['full_name']??user.userMetadata?['full_name']??'').toString();phone.text=(row?['phone']??'').toString();avatarUrl=await SecureMediaUpload.signedAvatarUrl(row?['avatar_url']?.toString());customerCode=row?['customer_code']?.toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
   Future<void> _pickAvatar()async{
     final user=Supabase.instance.client.auth.currentUser;if(user==null)return;
     try{
       final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,maxHeight:1200);
       if(picked==null)return;
       setState(()=>uploadingAvatar=true);
-      final bytes=await picked.readAsBytes();
-      final ext=picked.name.toLowerCase().endsWith('.png')?'png':picked.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
-      final path='${user.id}/avatar.$ext';
-      final contentType=ext=='png'?'image/png':ext=='webp'?'image/webp':'image/jpeg';
-      await Supabase.instance.client.storage.from('profile-avatars').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:contentType,upsert:true));
-      final url=Supabase.instance.client.storage.from('profile-avatars').getPublicUrl(path);
-      await Supabase.instance.client.from('profiles').update({'avatar_url':'$url?v=${DateTime.now().millisecondsSinceEpoch}','updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);
-      if(mounted)setState(()=>avatarUrl='$url?v=${DateTime.now().millisecondsSinceEpoch}');
+      final uploaded=await SecureMediaUpload.uploadXFile(picked,purpose:'profile-avatar');
+      final path=uploaded['path']?.toString();
+      final signed=uploaded['signedUrl']?.toString();
+      if(path==null||signed==null)throw Exception('Secure photo upload did not return a private link.');
+      await Supabase.instance.client.from('profiles').update({'avatar_url':path,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);
+      if(mounted)setState(()=>avatarUrl=signed);
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Profile photo upload failed: $e')));}
     finally{if(mounted)setState(()=>uploadingAvatar=false);}
   }
