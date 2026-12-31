@@ -444,11 +444,22 @@ Deno.serve(async (req: Request) => {
             };
           }
 
-          const created = await call("/shipments/create/forward-shipment", "POST", payload);
+          // Reuse an already-created Shiprocket shipment on retries. Recreating the
+          // same parcel can create duplicate courier orders and duplicate wallet charges.
+          const { data: existingShipment, error: existingShipmentError } = await db.from("shiprocket_shipments")
+            .select("id,shipment_id,shiprocket_order_id,awb_code,raw_tracking,current_status,pickup_status")
+            .eq("order_id", orderId).eq("seller_id", sellerId)
+            .eq("order_item_id", itemId).eq("unit_index", parcel.unitIndex)
+            .maybeSingle();
+          if (existingShipmentError) throw existingShipmentError;
+          const priorCreate = existingShipment?.raw_tracking?.create;
+          const created = existingShipment?.shipment_id && priorCreate
+            ? priorCreate
+            : await call("/shipments/create/forward-shipment", "POST", payload);
           const shipmentData = created.payload || created.data?.payload || created;
-          const shipmentId = shipmentData.shipment_id;
+          const shipmentId = shipmentData.shipment_id || (existingShipment?.shipment_id ? Number(existingShipment.shipment_id) : null);
           if (!shipmentId) throw new Error(shipmentData.message || "Delivery service did not return a shipment ID.");
-          let awb = String(shipmentData.awb_code || "").trim() || null;
+          let awb = String(existingShipment?.awb_code || shipmentData.awb_code || "").trim() || null;
           let awbAssignment: any = null;
           let awbAssignmentError: string | null = null;
           // Shiprocket's forward-shipment creation can return a shipment ID without an AWB.
@@ -545,11 +556,50 @@ Deno.serve(async (req: Request) => {
     const results = [];
     for (const shipment of shipments) {
       if (action === "request_pickup") {
-        if (!shipment.awb_code || !shipment.shipment_id) {
-          results.push({ id: shipment.id, error: "AWB Is Not Assigned Yet" });
+        if (!shipment.shipment_id) {
+          results.push({ id: shipment.id, error: "Shiprocket shipment ID is missing; pickup cannot be requested." });
           continue;
         }
-        results.push(await schedulePickup(shipment));
+        let pickupReady = shipment;
+        if (!shipment.awb_code) {
+          const savedCourierId = Number(shipment.delivery_charge_breakdown?.courier_id);
+          if (!Number.isSafeInteger(savedCourierId) || savedCourierId <= 0) {
+            results.push({ id: shipment.id, error: "Saved courier selection is missing. Refresh courier rates and create a new booking." });
+            continue;
+          }
+          try {
+            const assignment = await call("/courier/assign/awb", "POST", {
+              shipment_id: Number(shipment.shipment_id),
+              courier_id: savedCourierId,
+              is_return: 0,
+            });
+            const assigned = assignment?.response?.data || assignment?.data || assignment?.payload || {};
+            const assignStatus = Number(assignment?.awb_assign_status ?? assigned?.awb_assign_status);
+            const awb = String(assigned?.awb_code || assignment?.awb_code || "").trim();
+            if (assignStatus !== 1 || !awb) {
+              throw new Error(assignment?.message || assigned?.awb_assign_error || assigned?.message || "Shiprocket did not confirm AWB assignment.");
+            }
+            const { data: saved, error: saveError } = await db.from("shiprocket_shipments").update({
+              awb_code: awb,
+              courier_name: assigned?.courier_name || shipment.courier_name,
+              current_status: "AWB ASSIGNED",
+              raw_tracking: { ...(shipment.raw_tracking || {}), awb_assignment: assignment },
+              updated_at: new Date().toISOString(),
+            }).eq("id", shipment.id).select().single();
+            if (saveError) throw saveError;
+            pickupReady = saved;
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            await db.from("shiprocket_shipments").update({
+              current_status: "AWB ASSIGNMENT FAILED",
+              raw_tracking: { ...(shipment.raw_tracking || {}), awb_assignment_error: message },
+              updated_at: new Date().toISOString(),
+            }).eq("id", shipment.id);
+            results.push({ id: shipment.id, error: "AWB assignment failed: " + message });
+            continue;
+          }
+        }
+        results.push(await schedulePickup(pickupReady));
         continue;
       }
 
