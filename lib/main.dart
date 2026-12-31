@@ -2365,9 +2365,10 @@ Future<String?> _showOrderActionSheet(BuildContext context,{required String titl
 }
 
 Future<void> _createOrderRefundRequest(BuildContext context,Map<String,dynamic> order) async {
- final productPrice=((order['subtotal'] as num?)??0).toDouble();
  final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
- double customerPercent=25;
+ final paidTotal=((order['total_amount'] as num?)??((order['subtotal'] as num?)??0)).toDouble();
+ final productPrice=(paidTotal-deliveryCharge).clamp(0,double.infinity).toDouble();
+ double customerPercent=0;
  try {final cost=await Supabase.instance.client.from('shared_delivery_cost_settings').select('customer_percent,is_enabled').eq('id',1).maybeSingle();if(cost!=null&&cost['is_enabled']==true)customerPercent=((cost['customer_percent'] as num?)??25).toDouble();} catch(_){}
  final refundCharge=deliveryCharge*customerPercent/100;
  final refundAmount=(productPrice+deliveryCharge-refundCharge).clamp(0,double.infinity).toDouble();
@@ -3410,9 +3411,9 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
 
 
 Future<String?> _createCancellationRequest(BuildContext context, Map<String,dynamic> order) async {
- final productPrice=((order['subtotal'] as num?)??0).toDouble();
  final deliveryCharge=((order['delivery_fee'] as num?)??0).toDouble();
- final total=(order['total_amount'] as num?)?.toDouble()??productPrice+deliveryCharge;
+ final total=(order['total_amount'] as num?)?.toDouble()??(((order['subtotal'] as num?)??0).toDouble()+deliveryCharge);
+ final productPrice=(total-deliveryCharge).clamp(0,double.infinity).toDouble();
  final reason=await _showOrderActionSheet(context,title:'Confirm Order Cancellation',actionLabel:'Confirm Cancellation',productPrice:productPrice,deliveryCharge:deliveryCharge,refundCharge:0,refundAmount:total,isRefund:false);
  if(reason==null)return null;
  String? createdRequestId;
