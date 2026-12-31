@@ -2372,15 +2372,7 @@ Future<void> _createCancellationRequest(BuildContext context,String orderId)asyn
   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cancellation Request Submitted For Admin Approval.')));
  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation Request Failed: $e')));}finally{reason.dispose();}
 }
-).hasMatch(pin.text.trim());
-                  if(!valid){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please Complete Name, Valid Mobile, Address, City, State And 6-Digit PIN.')));return;}
-                  Navigator.pop(ctx,{'new':true,'payment':paymentMethod});
-                }else if(selectedId!=null){Navigator.pop(ctx,{'id':selectedId,'payment':paymentMethod});}
-                else{ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select Or Add A Delivery Address.')));}
-              },child:Text(paymentMethod=='cod'?'Continue With COD':'Continue To Payment'))),
-            ]),
-          ));
-          return Container(
+).hasMatch(phone.text.trim())&&line1.text.trim().isNotEmpty&&city.text.trim().isNotEmpty&&state.text.trim().isNotEmpty&&RegExp(r'^[0-9]{6}
           height:availableHeight*0.98,
           decoration:BoxDecoration(
             color:Theme.of(ctx).colorScheme.surface,
