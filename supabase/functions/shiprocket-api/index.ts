@@ -93,12 +93,9 @@ Deno.serve(async (req: Request) => {
       const { data: ownedItem } = await db.from("order_items").select("id").eq("order_id", orderId).eq("seller_id", authorizedSellerId).limit(1).maybeSingle();
       if (!ownedItem) return json({ error: "This order does not belong to your store" }, 403);
     }
-    if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
-      return json({ connected: false, code: "SHIPROCKET_NOT_CONFIGURED", error: "Add Shiprocket API credentials in Supabase Edge Function Secrets." }, 409);
-    }
-
-    const token = await getToken();
+    let token: string | null = null;
     const call = async (path: string, method = "GET", payload?: unknown) => {
+      if (!token) token = await getToken();
       const response = await fetch(base + path, {
         method,
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -181,9 +178,6 @@ Deno.serve(async (req: Request) => {
       .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,payment_status,status,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
-    const orderSplit=order.delivery_quote?.delivery_cost_split||{customer_percent:configuredCustomerPercent,seller_percent:configuredSellerPercent,workly_mart_percent:configuredWorklyMartPercent};
-    const customerPercent=Number(orderSplit.customer_percent),sellerPercent=Number(orderSplit.seller_percent),worklyMartPercent=Number(orderSplit.workly_mart_percent);
-    if(![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("This order has an invalid saved delivery cost split.");
     if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
     if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
     if (action === "cancel_order") {
@@ -205,8 +199,8 @@ Deno.serve(async (req: Request) => {
         const awbs = [...new Set(rows.map((s: any) => String(s.awb_code || "").trim()).filter(Boolean))];
         if (awbs.length) {
           const cancelShipment = await call("/orders/cancel/shipment/awbs", "POST", { awbs });
-          if (Number(cancelShipment?.status) === 400 || cancelShipment?.error_msg) {
-            throw new Error(cancelShipment?.error_msg || "Shiprocket could not cancel the AWB shipment.");
+          if (Number(cancelShipment?.status) === 400) {
+            throw new Error(cancelShipment?.error_msg || cancelShipment?.message || "Shiprocket could not cancel the AWB shipment.");
           }
         }
         const shiprocketOrderIds = [...new Set(rows.map((s: any) => Number(s.shiprocket_order_id)).filter((v: number) => Number.isSafeInteger(v) && v > 0))];
@@ -224,6 +218,9 @@ Deno.serve(async (req: Request) => {
       }
       return json({ connected: true, cancelled: true, shiprocket_orders: rows.length, message: rows.length ? "Shiprocket cancellation requested. Courier confirmation may take time." : "No Shiprocket shipment existed; order can be cancelled." });
     }
+    const orderSplit=order.delivery_quote?.delivery_cost_split||{customer_percent:configuredCustomerPercent,seller_percent:configuredSellerPercent,workly_mart_percent:configuredWorklyMartPercent};
+    const customerPercent=Number(orderSplit.customer_percent),sellerPercent=Number(orderSplit.seller_percent),worklyMartPercent=Number(orderSplit.workly_mart_percent);
+    if(![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("This order has an invalid saved delivery cost split.");
 
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
