@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isUuid } from "../_shared/request-idempotency.ts";
+import { isTestModeKeyId, matchesRazorpayOrder, razorpayReceiptFromKey } from "../_shared/razorpay-idempotency.ts";
 
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-action, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -80,7 +81,7 @@ Deno.serve(async(req)=>{
  const path=new URL(req.url).pathname;
  if(path.endsWith("/webhook")){
   const testKey=Deno.env.get("RAZORPAY_KEY_ID");
-  if(!testKey?.startsWith("rzp_test_"))return json({error:"Test-mode Razorpay key required; live webhook processing is disabled in this build."},503);
+  if(!isTestModeKeyId(testKey))return json({error:"Test-mode Razorpay key required; live webhook processing is disabled in this build."},503);
   const secret=Deno.env.get("RAZORPAY_WEBHOOK_SECRET");if(!secret)return json({error:"Webhook secret not configured"},503);
   const raw=await req.text(),sig=req.headers.get("x-razorpay-signature")??"";
   if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
@@ -483,7 +484,7 @@ Deno.serve(async(req)=>{
   const {data:userData,error:userError}=await caller.auth.getUser(token);
   if(userError||!userData.user)return json({error:"Invalid session"},401);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
-  if(!kid?.startsWith("rzp_test_")||!secret)return json({error:"Test-mode Razorpay credentials are required."},503);
+  if(!isTestModeKeyId(kid)||!secret)return json({error:"Test-mode Razorpay credentials are required."},503);
   let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const orderId=String(input.order_id??""),key=input.idempotency_key;
   if(!/^[0-9a-f-]{36}$/i.test(orderId)||!isUuid(key))return json({error:"Order ID and payment idempotency key are required"},422);
@@ -498,7 +499,7 @@ Deno.serve(async(req)=>{
   const authHeader="Basic "+btoa(kid+":"+secret);
   if(!providerOrderId){
    // Recover a provider order created before the app lost its HTTP response.
-   const receipt="wm_"+String(key).replaceAll("-","").toLowerCase();
+   const receipt=razorpayReceiptFromKey(key);
    try{
     const lookup=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
     const lookupBody=await lookup.json().catch(()=>({}));
@@ -649,7 +650,7 @@ Deno.serve(async(req)=>{
  if(!Number.isSafeInteger(amount)||amount<100)return json({error:"The saved order amount is invalid"},409);
 
  const authHeader="Basic "+btoa(kid+":"+secret);
- const receipt="wm_"+idempotencyKey.replaceAll("-","").toLowerCase();
+ const receipt=razorpayReceiptFromKey(idempotencyKey);
  async function fetchByReceipt():Promise<any|null>{
   const response=await fetch("https://api.razorpay.com/v1/orders?receipt="+encodeURIComponent(receipt)+"&count=1",{headers:{Authorization:authHeader}});
   const data=await response.json().catch(()=>({}));
@@ -699,8 +700,8 @@ Deno.serve(async(req)=>{
   return json({status:"checking",checking:true,message:"Payment order status is being checked with Razorpay. Do not pay again."},202);
  }
 
- if(!gateway?.id||(gateway.receipt!==receipt&&!saved?.legacy_reused))
-  return json({error:"Razorpay returned an order that does not match this payment key. Manual review required; do not pay again."},409);
+ if(!gateway?.id||!matchesRazorpayOrder(gateway,receipt,amount,!!saved?.legacy_reused))
+  return json({error:"Razorpay returned an order that does not match this payment key, amount or currency. Manual review required; do not pay again."},409);
  if(Number(gateway.amount)!==amount||gateway.currency!=="INR")
   return json({error:"Razorpay order amount or currency does not match the saved Workly order. Do not pay again."},409);
  if(String(gateway.status??"")==="paid")
