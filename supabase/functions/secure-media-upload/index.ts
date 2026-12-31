@@ -110,6 +110,8 @@ Deno.serve(async (req) => {
     const outputHolder: { value?: Uint8Array } = {};
     await ImageMagick.read(source, settings, async (image) => {
       if (image.width !== detected.width || image.height !== detected.height) throw new Error("Image dimensions could not be verified.");
+      image.autoOrient();
+      image.strip();
       if (image.width > 2048 || image.height > 2048) {
         if (image.width >= image.height) image.resize(2048, 0);
         else image.resize(0, 2048);
