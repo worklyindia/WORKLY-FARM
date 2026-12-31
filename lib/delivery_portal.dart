@@ -54,6 +54,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   }
 
   Future<void> apply() async {
+    if(saving)return;
     if (name.text.trim().isEmpty || !RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim())) {
       note('Enter your full name and valid 10-digit mobile number.'); return;
     }
