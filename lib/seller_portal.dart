@@ -20,7 +20,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
   final db=Supabase.instance.client;
   Map<String,dynamic>? seller;
   List<Map<String,dynamic>> products=[],orders=[];
-  bool loading=true;
+  bool loading=true,applying=false;
   String? failure;
   @override void initState(){super.initState();load();}
   Future<void> load() async {
@@ -38,6 +38,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     }catch(e){if(mounted)setState(() { loading=false; failure=e.toString(); });}
   }
   Future<void> apply() async {
+    if(applying)return;
     final store=TextEditingController(),owner=TextEditingController(),state=TextEditingController(),district=TextEditingController(),address=TextEditingController();
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Seller application'),
@@ -49,6 +50,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     ));
     if(ok!=true)return;
     if(store.text.trim().isEmpty||owner.text.trim().isEmpty){_note('Store name and owner name are required.');return;}
+    setState(()=>applying=true);
     try{
       await db.rpc('request_seller_reapplication',params:{
         'p_store_name':store.text.trim(),'p_owner_name':owner.text.trim(),'p_state':state.text.trim(),
@@ -56,6 +58,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       });
       _note('Seller application submitted.');await load();
     }catch(e){_note('Application failed: $e');}
+    finally{if(mounted)setState(()=>applying=false);store.dispose();owner.dispose();state.dispose();district.dispose();address.dispose();}
   }
   void _note(String value)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(value)));
   Future<void> open(Widget page)=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>page)).then((_)=>load());
@@ -63,7 +66,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     if(db.auth.currentUser==null)return Scaffold(appBar:AppBar(title:const Text('Seller Centre')),body:const Center(child:Text('Sign in to continue.')));
     if(loading)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:const Center(child:CircularProgressIndicator()));
     if(failure!=null)return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard')),body:Center(child:Text('Could not load seller data: $failure')));
-    if(seller==null)return Scaffold(appBar:AppBar(title:const Text('Become a seller')),body:Center(child:FilledButton.icon(onPressed:apply,icon:const Icon(Icons.storefront),label:const Text('Create seller application'))));
+    if(seller==null)return Scaffold(appBar:AppBar(title:const Text('Become a seller')),body:Center(child:FilledButton.icon(onPressed:applying?null:apply,icon:applying?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.storefront),label:Text(applying?'Submitting...':'Create seller application'))));
     if(seller!['verification_status']!='approved' || seller!['is_suspended']==true){
       final until=seller!['reapply_after']==null?null:DateTime.tryParse(seller!['reapply_after'].toString());
       final locked=seller!['is_suspended']==true && until!=null && until.isAfter(DateTime.now());
@@ -74,7 +77,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         Text(locked?'Seller access removed':'Application ${seller!['verification_status']}',style:const TextStyle(fontWeight:FontWeight.w900)),
         Text(seller!['store_name'].toString()),
         if(locked)Text('You can apply again after ${until.toLocal().toString().split('.').first}'),
-        if(!locked&&!pending)FilledButton(onPressed:apply,child:const Text('Apply again')),
+        if(!locked&&!pending)FilledButton(onPressed:applying?null:apply,child:Text(applying?'Submitting...':'Apply again')),
         if(pending)const Text('Your application is under review. Please wait for admin approval.'),
         OutlinedButton(onPressed:load,child:const Text('Refresh status')),
       ]))));
