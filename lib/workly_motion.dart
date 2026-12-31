@@ -78,6 +78,7 @@ class _WorklyPressableState extends State<WorklyPressable>
         child: widget.child,
         builder: (context, child) {
           final listener=Listener(
+            behavior:HitTestBehavior.opaque,
             onPointerDown:_down,
             onPointerUp:_up,
             onPointerCancel:_up,
