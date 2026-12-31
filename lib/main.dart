@@ -420,7 +420,16 @@ class _ProductImageFallback extends StatelessWidget{
 class _ProductVideoPlayer extends StatefulWidget{const _ProductVideoPlayer({required this.url});final String url;@override State<_ProductVideoPlayer> createState()=>_ProductVideoPlayerState();}
 class _ProductVideoPlayerState extends State<_ProductVideoPlayer>{
  late final VideoPlayerController player=VideoPlayerController.networkUrl(Uri.parse(widget.url));
- @override void initState(){super.initState();player.initialize().then((_){if(mounted)setState((){});});}
+ bool failed=false;
+ @override void initState(){super.initState();_initialize();}
+ Future<void> _initialize() async {
+  try {
+   await player.initialize();
+   if(mounted)setState((){});
+  } catch (_) {
+   if(mounted)setState(()=>failed=true);
+  }
+ }
  @override void dispose(){player.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:failed?const _ProductImageFallback():player.value.isInitialized?Stack(alignment:Alignment.center,children:[AspectRatio(aspectRatio:player.value.aspectRatio,child:VideoPlayer(player)),IconButton(onPressed:(){setState(()=>player.value.isPlaying?player.pause():player.play());},icon:Icon(player.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]):const Center(child:CircularProgressIndicator()));
 }
@@ -647,8 +656,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
         final found=rows.map((r)=>FarmProduct.fromMap(r)).toList();
         final names=<String>{};
         for(final p in found){if(p.name.toLowerCase().contains(term.toLowerCase()))names.add(p.name);}
-        if(mounted&&term==query)setState((){results=found;suggestions=names.take(8).toList();});
-      }else{
+        if(mounted&&term==query)setState((){results=found;suggestions=names.take(8).toList();});      }else{
         final found=widget.products.where((p)=>p.name.toLowerCase().contains(term.toLowerCase())||
           p.category.toLowerCase().contains(term.toLowerCase())||(p.description??'').toLowerCase().contains(term.toLowerCase())).toList();
         if(mounted&&term==query)setState((){results=found;suggestions=found.map((p)=>p.name).toSet().take(8).toList();});
@@ -1297,8 +1305,7 @@ class _CartPageState extends State<_CartPage> {
                 )),
                 const SizedBox(width:12),
                 Expanded(flex:2,child:FilledButton(
-                  onPressed:(){
-                    if(adding){
+                  onPressed:(){                    if(adding){
                       final valid=name.text.trim().isNotEmpty &&
                         RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim()) &&
                         line1.text.trim().isNotEmpty &&
@@ -1947,8 +1954,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                           builder: (context, eventsSnapshot) {
                             if (eventsSnapshot.connectionState == ConnectionState.waiting) {
                               return const Padding(
-                                padding: EdgeInsets.all(WorklySpace.x3),
-                                child: Center(child: CircularProgressIndicator()),
+                                padding: EdgeInsets.all(WorklySpace.x3),                                child: Center(child: CircularProgressIndicator()),
                               );
                             }
                             final events = eventsSnapshot.data ?? [];
@@ -2371,249 +2377,4 @@ Future<void> _createCancellationRequest(BuildContext context,String orderId)asyn
   await Supabase.instance.client.from('customer_order_cancellation_requests').insert({'order_id':orderId,'customer_id':u.id,'reason':reason.text.trim()});
   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cancellation Request Submitted For Admin Approval.')));
  }catch(e){if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cancellation Request Failed: $e')));}finally{reason.dispose();}
-}
-).hasMatch(phone.text.trim())&&line1.text.trim().isNotEmpty&&city.text.trim().isNotEmpty&&state.text.trim().isNotEmpty&&RegExp(r'^[0-9]{6}
-          height:availableHeight*0.98,
-          decoration:BoxDecoration(
-            color:Theme.of(ctx).colorScheme.surface,
-            borderRadius:const BorderRadius.vertical(top:Radius.circular(26)),
-          ),
-          child:Column(children:[
-            const SizedBox(height:10),
-            Container(width:42,height:4,decoration:BoxDecoration(color:Theme.of(ctx).colorScheme.outlineVariant,borderRadius:BorderRadius.circular(8))),
-            Padding(padding:const EdgeInsets.fromLTRB(20,16,12,10),child:Row(children:[
-              Expanded(child:Text('Delivery Address',style:Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900))),
-              IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close),tooltip:'Close'),
-            ])),
-            Expanded(child:SingleChildScrollView(
-              padding:const EdgeInsets.fromLTRB(20,4,20,20),
-              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                if(rows.isNotEmpty&&!adding)...[
-                  const Text('Choose A Saved Address',style:TextStyle(fontWeight:FontWeight.w800,fontSize:16)),
-                  const SizedBox(height:10),
-                  DropdownButtonFormField<String>(
-                    value:selectedId,
-                    isExpanded:true,
-                    decoration:const InputDecoration(
-                      labelText:'Saved Address',
-                      alignLabelWithHint:true,
-                      contentPadding:EdgeInsets.symmetric(horizontal:16,vertical:16),
-                    ),
-                    selectedItemBuilder:(context)=>rows.map((r)=>Align(
-                      alignment:AlignmentDirectional.centerStart,
-                      child:Text(
-                        '${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
-                        maxLines:3,softWrap:true,overflow:TextOverflow.ellipsis,
-                      ),
-                    )).toList(),
-                    items:rows.map((r)=>DropdownMenuItem(
-                      value:r['id'].toString(),
-                      child:Padding(
-                        padding:const EdgeInsets.symmetric(vertical:8),
-                        child:Text(
-                          '${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',
-                          maxLines:4,softWrap:true,overflow:TextOverflow.visible,
-                        ),
-                      ),
-                    )).toList(),
-                    onChanged:(v)=>setDialogState(()=>selectedId=v),
-                  ),
-                  const SizedBox(height:12),
-                  SizedBox(width:double.infinity,child:OutlinedButton.icon(
-                    style:OutlinedButton.styleFrom(minimumSize:const Size.fromHeight(56),padding:const EdgeInsets.symmetric(horizontal:18)),
-                    onPressed:()=>setDialogState(()=>adding=true),
-                    icon:const Icon(Icons.add),
-                    label:const Text('Add Another Address'),
-                  )),
-                ],
-                if(adding)...[
-                  if(rows.isNotEmpty)Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
-                    onPressed:()=>setDialogState(()=>adding=false),
-                    icon:const Icon(Icons.arrow_back),label:const Text('Choose Saved Address'),
-                  )),
-                  TextField(controller:label,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Address Label (Home / Work)')),
-                  const SizedBox(height:10),
-                  TextField(controller:name,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Full Name')),
-                  const SizedBox(height:10),
-                  TextField(controller:phone,scrollPadding:const EdgeInsets.only(bottom:120),keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Mobile Number')),
-                  const SizedBox(height:10),
-                  TextField(controller:line1,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'House / Street / Village')),
-                  const SizedBox(height:10),
-                  TextField(controller:line2,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Area / Address Line 2 (Optional)')),
-                  const SizedBox(height:10),
-                  TextField(controller:landmark,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'Landmark (Optional)')),
-                  const SizedBox(height:10),
-                  TextField(controller:city,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'City')),
-                  const SizedBox(height:10),
-                  TextField(controller:district,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'District')),
-                  const SizedBox(height:10),
-                  TextField(controller:state,scrollPadding:const EdgeInsets.only(bottom:120),decoration:const InputDecoration(labelText:'State')),
-                  const SizedBox(height:10),
-                  TextField(controller:pin,scrollPadding:const EdgeInsets.only(bottom:120),keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'6-Digit PIN Code')),
-                  CheckboxListTile(contentPadding:EdgeInsets.zero,value:makeDefault,onChanged:(v)=>setDialogState(()=>makeDefault=v??false),title:const Text('Save As Default Address')),
-                ],
-                const SizedBox(height:22),
-                const Text('Payment Method',style:TextStyle(fontWeight:FontWeight.w900,fontSize:18)),
-                const SizedBox(height:8),
-                RadioListTile<String>(
-                  contentPadding:EdgeInsets.zero,value:'cod',groupValue:paymentMethod,
-                  onChanged:(v)=>setDialogState(()=>paymentMethod=v!),
-                  title:const Text('Cash On Delivery'),
-                ),
-                RadioListTile<String>(
-                  contentPadding:EdgeInsets.zero,value:'razorpay',groupValue:paymentMethod,
-                  onChanged:(v)=>setDialogState(()=>paymentMethod=v!),
-                  title:const Text('Online Payment • UPI / Cards / Netbanking'),
-                ),
-              ]),
-            )),
-            SafeArea(top:false,child:Padding(
-              padding:const EdgeInsets.fromLTRB(20,10,20,14),
-              child:Row(children:[
-                Expanded(child:OutlinedButton(
-                  onPressed:()=>Navigator.pop(ctx),
-                  child:const Text('Cancel'),
-                )),
-                const SizedBox(width:12),
-                Expanded(flex:2,child:FilledButton(
-                  onPressed:(){
-                    if(adding){
-                      final valid=name.text.trim().isNotEmpty&&RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim())&&line1.text.trim().isNotEmpty&&city.text.trim().isNotEmpty&&state.text.trim().isNotEmpty&&RegExp(r'^[0-9]{6}$').hasMatch(pin.text.trim());
-                      if(!valid){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please Complete Name, Valid Mobile, Address, City, State And 6-Digit PIN.')));return;}
-                      Navigator.pop(ctx,{'new':true,'payment':paymentMethod});
-                    }else if(selectedId!=null){
-                      Navigator.pop(ctx,{'id':selectedId,'payment':paymentMethod});
-                    }else{
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Select Or Add A Delivery Address.')));
-                    }
-                  },
-                  child:Text(paymentMethod=='cod'?'Continue With COD':'Continue To Payment'),
-                )),
-              ]),
-            )),
-          ]),
-        );}),
-      );
-      if(result==null)return; Map<String,dynamic> addressData;
-      if(result['new']==true){
-        if(makeDefault)await db.from('customer_addresses').update({'is_default':false}).eq('user_id',user.id);
-        final inserted=await db.from('customer_addresses').insert({'user_id':user.id,'label':label.text.trim().isEmpty?'Home':label.text.trim(),'recipient_name':name.text.trim(),'phone':phone.text.trim(),'address_line1':line1.text.trim(),'address_line2':line2.text.trim(),'landmark':landmark.text.trim(),'city':city.text.trim(),'district':district.text.trim(),'state':state.text.trim(),'pincode':pin.text.trim(),'is_default':makeDefault}).select().single();
-        addressData=Map<String,dynamic>.from(inserted);
-      }else{addressData=rows.firstWhere((r)=>r['id'].toString()==result['id']);}
-      final snapshot={'name':addressData['recipient_name'],'phone':addressData['phone'],'address':[addressData['address_line1'],addressData['address_line2'],addressData['landmark']].where((v)=>v!=null&&v.toString().trim().isNotEmpty).join(', '),'city':addressData['city'],'district':addressData['district']??addressData['city'],'state':addressData['state'],'pincode':addressData['pincode']};
-      final session=db.auth.currentSession;if(session==null)throw Exception('Sign in again before checking delivery rates.');
-      final rateResponse=await http.post(Uri.parse('$supabaseUrl/functions/v1/shiprocket-rate-quote'),headers:{'Authorization':'Bearer ${session.accessToken}','apikey':supabasePublishableKey,'Content-Type':'application/json'},body:jsonEncode({'delivery_pincode':snapshot['pincode'],'payment_method':result['payment']}));
-      final rateBody=jsonDecode(rateResponse.body) as Map<String,dynamic>;
-      if(rateResponse.statusCode<200||rateResponse.statusCode>=300)throw Exception(rateBody['error']?.toString()??'Could not calculate delivery charge.');
-      final customerFee=(rateBody['customer_delivery_fee'] as num? ?? 0).toDouble();
-      final sellerFee=(rateBody['seller_delivery_estimate'] as num? ?? 0).toDouble();
-      final rates=rateBody['rates'] is List?rateBody['rates'] as List:[];
-      final subtotal=rows.fold<double>(0,(sum,row){final p=row['products'] is Map?row['products'] as Map:{};return sum+(((p['price'] as num? ?? 0)*(row['quantity'] as num? ?? 0)).toDouble());});
-      final accepted=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Delivery Charges'),content:SizedBox(width:420,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        for(final item in rates)if(item is Map)Padding(padding:const EdgeInsets.only(bottom:9),child:Text('${item['store_name']??'Seller'} • ${item['delivery_payer']=='customer'?'Customer Pays':'Seller Pays'}\n₹${((item['estimated_charge'] as num?)??0).toStringAsFixed(2)} • ${item['courier']??'Delivery Partner'}',style:const TextStyle(fontSize:13))),
-        const Divider(),Text('Items Subtotal: ₹${subtotal.toStringAsFixed(2)}'),
-        Text('Delivery Charge: ₹${customerFee.toStringAsFixed(2)}'),
-        if(sellerFee>0)Text('Seller-Paid Delivery (Not Added To Your Bill): ₹${sellerFee.toStringAsFixed(2)}'),
-        const SizedBox(height:8),Text('You Pay: ₹${(subtotal+customerFee).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-        const SizedBox(height:6),const Text('Rates Are Estimated And Valid For 10 Minutes.',style:TextStyle(fontSize:11)),
-      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(result['payment']=='cod'?'Place COD Order • ₹${(subtotal+customerFee).toStringAsFixed(2)}':'Pay ₹${(subtotal+customerFee).toStringAsFixed(2)}'))]));
-      if(accepted!=true)return;
-      final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
-      _refresh();
-      if(result['payment']=='cod'){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('COD order placed: $orderId')));}else{await _startRazorpayPayment(orderId.toString(),addressData['phone'].toString());}
-    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Checkout failed: $e')));}
-    finally{for(final c in [label,name,phone,line1,line2,landmark,city,district,state,pin]){c.dispose();}}
-  }
-  Future<void> _startRazorpayPayment(String orderId, String phone) async {
-    final user = Supabase.instance.client.auth.currentUser;
-    final session = Supabase.instance.client.auth.currentSession;
-    if (user == null || session == null) throw Exception('Sign in again before payment.');
-    final response = await http.post(
-      Uri.parse('$supabaseUrl/functions/v1/razorpay-payments/create-order'),
-      headers: {
-        'Authorization': 'Bearer ${session.accessToken}',
-        'apikey': supabasePublishableKey,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'order_id': orderId}),
-    );
-    final payload = jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(payload['error']?.toString() ?? 'Could not start online payment.');
-    }
-    _razorpay.open({
-      'key': payload['key_id'],
-      'amount': payload['amount'],
-      'currency': payload['currency'] ?? 'INR',
-      'order_id': payload['razorpay_order_id'],
-      'name': 'Workly Mart',
-      'description': 'Farm marketplace order',
-      'prefill': {'contact': phone, 'email': user.email ?? ''},
-      'notes': {'workly_order_id': orderId},
-      'theme': {'color': '#176B3A'},
-    });
-  }
-  @override
-  Widget build(BuildContext context) {
-    if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) {
-      return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-        body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'));
-    }
-    return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please Try Again Later.');
-        final rows = snap.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
-        num total = 0;
-        for (final row in rows) {
-          final p = row['products'];
-          if (p is Map) total += ((p['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
-        }
-        return Column(children: [
-          Expanded(child: ListView.separated(
-            padding: const EdgeInsets.all(WorklySpace.x4), itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-              final q = (row['quantity'] as num?) ?? 1;
-              return Card(elevation:0,clipBehavior:Clip.antiAlias,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),
-                  side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),
-                child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:SizedBox(width:88,height:92,
-                    child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
-                      ?WorklyNetworkImage(url:(p['image_paths'] as List).first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:WorklyRadius.control)
-                      :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
-                        child:const Icon(Icons.shopping_bag_outlined,size:30)))),
-                  const SizedBox(width:12),
-                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,
-                      style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-                    const SizedBox(height:5),
-                    Text('₹${p['price']??0} / ${p['unit']??'unit'}',
-                      style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-                    const SizedBox(height:8),
-                    Row(children:[
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q-1),
-                        icon:const Icon(Icons.remove_circle_outline)),
-                      Text(q.toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q+1),
-                        icon:const Icon(Icons.add_circle_outline)),
-                    ]),
-                  ])),
-                ])));
-            },
-          )),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            ])),
-            FilledButton(onPressed: _checkout, child: const Text('Checkout')),
-          ]))),
-        ]);
-      }),
-    );
-  }
 }
