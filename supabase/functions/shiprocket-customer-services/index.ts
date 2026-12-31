@@ -141,6 +141,14 @@ Deno.serve(async (req: Request) => {
       if (orderError) throw orderError;
       if (!order) return json({ error: "Order not found for this customer." }, 404);
       if (String(order.status).toLowerCase() !== "delivered") return json({ error: "Reverse pickup is available only after the order is delivered." }, 409);
+      const { data: deliveredShipments, error: deliveredLookupError } = await db.from("shiprocket_shipments")
+        .select("delivered_at").eq("order_id", orderId).not("delivered_at", "is", null)
+        .order("delivered_at", { ascending: false }).limit(1);
+      if (deliveredLookupError) throw deliveredLookupError;
+      const deliveredAt = deliveredShipments?.[0]?.delivered_at ? Date.parse(String(deliveredShipments[0].delivered_at)) : NaN;
+      if (!Number.isFinite(deliveredAt) || Date.now() > deliveredAt + 24 * 60 * 60 * 1000) {
+        return json({ error: "The 24-hour return window has expired or delivery time is not verified." }, 409);
+      }
       const { data: existing, error: existingError } = await db.from("shiprocket_returns")
         .select("*").eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
       if (existingError) throw existingError;
