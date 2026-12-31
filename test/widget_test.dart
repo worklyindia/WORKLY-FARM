@@ -177,13 +177,16 @@ void main() {
     await tester.pump(const Duration(milliseconds:900));
     await tester.pump();
     await fullHold.up();
-    // The success state is a check icon; avoid pumpAndSettle while an async
-    // action may briefly display its indeterminate progress indicator.
-    await tester.pump(const Duration(milliseconds:50));
-    await tester.pump();
-    expect(confirmations,1);
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    // Wait for the async action's terminal state with a bounded frame loop;
+    // pumpAndSettle is unsuitable while the pending state has an indeterminate spinner.
+    for (var frame = 0;
+        frame < 20 && find.byIcon(Icons.check_rounded).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(confirmations, 1);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
   });
 
   testWidgets('Workly Mart home remains usable with larger text', (tester) async {
