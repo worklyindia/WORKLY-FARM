@@ -2,10 +2,6 @@
 -- so reconciliation can detect it instead of losing the event to a partial unique index.
 drop index if exists public.payment_transactions_one_razorpay_intent_per_order;
 
-create unique index if not exists payment_transactions_razorpay_provider_order_unique
-  on public.payment_transactions(provider,provider_order_id)
-  where provider='razorpay' and provider_order_id is not null;
-
 create or replace function public.apply_razorpay_payment_event(
   p_event_id text,
   p_event_type text,
