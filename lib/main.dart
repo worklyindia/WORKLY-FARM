@@ -946,7 +946,7 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
     final previous=favorite;
     final next=!previous;
     // Optimistic UI: the heart responds before the network round-trip.
-    setState(()=>favorite=next);
+    setState(()=>{favorite=next;saving=true;});
     try{
       final db=Supabase.instance.client;
       if(next){
@@ -961,6 +961,8 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
         setState(()=>favorite=previous);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Wishlist Update Failed. Please Try Again.')));
       }
+    }finally{
+      if(mounted)setState(()=>saving=false);
     }
   }
   @override Widget build(BuildContext context)=>IconButton(
@@ -968,7 +970,7 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
     visualDensity:VisualDensity.compact,
     padding:const EdgeInsets.all(5),
     constraints:const BoxConstraints(minWidth:44,minHeight:44),
-    onPressed:loading?_toggle:_toggle,
+    onPressed:loading||saving?null:_toggle,
     icon:AnimatedScale(
       scale:favorite?1.08:1.0,
       duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:180),
