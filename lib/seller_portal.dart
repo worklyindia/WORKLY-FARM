@@ -279,7 +279,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       Stack(children:[
         GestureDetector(onTap:()=>replacePhoto(index),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:photo.url!=null?Image.network(photo.url!,width:112,height:104,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:112,height:104,color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image))):Image.file(File(photo.file!.path),width:112,height:104,fit:BoxFit.cover))),
         Positioned(left:5,top:5,child:CircleAvatar(radius:13,backgroundColor:Colors.black87,child:Text('${index+1}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)))),
-        Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:const Icon(Icons.delete,color:Theme.of(context).colorScheme.error),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
+        Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:Icon(Icons.delete,color:Theme.of(context).colorScheme.error),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
       ]),
 
     ]));
@@ -445,8 +445,8 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
             leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),
             title:Text(p['name'].toString()),subtitle:Text('${p['seller_profiles'] is Map?p['seller_profiles']['store_name']??'Seller':'Seller'} • $cat • ₹${p['price']} / ${p['unit']}'),
             trailing:Wrap(children:[
-              IconButton(onPressed:()async{await db.from('products').update({'status':'active'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.check_circle,color:Colors.green)),
-              IconButton(onPressed:()async{await db.from('products').update({'status':'rejected'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:const Icon(Icons.cancel,color:Colors.red)),
+              IconButton(onPressed:()async{await db.from('products').update({'status':'active'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:Icon(Icons.check_circle,color:Theme.of(context).colorScheme.primary)),
+              IconButton(onPressed:()async{await db.from('products').update({'status':'rejected'}).eq('id',p['id']);if(mounted)setState(refresh);},icon:Icon(Icons.cancel,color:Theme.of(context).colorScheme.error)),
             ]),
           ));}),
         ]),
@@ -543,7 +543,7 @@ class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
       title:Text(c['name'].toString()),subtitle:Text('Slug: ${c['slug']} • ${c['is_active']==true?'Active':'Hidden'}'),
       trailing:Wrap(children:[
         IconButton(onPressed:()=>edit(category:c),icon:const Icon(Icons.edit_outlined)),
-        IconButton(onPressed:()async{final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete category?'),content:Text('Remove ${c['name']} from the marketplace categories?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok==true){try{await db.from('categories').delete().eq('id',c['id']);widget.onChanged();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}}},icon:const Icon(Icons.delete_outline,color:Colors.red)),
+        IconButton(onPressed:()async{final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete category?'),content:Text('Remove ${c['name']} from the marketplace categories?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok==true){try{await db.from('categories').delete().eq('id',c['id']);widget.onChanged();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}}},icon:Icon(Icons.delete_outline,color:Theme.of(context).colorScheme.error)),
       ]),
     ));}),
   ]);
@@ -579,7 +579,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
     final products=productRows;
     final logo=widget.seller['logo_url']?.toString()??'';
     final profile=widget.seller['profiles'] is Map?widget.seller['profiles'] as Map:<String,dynamic>{};
-    return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:const Icon(Icons.person_remove_alt_1,color:Colors.red))]),
+    return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:Icon(Icons.person_remove_alt_1,color:Theme.of(context).colorScheme.error))]),
       body:ListView(padding:const EdgeInsets.all(16),children:[
         Card(child:ListTile(leading:CircleAvatar(radius:32,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(widget.seller['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${widget.seller['owner_name']} • ${profile['phone']??'No phone'} • ${widget.seller['district']}, ${widget.seller['state']}'))),
         Text('Seller status: ${widget.seller['is_suspended']==true?'Removed':'${widget.seller['verification_status']}'}'),
@@ -644,7 +644,7 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
           title:Text(display,style:const TextStyle(fontWeight:FontWeight.w800)),
           subtitle:Text('$email\n${u['phone']??'No phone'} • $providers\nJoined: $created',maxLines:3,overflow:TextOverflow.ellipsis),
           isThreeLine:true,
-          trailing:Icon(u['banned_until']==null?Icons.verified_user_outlined:Icons.block,color:u['banned_until']==null?Colors.green:Colors.red),
+          trailing:Icon(u['banned_until']==null?Icons.verified_user_outlined:Icons.block,color:u['banned_until']==null?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.error),
         ));
       })),
     ]);
@@ -716,7 +716,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
         ),
       ]))),
       const SizedBox(height:10),
-      Text('Hold Balance: ${_money(holdBalance)}',style:const TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.tertiary)),
+      Text('Hold Balance: ${_money(holdBalance)}',style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.tertiary)),
       const SizedBox(height:18),
       const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
@@ -725,7 +725,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
         final credit=tx['transaction_type']=='credit';
         final order=(tx['order_id']??'').toString();
         return Card(child:ListTile(
-          leading:CircleAvatar(backgroundColor:credit?Colors.green.withOpacity(.12):Colors.red.withOpacity(.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?WorklyColors.lightSuccess:Theme.of(context).colorScheme.error)),
+          leading:CircleAvatar(backgroundColor:(credit?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.error).withValues(alpha:.12),child:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.error)),
           title:Text(tx['description']?.toString()??(credit?'Product Sale Credit':'Delivery Charge'),style:const TextStyle(fontWeight:FontWeight.w800)),
           subtitle:Text('Order #${order.length>8?order.substring(0,8):order}\n${_ist(tx['created_at'])}',style:const TextStyle(fontSize:11)),
           isThreeLine:true,
