@@ -107,7 +107,7 @@ Deno.serve(async (req) => {
     await initMagick();
     const inputFormat = detected.format === "jpeg" ? MagickFormat.Jpeg : detected.format === "png" ? MagickFormat.Png : MagickFormat.WebP;
     const settings = new MagickReadSettings({ format: inputFormat });
-    let output: Uint8Array | null = null;
+    const outputHolder: { value?: Uint8Array } = {};
     await ImageMagick.read(source, settings, async (image) => {
       if (image.width !== detected.width || image.height !== detected.height) throw new Error("Image dimensions could not be verified.");
       if (image.width > 2048 || image.height > 2048) {
@@ -115,9 +115,10 @@ Deno.serve(async (req) => {
         else image.resize(0, 2048);
       }
       image.quality = 86;
-      await image.write(MagickFormat.Jpeg, (data) => { output = new Uint8Array(data); });
+      await image.write(MagickFormat.Jpeg, (data) => { outputHolder.value = new Uint8Array(data); });
     });
-    if (!(output instanceof Uint8Array) || output.length < 4 || output.length > 8 * 1024 * 1024 || output[0] !== 0xff || output[1] !== 0xd8) {
+    const output = outputHolder.value;
+    if (!output || output.length < 4 || output.length > 8 * 1024 * 1024 || output[0] !== 0xff || output[1] !== 0xd8) {
       return json({ error: "The photo could not be safely converted. Please choose another photo." }, 422);
     }
 
