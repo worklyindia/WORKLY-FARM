@@ -125,3 +125,11 @@ $patch$;
 
 revoke all on function public.hold_seller_wallet_on_carrier_handover(uuid) from public,anon,authenticated;
 grant execute on function public.hold_seller_wallet_on_carrier_handover(uuid) to service_role;
+
+
+-- Allow the explicit in-transit state while preventing early release.
+alter table public.seller_wallet_holds
+  drop constraint if exists seller_wallet_holds_status_check;
+alter table public.seller_wallet_holds
+  add constraint seller_wallet_holds_status_check
+  check (status = any (array['in_transit','held','refund_requested','released','refunded']::text[]));
