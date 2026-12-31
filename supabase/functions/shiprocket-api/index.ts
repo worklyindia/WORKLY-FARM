@@ -453,8 +453,8 @@ Deno.serve(async (req: Request) => {
             .maybeSingle();
           if (existingShipmentError) throw existingShipmentError;
           const priorCreate = existingShipment?.raw_tracking?.create;
-          const created = existingShipment?.shipment_id && priorCreate
-            ? priorCreate
+          const created = existingShipment?.shipment_id
+            ? (priorCreate || {})
             : await call("/shipments/create/forward-shipment", "POST", payload);
           const shipmentData = created.payload || created.data?.payload || created;
           const shipmentId = shipmentData.shipment_id || (existingShipment?.shipment_id ? Number(existingShipment.shipment_id) : null);
