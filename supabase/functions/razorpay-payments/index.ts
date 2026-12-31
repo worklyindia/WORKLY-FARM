@@ -144,7 +144,7 @@ Deno.serve(async(req)=>{
   }
   const p=event.payload?.payment?.entity;
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
-  const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
+  const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount,status,provider_payment_id").eq("provider_order_id",p.order_id).maybeSingle();
   if(error)return json({error:"Payment lookup failed"},500);
   // A payment intent can exist even if its linked Workly order row failed to persist
   // or was removed. Treat that as orphaned, but never refund an order that exists.
@@ -219,6 +219,10 @@ Deno.serve(async(req)=>{
    const {error:oe}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id);
    if(oe)return json({error:"Order payment update failed"},500);
   }else if(event.event==="payment.failed"){
+   // Webhook deliveries can arrive out of order. A delayed failure from an
+   // earlier checkout attempt must never downgrade an already captured payment.
+   if(["captured","partially_refunded","refunded"].includes(String(tx.status??"").toLowerCase()))
+    return json({received:true,ignored:true,reason:"Captured payment status is immutable to delayed failure events"});
    const {error:fe}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
    if(fe)return json({error:"Payment failure update failed"},500);
   }
