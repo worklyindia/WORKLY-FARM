@@ -272,6 +272,7 @@ Deno.serve(async(req)=>{
    deliveryRefundAmount=refundDelivery?deliveryFee:0;
    const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
    if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
+   if(Math.abs(Number(sharedCost.customer_percent)+Number(sharedCost.seller_percent)+Number(sharedCost.workly_mart_percent)-100)>0.001)return json({error:"Shared Cost percentages must total exactly 100%"},503);
    if(verifiedRows.length>0)
      reversePickupDeduction=Math.round(actualReverseCharge*Number(sharedCost.customer_percent)/100*100)/100;
    const sellerReverseShare=Math.round(actualReverseCharge*Number(sharedCost.seller_percent)/100*100)/100;
@@ -304,6 +305,7 @@ Deno.serve(async(req)=>{
    const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.reverse_charge)||0),0);
    const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
    if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
+   if(Math.abs(Number(sharedCost.customer_percent)+Number(sharedCost.seller_percent)+Number(sharedCost.workly_mart_percent)-100)>0.001)return json({error:"Shared Cost percentages must total exactly 100%"},503);
    const originalDeliveryFee=Math.max(0,Number(ord.delivery_fee??0));
    const paidOrderTotal=Math.max(0,Number(ord.total_amount??(Number(ord.subtotal??0)+originalDeliveryFee)));
    productAmount=Math.max(0,Math.round((paidOrderTotal-originalDeliveryFee)*100)/100);

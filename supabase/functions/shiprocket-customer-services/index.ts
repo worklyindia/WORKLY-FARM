@@ -174,6 +174,9 @@ Deno.serve(async (req: Request) => {
       if (sharedCostError || !sharedCost?.is_enabled || refundSettingsError || !refundSettings?.is_enabled) {
         return json({ error: "Admin Refund / Shared Cost Settings Are Unavailable." }, 503);
       }
+      if (Math.abs(Number(sharedCost.customer_percent)+Number(sharedCost.seller_percent)+Number(sharedCost.workly_mart_percent)-100)>0.001) {
+        return json({ error: "Admin Shared Cost Percentages Must Total Exactly 100%." }, 503);
+      }
       const { data: priorReverseRows, error: priorReverseError } = await db.from("shiprocket_return_shipments")
         .select("seller_id,reverse_charge").eq("order_id",orderId).not("reverse_charge","is",null);
       if (priorReverseError) throw priorReverseError;
