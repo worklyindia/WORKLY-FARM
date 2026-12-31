@@ -20,3 +20,8 @@ export function matchesRazorpayOrder(
     Number(order.amount) === amountPaise &&
     order.currency === "INR";
 }
+
+export function mayCreateRazorpayOrder(claim: unknown): boolean {
+  return !!claim && typeof claim === "object" &&
+    (claim as Record<string, unknown>).create_allowed === true;
+}
