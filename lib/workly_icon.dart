@@ -19,7 +19,7 @@ class WorklyIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Icon(
         data,
-        size: size,
+        size: selected ? size + 1 : size,
         color: color,
         semanticLabel: null,
       );
