@@ -80,7 +80,7 @@ class _WorklyPressableState extends State<WorklyPressable>
           );
           if(MediaQuery.of(context).disableAnimations){
             return AnimatedOpacity(
-              opacity:_reducedPressed?.88:1,
+              opacity:_reducedPressed ? 0.88 : 1.0,
               duration:WorklyMotion.reducedMotionFade,
               curve:Curves.easeOut,
               child:listener,
