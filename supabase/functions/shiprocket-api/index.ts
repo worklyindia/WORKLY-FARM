@@ -197,7 +197,7 @@ Deno.serve(async (req: Request) => {
       const rows = cancellationShipments || [];
       const handedOver = rows.some((s: any) => {
         const status = String(s.current_status || "").toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
-        return /picked\\s*up|out for pickup|in transit|out for delivery|delivered|shipment collected/.test(status)
+        return /picked\s*up|out for pickup|in transit|out for delivery|delivered|shipment collected/.test(status)
           || ["picked_up", "completed"].includes(String(s.pickup_status || "").toLowerCase());
       });
       if (handedOver) return json({ error: "The parcel has been handed to the courier. Customer cancellation is no longer available." }, 409);
