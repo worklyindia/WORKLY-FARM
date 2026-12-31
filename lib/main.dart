@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -140,7 +141,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
         child: Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(WorklySpace.x5),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(26),
             boxShadow: [BoxShadow(color: const Color(0xFF176B3A).withOpacity(.20), blurRadius: 22, offset: const Offset(0, 10))],
@@ -199,7 +200,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
         Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:WorklySpace.x4,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
     SliverPadding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       sliver: SliverGrid(
@@ -524,7 +525,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             final assignment=assignments.isNotEmpty&&assignments.first is Map?assignments.first as Map:null;
             final partner=assignment?['delivery_partner_profiles'] is Map?assignment!['delivery_partner_profiles'] as Map:<String,dynamic>{};
             final deliveryStatus=(assignment?['status']??order['status']??'order placed').toString().replaceAll('_',' ');
-            return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            return Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text('Order #${order['id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
               const SizedBox(height:5),
               Text('Current status: ${deliveryStatus.toUpperCase()}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700)),
@@ -551,7 +552,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           }),
         ],
         const Divider(height:32),Row(children:[const Expanded(child:Text('Customer reviews',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),Text(reviews.length.toString()+' reviews',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))]),
-        if(loading)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
+        if(loading)const Padding(padding:EdgeInsets.all(WorklySpace.x4),child:Center(child:CircularProgressIndicator())),
         if(!loading&&reviews.isEmpty)const Padding(padding:EdgeInsets.symmetric(vertical:14),child:Text('No reviews yet. Be the first verified buyer to share feedback.')),
         ...reviews.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const CircleAvatar(child:Icon(Icons.person_outline)),
           title:const Text('Verified customer'),subtitle:Text(r['review_text']?.toString()??''),
@@ -778,12 +779,12 @@ class _ProductCartButtonState extends State<_ProductCartButton> {
     }finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context){
-    if(loading)return const SizedBox(height:32,child:Center(child:SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2))));
+    if(loading)return const SizedBox(height:WorklySpace.x8,child:Center(child:SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2))));
     if(quantity==0)return SizedBox(width:double.infinity,height:32,child:OutlinedButton(
       onPressed:busy?null:()=>_change(1),
       style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFF176B3A),side:const BorderSide(color:Color(0xFFB7D3B8)),padding:EdgeInsets.zero),
       child:Text(busy?'Adding...':'Add To Cart',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w800))));
-    return SizedBox(height:32,child:Row(children:[
+    return SizedBox(height:WorklySpace.x8,child:Row(children:[
       Expanded(child:IconButton(onPressed:busy?null:()=>_change(-1),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,
         icon:const Icon(Icons.remove_circle_outline,size:20))),
       Text(quantity.toString(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900)),
@@ -1186,7 +1187,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
   }
 
   Widget _categoriesPage() => ListView(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(WorklySpace.x4),
     children: categories.where((item) => item != 'All').map((item) => Card(
       child: ListTile(
         leading: CircleAvatar(backgroundColor: const Color(0xFFE8F2E8), child: Text(_emojiFor(item))),
@@ -1468,7 +1469,7 @@ class _CartPageState extends State<_CartPage> {
         }
         return Column(children: [
           Expanded(child: ListView.separated(
-            padding: const EdgeInsets.all(16), itemCount: rows.length,
+            padding: const EdgeInsets.all(WorklySpace.x4), itemCount: rows.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
               final row = rows[i];
@@ -1504,7 +1505,7 @@ class _CartPageState extends State<_CartPage> {
                 ])));
             },
           )),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
+          SafeArea(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             ])),
@@ -1631,7 +1632,7 @@ class _AuthSheetState extends State<_AuthSheet> {
         const SizedBox(height: 16),
         FilledButton(
           onPressed: busy ? null : submit,
-          child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(registering ? 'Create account' : 'Sign in'),
+          child: busy ? const SizedBox(width: WorklySpace.x5, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(registering ? 'Create account' : 'Sign in'),
         ),
         TextButton(
           onPressed: busy ? null : () => setState(() => registering = !registering),
@@ -1871,7 +1872,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
             return const Center(child: Text('Delivery Shipment Has Not Been Created Yet.'));
           }
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(WorklySpace.x4),
             children: [
               Text(
                 shipments.length > 1 ? 'Seller-wise parcel tracking' : 'Parcel tracking',
@@ -1884,7 +1885,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                 Card(
                   margin: const EdgeInsets.only(bottom: 16),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(WorklySpace.x4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1912,7 +1913,7 @@ class _ShiprocketTrackingPage extends StatelessWidget {
                           builder: (context, eventsSnapshot) {
                             if (eventsSnapshot.connectionState == ConnectionState.waiting) {
                               return const Padding(
-                                padding: EdgeInsets.all(12),
+                                padding: EdgeInsets.all(WorklySpace.x3),
                                 child: Center(child: CircularProgressIndicator()),
                               );
                             }
@@ -1960,7 +1961,7 @@ class _AccountPage extends StatelessWidget {
   final VoidCallback onOrdersTap;
   @override Widget build(BuildContext context) {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
-    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x6),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
       const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.start),
@@ -1985,8 +1986,8 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
     final name=(profile?['full_name']??widget.user.userMetadata?['full_name']??'').toString();
     final avatar=(profile?['avatar_url']??widget.user.userMetadata?['avatar_url']??widget.user.userMetadata?['picture'])?.toString();
     final isOwner=widget.user.email?.toLowerCase()=='gohilvishal7600@gmail.com'&&profile?['role']=='admin';
-    return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Row(children:[
+    return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:Row(children:[
         CircleAvatar(radius:29,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:30):null),
         const SizedBox(width:13),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(loading?'Loading profile…':(name.isEmpty?'Your profile':name),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
@@ -2053,7 +2054,7 @@ class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
       const SizedBox(height:20),
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.edit_outlined),label:const Text('Edit profile'))),
       const SizedBox(height:8),
-      TextButton.icon(onPressed:uploadingAvatar?null:_pickAvatar,icon:uploadingAvatar?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_a_photo_outlined),label:Text(uploadingAvatar?'Uploading photo…':(avatarUrl==null||avatarUrl!.isEmpty?'Add profile photo':'Change profile photo'))),
+      TextButton.icon(onPressed:uploadingAvatar?null:_pickAvatar,icon:uploadingAvatar?const SizedBox(width:WorklySpace.x4,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_a_photo_outlined),label:Text(uploadingAvatar?'Uploading photo…':(avatarUrl==null||avatarUrl!.isEmpty?'Add profile photo':'Change profile photo'))),
     ]else...[
       TextField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder())),
       const SizedBox(height:12),
@@ -2072,7 +2073,7 @@ class CategoryProductsPage extends StatelessWidget {
   const CategoryProductsPage({super.key,required this.category,required this.products,required this.onAdd});
   final String category;final List<FarmProduct> products;final Future<void> Function(FarmProduct) onAdd;
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(category)),body:products.isEmpty?const Center(child:Text('No products in this category yet.')):GridView.builder(
-    padding:const EdgeInsets.all(16),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),itemCount:products.length,
+    padding:const EdgeInsets.all(WorklySpace.x4),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),itemCount:products.length,
     itemBuilder:(context,index){final p=products[index];return Card(clipBehavior:Clip.antiAlias,child:InkWell(
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -2105,7 +2106,7 @@ class _EmptyPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(WorklySpace.x6),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 54, color: const Color(0xFF176B3A)),
         const SizedBox(height: 14),
@@ -2267,7 +2268,7 @@ class _CustomerAddressesPageState extends State<_CustomerAddressesPage> {
         rows.isEmpty ? Center(child: FilledButton.icon(
           onPressed: () => edit(), icon: const Icon(Icons.add), label: const Text('Add delivery address'),
         )) : ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(WorklySpace.x4),
           children: [
             for (final address in rows)
               Card(child: ListTile(
@@ -2315,7 +2316,7 @@ class _CustomerWalletPageState extends State<_CustomerWalletPage>{
  Future<void> load()async{if(mounted)setState(()=>loading=true);error=null;try{final u=db.auth.currentUser;if(u==null)throw Exception('Sign in required.');final profile=await db.from('profiles').select('customer_code').eq('id',u.id).maybeSingle();customerCode=profile?['customer_code']?.toString();final w=await db.from('customer_wallets').select('balance').eq('customer_id',u.id).maybeSingle();balance=(w?['balance'] as num?)??0;banks=List<Map<String,dynamic>>.from(await db.from('customer_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code').eq('customer_id',u.id).order('created_at',ascending:false));transactions=List<Map<String,dynamic>>.from(await db.from('customer_wallet_transactions').select('id,transaction_type,amount,description,created_at').eq('customer_id',u.id).order('created_at',ascending:false).limit(100));withdrawals=List<Map<String,dynamic>>.from(await db.from('customer_wallet_withdrawals').select('id,amount,status,utr_reference,created_at').eq('customer_id',u.id).order('created_at',ascending:false).limit(30));if(selectedBank==null&&banks.isNotEmpty)selectedBank=banks.first['id'].toString();}catch(e){error=e.toString();}if(mounted)setState(()=>loading=false);}
  Future<void> addBank()async{final holder=TextEditingController(),bank=TextEditingController(),acc=TextEditingController(),ifsc=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Add Bank Account'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:holder,decoration:const InputDecoration(labelText:'Account Holder Name')),TextField(controller:bank,decoration:const InputDecoration(labelText:'Bank Name')),TextField(controller:acc,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Account Number')),TextField(controller:ifsc,textCapitalization:TextCapitalization.characters,decoration:const InputDecoration(labelText:'IFSC Code'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save'))]));if(ok!=true)return;if(holder.text.trim().isEmpty||bank.text.trim().isEmpty||acc.text.trim().length<8||!RegExp(r'^[A-Za-z]{4}0[A-Za-z0-9]{6}$').hasMatch(ifsc.text.trim()))throw Exception('Enter valid bank details and IFSC.');final u=db.auth.currentUser!;setState(()=>busy=true);final r=await db.from('customer_wallet_bank_accounts').insert({'customer_id':u.id,'account_holder':holder.text.trim(),'bank_name':bank.text.trim(),'account_number':acc.text.trim(),'ifsc_code':ifsc.text.trim().toUpperCase()}).select('id').single();selectedBank=r['id'].toString();await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could Not Save Bank Account: $e')));}finally{holder.dispose();bank.dispose();acc.dispose();ifsc.dispose();if(mounted)setState(()=>busy=false);}}
  Future<void> withdraw()async{final v=double.tryParse(amount.text.trim());if(selectedBank==null||v==null||v<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add a bank account and enter a valid amount.')));return;}setState(()=>busy=true);try{await db.rpc('request_customer_wallet_withdrawal',params:{'p_bank_account_id':selectedBank,'p_amount':v});amount.clear();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Withdrawal Request Submitted. Admin Approval Is Pending.')));await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Withdrawal Failed: $e')));}finally{if(mounted)setState(()=>busy=false);}}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text('Wallet Could Not Load: $error')):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+ @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text('Wallet Could Not Load: $error')):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
  Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Customer ID: ${customerCode??'Not Assigned'}',style:const TextStyle(fontWeight:FontWeight.w700)),const SizedBox(height:8),const Text('Available Balance',style:TextStyle(fontWeight:FontWeight.w700)),Text(money(balance),style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900)),const Text('Eligible Cancelled Order And Return Refunds Are Credited Here.',style:TextStyle(fontSize:12))]))),
  const SizedBox(height:14),Row(children:[const Expanded(child:Text('Bank Account',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),TextButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add),label:const Text('Add'))]),
  if(banks.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(14),child:Text('Add Your Bank Account To Request A Withdrawal.')))else ...[
