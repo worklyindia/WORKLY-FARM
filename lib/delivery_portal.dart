@@ -165,7 +165,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
     if (db.auth.currentUser == null) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: Text('Sign in first to apply.')));
     if (loading) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: CircularProgressIndicator()));
     if (profile == null) return Scaffold(appBar: AppBar(title: const Text('Join as delivery partner')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Deliver with Workly Farm', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+      const Text('Deliver with Workly Mart', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
       const Text('Submit your details. Admin approval is required before you can receive orders.'),
       const SizedBox(height: 16),
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
