@@ -43,9 +43,15 @@ Future<void> printSellerInvoice({
   final interstate = sellerState.isNotEmpty && buyerState.isNotEmpty &&
       sellerState.toLowerCase() != buyerState.toLowerCase();
 
-  final logoResponse = await http.get(Uri.parse('https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png'));
-  final logo = logoResponse.statusCode == 200 && logoResponse.bodyBytes.isNotEmpty
-      ? pw.MemoryImage(logoResponse.bodyBytes) : null;
+  pw.MemoryImage? logo;
+  try {
+    final logoResponse = await http.get(Uri.parse('https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png')).timeout(const Duration(seconds: 8));
+    if (logoResponse.statusCode == 200 && logoResponse.bodyBytes.isNotEmpty) {
+      logo = pw.MemoryImage(logoResponse.bodyBytes);
+    }
+  } catch (_) {
+    // Keep invoice generation available offline with the WM monogram fallback.
+  }
   final doc = pw.Document();
   final rows = <List<String>>[];
   double taxableTotal = 0, taxTotal = 0, itemGrossTotal = 0;
