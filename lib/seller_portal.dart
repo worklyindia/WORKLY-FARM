@@ -633,7 +633,7 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
         Expanded(child:TextField(controller:search,decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search email, name or phone',border:OutlineInputBorder()),onChanged:(_)=>setState((){}))),
         const SizedBox(width:8),IconButton(onPressed:load,icon:const Icon(Icons.refresh)),
       ])),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:Alignment.centerLeft,child:Text('${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:AlignmentDirectional.centerStart,child:Text('${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
       Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Auth Users unavailable: $error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:filtered.length,itemBuilder:(context,i){
         final u=filtered[i];final email=(u['email']??'').toString();final name=(u['full_name']??'').toString();final providers=u['providers'] is List?(u['providers'] as List).join(', '):'Email';
         final created=u['created_at']==null?'—':DateTime.tryParse(u['created_at'].toString())?.toLocal().toString().split('.').first??'—';
