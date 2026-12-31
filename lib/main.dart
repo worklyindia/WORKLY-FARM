@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:ui' show FontFeature;
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,6 +24,7 @@ import 'faq_page.dart';
 import 'seller_invoice.dart';
 import 'admin_shared_cost_settings.dart';
 import 'admin_product_management_page.dart';
+import 'single_flight_action.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -30,6 +32,15 @@ bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.
 
 // Tracks the live drag extent of the cart sheet so the page beneath follows the finger.
 final ValueNotifier<double> _cartSheetProgress = ValueNotifier<double>(0);
+
+String _newCheckoutIdempotencyKey() {
+  final random = Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20, 32)}';
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1759,6 +1770,7 @@ class _CartPageState extends State<_CartPage> {
   late Future<List<Map<String, dynamic>>> cartFuture;
   FarmProduct? _lastPurchasedProduct;
   bool _checkoutBusy=false,_paymentPending=false,_checkoutDone=false;
+  final SingleFlightAction _checkoutAction = SingleFlightAction();
   final Razorpay _razorpay = Razorpay();
   @override
   void initState() {
@@ -1903,16 +1915,75 @@ class _CartPageState extends State<_CartPage> {
   }
 
   Future<void> _checkout() async {
-    if(_checkoutBusy||_paymentPending||_checkoutDone)return;
-    setState(()=>_checkoutBusy=true);
-    try{await _runCheckout();}
-    finally{if(mounted)setState(()=>_checkoutBusy=false);}
+    if (_paymentPending || _checkoutDone) return;
+    await _checkoutAction.run(() async {
+      if (!mounted) return;
+      setState(() => _checkoutBusy = true);
+      try {
+        await _runCheckout();
+      } finally {
+        if (mounted) setState(() => _checkoutBusy = false);
+      }
+    });
   }
 
   Future<void> _runCheckout() async {
     final db = Supabase.instance.client;
     final user = db.auth.currentUser;
     if (user == null) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final pendingKeyName = 'workly_pending_order_${user.id}';
+    final pendingKey = prefs.getString(pendingKeyName);
+    if (pendingKey != null) {
+      try {
+        final replay = await db.functions.invoke('place-order', body: {
+          'action': 'replay',
+          'idempotency_key': pendingKey,
+        });
+        final replayBody = replay.data is Map
+            ? Map<String, dynamic>.from(replay.data as Map)
+            : <String, dynamic>{};
+        if (replay.status < 200 || replay.status >= 300) {
+          throw Exception(replayBody['error']?.toString() ?? 'Could not recover the previous order result.');
+        }
+        if (replayBody['found'] == true) {
+          final orderId = replayBody['order_id']?.toString() ?? '';
+          final paymentMethod = replayBody['payment_method']?.toString() ?? '';
+          if (orderId.isEmpty || !['cod', 'razorpay'].contains(paymentMethod)) {
+            throw Exception('The saved order result is incomplete. Contact Workly Mart support before paying again.');
+          }
+          await prefs.remove(pendingKeyName);
+          if (paymentMethod == 'cod') {
+            if (mounted) setState(() => _checkoutDone = true);
+            await _autoBookDelivery(orderId);
+            _refresh();
+            _openPurchasedProduct();
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Order Placed Successfully!'),
+            ));
+          } else {
+            final savedOrder = await db.from('orders')
+                .select('delivery_address')
+                .eq('id', orderId)
+                .eq('customer_id', user.id)
+                .single();
+            final savedAddress = savedOrder['delivery_address'] is Map
+                ? Map<String, dynamic>.from(savedOrder['delivery_address'] as Map)
+                : <String, dynamic>{};
+            if (mounted) setState(() => _paymentPending = true);
+            await _startRazorpayPayment(orderId, savedAddress['phone']?.toString() ?? '');
+            _refresh();
+          }
+          return;
+        }
+      } catch (error) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('Previous Order Recovery: $error. Retry without creating a new order.'),
+        ));
+        return;
+      }
+    }
     // Fetch cart, saved addresses and profile together to avoid serial network waits.
     final initialData = await Future.wait<dynamic>([
       db.from('cart_items')
@@ -2427,9 +2498,25 @@ class _CartPageState extends State<_CartPage> {
         ),
       );
       if (accepted != true) return;
-      final orderId = await db.rpc('place_order_from_cart_with_delivery', params: {
-        'p_delivery_address': snapshot, 'p_payment_method': result['payment'], 'p_delivery_quote': rateBody,
+      final orderKey = prefs.getString(pendingKeyName) ?? _newCheckoutIdempotencyKey();
+      await prefs.setString(pendingKeyName, orderKey);
+      final orderResponse = await db.functions.invoke('place-order', body: {
+        'delivery_address': snapshot,
+        'payment_method': result['payment'],
+        'delivery_quote': rateBody,
+        'idempotency_key': orderKey,
       });
+      final orderBody = orderResponse.data is Map
+          ? Map<String, dynamic>.from(orderResponse.data as Map)
+          : <String, dynamic>{};
+      if (orderResponse.status < 200 || orderResponse.status >= 300) {
+        throw Exception(orderBody['error']?.toString() ?? 'Order could not be created.');
+      }
+      final orderId = orderBody['order_id']?.toString() ?? '';
+      if (orderId.isEmpty) {
+        throw Exception('Order service returned no order ID. Retry with the same request; do not place another order.');
+      }
+      await prefs.remove(pendingKeyName);
       _refresh();
       if (result['payment'] == 'cod') {
         if(mounted)setState(()=>_checkoutDone=true);
