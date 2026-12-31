@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'seller_portal.dart';
 import 'admin_shared_cost_settings.dart';
@@ -8,7 +9,7 @@ class FarmAdminPage extends StatelessWidget {
   @override
   Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Admin Moderation')),
-    body:ListView(padding:const EdgeInsets.all(16),children:[
+    body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
       Card(child:ListTile(
         leading:const Icon(Icons.inventory_2_outlined),
         title:const Text('Product Management'),
@@ -81,8 +82,8 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
     final visible=rows.where((r)=>filter=='all'||r['management_mode']==filter).toList();
     return Scaffold(
       appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:createProduct,icon:const Icon(Icons.add_box_outlined),tooltip:'Create Workly Mart Product'),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Could Not Load Products: $error'))):Column(children:[
-        Padding(padding:const EdgeInsets.all(12),child:DropdownButtonFormField<String>(
+      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Could Not Load Products: $error'))):Column(children:[
+        Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:DropdownButtonFormField<String>(
           value:filter,decoration:const InputDecoration(labelText:'Management Filter',border:OutlineInputBorder()),
           items:const [DropdownMenuItem(value:'all',child:Text('All Products')),DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
           onChanged:(v)=>setState(()=>filter=v??'all'),
