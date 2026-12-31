@@ -81,10 +81,10 @@ Deno.serve(async(req:Request)=>{
    const normReturnStatus=status.toLowerCase();
    const reverseDelivered=["delivered","delivery completed","successfully delivered"].includes(normReturnStatus);
    const reverseHandedOver=reverseDelivered||/picked.?up|pickup completed|in transit|received by courier|shipment collected|reached origin/.test(normReturnStatus);
-   if(reverseDelivered){
+   if(reverseHandedOver){
     const {data:returnChargeSettlement,error:returnChargeSettlementError}=await db.rpc("settle_seller_wallet_return_charges",{p_order_id:returnRow.order_id});
     if(returnChargeSettlementError)throw returnChargeSettlementError;
-    console.log("Seller return delivery charge settlement",returnChargeSettlement);
+    console.log("Seller reverse delivery share debit / invoice reconciliation",returnChargeSettlement);
    }
    if(reverseHandedOver){
     const {data:orderSellers,error:sellerError}=await db.from("order_items").select("seller_id").eq("order_id",returnRow.order_id);
