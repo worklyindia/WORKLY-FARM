@@ -207,9 +207,10 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
             Row(children:List.generate(labels.length,(index)=>Expanded(
               child:Semantics(
                 button:true,selected:tab==index,label:labels[index],
-                child:InkWell(
-                  onTap:()=>_selectTab(index),
-                  child:SizedBox(height:80,child:Column(
+                child:WorklyPressable(
+                  child:InkWell(
+                    onTap:()=>_selectTab(index),
+                    child:SizedBox(height:80,child:Column(
                     mainAxisAlignment:MainAxisAlignment.center,
                     children:[
                       Icon(tab==index?selectedIcons[index]:icons[index],size:23,
@@ -221,6 +222,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                       )),
                     ],
                   )),
+                  ),
                 ),
               ),
             ))),
@@ -319,7 +321,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
             ),
         child:KeyedSubtree(
           key:ValueKey<int>(tab),
-          child:tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2)),
+          child:tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>_selectTab(2)),
         ),
       )),
       bottomNavigationBar:_bottomNavigationBar());
@@ -408,7 +410,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
     ),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[
       const Expanded(child:Text('Shop By Category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
-      TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
+      TextButton(onPressed:()=>_selectTab(1),child:const Text('View all'))
     ]))),
     SliverToBoxAdapter(child:_showHomeSkeleton&&categoryRows.isEmpty
       ? const _HomeCategorySkeletonStrip()
