@@ -139,7 +139,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                     ]),
                   ),
                 ],
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
+                Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
               ]))));
           })),
   );
