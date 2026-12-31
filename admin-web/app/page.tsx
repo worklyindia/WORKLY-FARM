@@ -2,6 +2,7 @@
 import {useEffect,useMemo,useState} from "react";
 import AdminModeration from "./admin-moderation";
 import ShiprocketEvents from "./shiprocket-events";
+import RazorpayReconciliation from "./razorpay-reconciliation";
 import {createClient,SupabaseClient} from "@supabase/supabase-js";
 type Row=Record<string,any>;
 const url=process.env.NEXT_PUBLIC_SUPABASE_URL||"";
@@ -9,7 +10,7 @@ const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||"";
 const ADMIN_EMAIL="gohilvishal7600@gmail.com";
 const logo="https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/WORKLY%20FARM%20Logo/file_0000000065748207beed521e8824c386.png";
 const dataTabs=["orders","return_requests","delivery_assignments","payment_transactions","cod_refund_payouts","customer_support_requests"];
-const tabs=["overview","seller-applications","approved-sellers","rejected-sellers","removed-sellers","products","categories","auth-users","top-sellers","shiprocket","shiprocket-events","admin-moderation","cod-refunds",...dataTabs];
+const tabs=["overview","seller-applications","approved-sellers","rejected-sellers","removed-sellers","products","categories","auth-users","top-sellers","shiprocket","shiprocket-events","razorpay-reconciliation","admin-moderation","cod-refunds",...dataTabs];
 const dateLabel=(v:any)=>v?new Date(v).toLocaleString("en-IN"):"—";
 export default function Home(){
  const [db,setDb]=useState<SupabaseClient|null>(null),[user,setUser]=useState<any>(null);
@@ -161,7 +162,7 @@ export default function Home(){
  );
  return <main className="wrap">
   <header><div className="brand"><img src={logo} alt="WORKLY MART logo" width="48" height="48" style={{objectFit:"contain"}}/><div><h1>WORKLY MART</h1><p>Marketplace administration</p></div></div><div className="head-actions"><button className="light" onClick={load} disabled={busy}>Refresh</button><button className="light" onClick={logout}>Sign out</button></div></header>
-  <nav>{tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setSearch("");if(t==="auth-users"&&authUsers.length===0)void loadAuthUsers();}}>{t==="admin-moderation"?"Admin Moderation":t==="customer_support_requests"?"Support Requests":title(t)}</button>)}</nav>
+  <nav>{tabs.map(t=><button key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setSearch("");if(t==="auth-users"&&authUsers.length===0)void loadAuthUsers();}}>{t==="admin-moderation"?"Admin Moderation":t==="customer_support_requests"?"Support Requests":t==="razorpay-reconciliation"?"Razorpay Reconciliation":title(t)}</button>)}</nav>
   {message&&<p className="notice">{message}</p>}{busy&&<p>Loading…</p>}
   {tab==="overview"?<section className="cards">{["seller_profiles","products",...dataTabs].map(t=><article className="panel" key={t}><span>{title(t)}</span><strong>{data[t]?.length??0}</strong></article>)}</section>:
   ["seller-applications","approved-sellers","rejected-sellers","removed-sellers"].includes(tab)?<section className="panel"><h2>{title(tab)}</h2><input placeholder="Search seller, owner, phone…" value={search} onChange={e=>setSearch(e.target.value)}/><div className="table">{filtered(sellerRows).map(s=>{const ps=s.products??[];const cats=Array.from(new Set(ps.map((p:Row)=>p.categories?.name).filter(Boolean)));return <article className="record" key={s.id}><div className="seller-record"><img className="seller-logo" src={s.logo_url||""} alt="" onError={e=>{e.currentTarget.style.visibility="hidden"}}/><div><b>{s.store_name}</b><p>{s.owner_name} • {s.district||""}, {s.state||""}</p><small>{s.profiles?.phone||"No phone"} • {s.verification_status}{s.is_suspended?" • Removed":""}</small><p>Categories: {cats.length?cats.join(", "):"No products/categories"} · {ps.length} products</p><small>{ps.slice(0,5).map((p:Row)=>p.name).join(" • ")}</small></div></div><div className="actions"><button className="light" onClick={()=>{setSellerDetail(s);setSellerGrowth(null);void loadSellerGrowth(s,"30 day");}}>Details / Growth</button>{s.verification_status==="pending"&&<><button onClick={()=>update("seller_profiles",s.id,{verification_status:"approved"})}>Approve</button><button className="danger" onClick={()=>update("seller_profiles",s.id,{verification_status:"rejected"})}>Reject</button></>}{s.verification_status==="rejected"&&!s.is_suspended&&<button onClick={()=>update("seller_profiles",s.id,{verification_status:"approved"})}>Approve</button>}{s.verification_status==="approved"&&!s.is_suspended&&<button className="danger" onClick={()=>void removeSeller(s)}>Remove 30 days</button>}</div></article>})}{filtered(sellerRows).length===0&&<p>No sellers in this list.</p>}</div></section>:
@@ -186,6 +187,7 @@ export default function Home(){
   tab==="cod-refunds"?codRefundPanel:
   tab==="customer_support_requests"?supportRequestsPanel:
   tab==="shiprocket-events"?<ShiprocketEvents db={db!} onBack={()=>setTab("overview")}/>:
+  tab==="razorpay-reconciliation"?<RazorpayReconciliation db={db!} onBack={()=>setTab("overview")}/>:
   tab==="admin-moderation"?<AdminModeration db={db!} onBack={()=>setTab("overview")}/>:
   tab==="top-sellers"?<section className="panel"><h2>Top sellers</h2>{(data["top-sellers"]??[]).map(s=><article className="record" key={s.seller_id}><div><b>{s.store_name}</b><p>{s.active_products} active products · {s.delivered_orders} delivered orders</p></div><strong>₹{Number(s.gross_sales??0).toLocaleString("en-IN")}</strong></article>)}</section>:
   <section className="panel"><h2>{title(tab)}</h2><div className="table">{(data[tab]??[]).map(r=><article className="record" key={r.id}><div><b>{r.order_id||r.provider_order_id||r.id}</b><p>{r.status||r.payment_status||r.created_at}</p><small>{r.phone||r.reason||r.provider||r.customer_id||""}</small></div>{tab==="return_requests"&&r.status==="requested"&&<div className="actions"><button onClick={()=>update(tab,r.id,{status:"approved"})}>Approve</button><button className="danger" onClick={()=>update(tab,r.id,{status:"rejected"})}>Reject</button></div>}</article>)}</div></section>}
