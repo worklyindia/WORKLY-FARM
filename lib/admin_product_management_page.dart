@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'seller_portal.dart' as seller;
-import 'admin_shared_cost_settings.dart';
 
 class AdminProductManagementPage extends StatefulWidget {
   const AdminProductManagementPage({super.key});
@@ -87,7 +86,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
                 onChanged:(v){if(v!=null&&v!=mode)setMode(row,v);},
               ),
               Align(alignment:Alignment.centerRight,child:TextButton.icon(
-                onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
+                onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>seller.SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
                 icon:const Icon(Icons.edit_outlined),label:const Text('Edit Product'),
               )),
             ])));
