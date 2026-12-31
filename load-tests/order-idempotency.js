@@ -46,13 +46,13 @@ export function setup() {
   }
 
   // The first response is intentionally treated as lost by the simulated client.
-  return { body, orderId: first.json("order_id") };
+  return { body, expectedBody: first.json(), orderId: first.json("order_id") };
 }
 
 export default function (data) {
   const response = post(data.body);
   check(response, {
     "duplicate request returns HTTP 200": (r) => r.status === 200,
-    "duplicate request returns the exact same order": (r) => r.json("order_id") === data.orderId,
+    "duplicate request returns the exact same order": (r) => r.json("order_id") === data.orderId,\n    "duplicate request returns the exact same response": (r) => JSON.stringify(r.json()) === JSON.stringify(data.expectedBody),
   });
 }
