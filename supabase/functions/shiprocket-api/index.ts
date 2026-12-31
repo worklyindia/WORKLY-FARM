@@ -71,9 +71,10 @@ Deno.serve(async (req: Request) => {
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
     const requestedSellerId = String(body.seller_id || "");
-    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
+    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance", "cancel_order"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
     if (action === "wallet_balance" && !isAdmin) return json({ error: "Admin access required" }, 403);
-    if (isCustomer && action !== "create_shipment") return json({ error: "Customer access is limited to automatic shipment creation for their own paid/COD order." }, 403);
+    if (isCustomer && !["create_shipment", "cancel_order"].includes(action)) return json({ error: "Customer access is limited to their own order delivery actions." }, 403);
+    if (action === "cancel_order" && !isCustomer && !isAdmin) return json({ error: "Only the customer or an admin can cancel this order." }, 403);
 
     let authorizedSellerId = "";
     if (isSeller) {
@@ -176,6 +177,45 @@ Deno.serve(async (req: Request) => {
     if(![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("This order has an invalid saved delivery cost split.");
     if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
     if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
+    if (action === "cancel_order") {
+      if (isSeller) return json({ error: "Sellers cannot cancel customer orders through this action." }, 403);
+      if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only cancel your own order." }, 403);
+      if (!["pending", "confirmed"].includes(String(order.status || "").toLowerCase())) return json({ error: "This order is no longer cancellable." }, 409);
+      const { data: cancellationShipments, error: cancellationLookupError } = await db
+        .from("shiprocket_shipments").select("id,shipment_id,shiprocket_order_id,awb_code,current_status,pickup_status,raw_tracking")
+        .eq("order_id", orderId);
+      if (cancellationLookupError) return json({ error: "Could not verify Shiprocket shipment state." }, 500);
+      const rows = cancellationShipments || [];
+      const handedOver = rows.some((s: any) => {
+        const status = String(s.current_status || "").toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
+        return /picked\\s*up|out for pickup|in transit|out for delivery|delivered|shipment collected/.test(status)
+          || ["picked_up", "completed"].includes(String(s.pickup_status || "").toLowerCase());
+      });
+      if (handedOver) return json({ error: "The parcel has been handed to the courier. Customer cancellation is no longer available." }, 409);
+      if (rows.length > 0) {
+        const awbs = [...new Set(rows.map((s: any) => String(s.awb_code || "").trim()).filter(Boolean))];
+        if (awbs.length) {
+          const cancelShipment = await call("/orders/cancel/shipment/awbs", "POST", { awbs });
+          if (Number(cancelShipment?.status) === 400 || cancelShipment?.error_msg) {
+            throw new Error(cancelShipment?.error_msg || "Shiprocket could not cancel the AWB shipment.");
+          }
+        }
+        const shiprocketOrderIds = [...new Set(rows.map((s: any) => Number(s.shiprocket_order_id)).filter((v: number) => Number.isSafeInteger(v) && v > 0))];
+        if (shiprocketOrderIds.length) await call("/orders/cancel", "POST", { ids: shiprocketOrderIds });
+        const now = new Date().toISOString();
+        for (const shipment of rows) {
+          const previousRaw = shipment.raw_tracking && typeof shipment.raw_tracking === "object" ? shipment.raw_tracking : {};
+          const { error: updateError } = await db.from("shiprocket_shipments").update({
+            current_status: "CANCELLATION REQUESTED",
+            raw_tracking: { ...previousRaw, cancellation: { requested_at: now, source: "customer_order_cancellation" } },
+            updated_at: now,
+          }).eq("id", shipment.id);
+          if (updateError) throw new Error("Shiprocket cancellation was sent, but local shipment status could not be updated. Refresh tracking before retrying.");
+        }
+      }
+      return json({ connected: true, cancelled: true, shiprocket_orders: rows.length, message: rows.length ? "Shiprocket cancellation requested. Courier confirmation may take time." : "No Shiprocket shipment existed; order can be cancelled." });
+    }
+
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
