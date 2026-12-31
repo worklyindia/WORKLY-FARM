@@ -15,6 +15,11 @@ alter table public.order_idempotency_requests enable row level security;
 revoke all on public.order_idempotency_requests from anon, authenticated;
 grant select, insert, update, delete on public.order_idempotency_requests to service_role;
 
+-- Legacy order RPCs do not accept an idempotency key. Prevent older direct
+-- clients from bypassing the new guarded endpoint.
+revoke all on function public.place_order_from_cart(jsonb) from public, anon, authenticated;
+revoke all on function public.place_order_from_cart_with_method(jsonb, text) from public, anon, authenticated;
+
 -- Remove the old directly callable signature so checkout cannot bypass the
 -- authenticated Edge Function and its per-user / per-IP rate limits.
 drop function if exists public.place_order_from_cart_with_delivery(jsonb, text, jsonb);
