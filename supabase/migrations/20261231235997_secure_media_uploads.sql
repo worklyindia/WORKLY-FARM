@@ -40,6 +40,15 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('profile-avatars', 'profile-avatars', false, 8388608, array['image/jpeg'])
 on conflict (id) do update set public = false, file_size_limit = 8388608, allowed_mime_types = array['image/jpeg'];
 
+-- Convert existing public avatar URLs to object paths so app clients can create owner-scoped signed URLs.
+update public.profiles
+set avatar_url = regexp_replace(
+  split_part(avatar_url, '?', 1),
+  '^https?://[^/]+/storage/v1/object/public/profile-avatars/',
+  ''
+)
+where avatar_url like '%/storage/v1/object/public/profile-avatars/%';
+
 -- Remove every direct-write policy; clients must use secure-media-upload.
 drop policy if exists "Sellers upload into own product folder" on storage.objects;
 drop policy if exists "Sellers update own product images" on storage.objects;
