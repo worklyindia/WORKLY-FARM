@@ -167,7 +167,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(!mounted)return;
     _homeSkeletonTimer?.cancel();
     _homeHandoffTimer?.cancel();
-    setState(()=>{loading=true,_showHomeSkeleton=false,_animateHomeHandoff=false});
+    setState((){loading=true;_showHomeSkeleton=false;_animateHomeHandoff=false;});
     _homeSkeletonTimer=Timer(const Duration(milliseconds: 200),(){
       if(mounted&&loading&&products.isEmpty){
         setState(()=>_showHomeSkeleton=true);
@@ -187,7 +187,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     }
     if(products.isNotEmpty)_cancelHomeSkeleton();
     if(mounted)setState((){});
-    if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
+    if(!supabaseConfigured){_homeSkeletonTimer?.cancel();if(mounted)setState(()=>loading=false);return;}
     try{
       final db=Supabase.instance.client;
       final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).eq('seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
@@ -204,7 +204,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       if(mounted&&products.isEmpty)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('No Saved Products Available Offline. Connect To The Internet To Refresh.')));
     }finally{
       _homeSkeletonTimer?.cancel();
-      if(mounted)setState(()=>{loading=false,_showHomeSkeleton=false});
+      if(mounted)setState((){loading=false;_showHomeSkeleton=false;});
     }
   }
   Future<void> _auth()async{
