@@ -448,7 +448,34 @@ Deno.serve(async (req: Request) => {
           const shipmentData = created.payload || created.data?.payload || created;
           const shipmentId = shipmentData.shipment_id;
           if (!shipmentId) throw new Error(shipmentData.message || "Delivery service did not return a shipment ID.");
-          const awb = shipmentData.awb_code || null;
+          let awb = String(shipmentData.awb_code || "").trim() || null;
+          let awbAssignment: any = null;
+          let awbAssignmentError: string | null = null;
+          // Shiprocket's forward-shipment creation can return a shipment ID without an AWB.
+          // AWB assignment is a separate, wallet-charging booking operation. Never treat HTTP
+          // 200 alone as success: Shiprocket reports assignment failures in awb_assign_status.
+          if (!awb) {
+            try {
+              awbAssignment = await call("/courier/assign/awb", "POST", {
+                shipment_id: Number(shipmentId),
+                courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
+                is_return: 0,
+              });
+              const assigned = awbAssignment?.response?.data || awbAssignment?.data || awbAssignment?.payload || {};
+              const assignStatus = Number(awbAssignment?.awb_assign_status ?? assigned?.awb_assign_status);
+              const assignedAwb = String(assigned?.awb_code || awbAssignment?.awb_code || "").trim();
+              if (assignStatus !== 1 || !assignedAwb) {
+                throw new Error(
+                  awbAssignment?.message || assigned?.awb_assign_error ||
+                  assigned?.message || "Shiprocket did not confirm AWB assignment."
+                );
+              }
+              awb = assignedAwb;
+              shipmentData.courier_name = assigned?.courier_name || shipmentData.courier_name;
+            } catch (error) {
+              awbAssignmentError = error instanceof Error ? error.message : String(error);
+            }
+          }
           const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
           let invoice: any = {};
           try { invoice = await call("/orders/print/invoice", "POST", { ids: [Number(shipmentData.order_id)] }); }
@@ -491,12 +518,12 @@ Deno.serve(async (req: Request) => {
             tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
             label_url: shipmentData.label_url || null,
             manifest_url: shipmentData.manifest_url || null,
-            current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
+            current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : (awbAssignmentError ? "AWB ASSIGNMENT FAILED" : "SHIPMENT CREATED")),
             pickup_status: shipmentData.pickup_generated ? "scheduled" : "pending",
             pickup_requested_at: shipmentData.pickup_generated ? new Date().toISOString() : null,
             pickup_request_id: null,
             pickup_error: null,
-            raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
+            raw_tracking: { create: created, awb_assignment: awbAssignment, awb_assignment_error: awbAssignmentError, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
             updated_at: new Date().toISOString(),
           };
           const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
