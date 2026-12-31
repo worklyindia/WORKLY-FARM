@@ -25,6 +25,10 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await caller.auth.getUser();
     if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
     const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: limitRows, error: limitError } = await db.rpc("consume_api_rate_limit", { p_subject_id: authData.user.id, p_scope: "seller-order-contacts", p_limit: 20, p_window_seconds: 60 });
+    if (limitError) { console.error("contact rate limit check failed", limitError); return json({ error: "Contact protection temporarily unavailable. Please retry shortly." }, 503); }
+    const limitRow = Array.isArray(limitRows) ? limitRows[0] : limitRows;
+    if (!limitRow?.allowed) return new Response(JSON.stringify({ error: "Too many contact requests. Please wait before trying again.", retry_after_seconds: limitRow?.retry_after_seconds ?? 60 }), { status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": String(limitRow?.retry_after_seconds ?? 60) } });
     const { data: profile } = await db.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
     const isAdmin = profile?.role === "admin";
     const { order_ids } = await req.json();
