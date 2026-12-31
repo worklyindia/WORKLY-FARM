@@ -1266,8 +1266,8 @@ class _CartPageState extends State<_CartPage> {
         content:SizedBox(width:440,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           if(rows.isNotEmpty&&!adding)...[
             const Text('Choose a saved address',style:TextStyle(fontWeight:FontWeight.w800)),
-            DropdownButtonFormField<String>(value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Saved address'),items:rows.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text('${r['label']} • ${r['recipient_name']} • ${r['pincode']}',overflow:TextOverflow.ellipsis))).toList(),onChanged:(v)=>setDialogState(()=>selectedId=v)),
-            OutlinedButton.icon(onPressed:()=>setDialogState(()=>adding=true),icon:const Icon(Icons.add),label:const Text('Add another address')),
+            DropdownButtonFormField<String>(value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Saved address',contentPadding:EdgeInsets.symmetric(horizontal:14,vertical:18)),selectedItemBuilder:(context)=>rows.map((r)=>Align(alignment:Alignment.centerLeft,child:Text('${r['label']} • ${r['recipient_name']} • ${r['address_line1']}, ${r['city']}, ${r['state']} ${r['pincode']}',maxLines:3,softWrap:true,overflow:TextOverflow.visible))).toList(),items:rows.map((r)=>DropdownMenuItem(value:r['id'].toString(),child:Text('${r['label']} • ${r['recipient_name']}\n${r['address_line1']}${(r['address_line2']??'').toString().trim().isEmpty?'':', ${r['address_line2']}'}\n${r['city']}, ${r['district']??''}, ${r['state']} - ${r['pincode']}',maxLines:4,softWrap:true))).toList(),onChanged:(v)=>setDialogState(()=>selectedId=v)),
+            SizedBox(width:double.infinity,child:OutlinedButton.icon(style:OutlinedButton.styleFrom(minimumSize:const Size.fromHeight(54)),onPressed:()=>setDialogState(()=>adding=true),icon:const Icon(Icons.add),label:const Text('Add Another Address'))),
           ],
           if(adding)...[
             if(rows.isNotEmpty)TextButton.icon(onPressed:()=>setDialogState(()=>adding=false),icon:const Icon(Icons.arrow_back),label:const Text('Choose saved address')),
@@ -1321,7 +1321,7 @@ class _CartPageState extends State<_CartPage> {
         if(sellerFee>0)Text('Seller-Paid Delivery (Not Added To Your Bill): ₹${sellerFee.toStringAsFixed(2)}'),
         const SizedBox(height:8),Text('You Pay: ₹${(subtotal+customerFee).toStringAsFixed(2)}',style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),const Text('Rates Are Estimated And Valid For 10 Minutes.',style:TextStyle(fontSize:11)),
-      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Confirm Order'))]));
+      ]))),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(result['payment']=='cod'?'Place COD Order':'Pay ₹${(subtotal+customerFee).toStringAsFixed(2)}'))]));
       if(accepted!=true)return;
       final orderId=await db.rpc('place_order_from_cart_with_delivery',params:{'p_delivery_address':snapshot,'p_payment_method':result['payment'],'p_delivery_quote':rateBody});
       _refresh();
