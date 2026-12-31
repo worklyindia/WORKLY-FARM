@@ -25,8 +25,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
   List<Map<String,dynamic>> products=[],orders=[];
   bool loading=true;
   String? failure;
-  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
- @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
+  @override void initState(){super.initState();load();}
   Future<void> load() async {
     setState(()=>loading=true);
     try{
@@ -800,8 +799,7 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
   bool loading=true;
   String? error;
   List<Map<String,dynamic>> users=[];
-  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
- @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
+  @override void initState(){super.initState();load();}
   @override void dispose(){search.dispose();super.dispose();}
   Future<void> load()async{
     setState(()=>loading=true);error=null;
