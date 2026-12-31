@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'customer_levels.dart';
 import 'workly_theme.dart';
+import 'workly_image.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -228,9 +229,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                       alignment: Alignment.center,
                       child: p.imageUrl == null
                         ? const _ProductImageFallback(compact:true)
-                        : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const _ProductImageFallback(compact:true),
-                            loadingBuilder:(context,child,progress)=>progress==null?child:const Center(child:CircularProgressIndicator(strokeWidth:2))),
+                        : WorklyNetworkImage(url:p.imageUrl!,aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${p.name} product photo'),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
                   ]),
@@ -243,12 +242,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                     if (p.sellerName != null || p.sellerLogoUrl != null) ...[
                       const SizedBox(height: 5),
                       Row(children: [
-                        CircleAvatar(
-                          radius: 10,
-                          backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-                          backgroundImage: (p.sellerLogoUrl?.isNotEmpty ?? false) ? NetworkImage(p.sellerLogoUrl!) : null,
-                          child: (p.sellerLogoUrl?.isNotEmpty ?? false) ? null : const Icon(Icons.storefront, size: 12),
-                        ),
+                        (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:10,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:10,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.storefront,size:12)),
                         const SizedBox(width: 5),
                         Expanded(child: Text(p.sellerName ?? 'Seller', maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant))),
@@ -319,7 +313,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                         ),
                         alignment:Alignment.center,
                         child:(categoryRows[index]['image_url']?.toString().isNotEmpty??false)
-                          ? ClipRRect(borderRadius:BorderRadius.circular(17),child:Image.network(categoryRows[index]['image_url'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:58))))
+                          ? WorklyNetworkImage(url:categoryRows[index]['image_url'].toString(),aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'$c category image',radius:WorklyRadius.image,placeholderIcon:Icons.category_outlined)
                           : Text(_emojiFor(c),style:const TextStyle(fontSize:58)),
                       ),
                     ),
@@ -406,7 +400,7 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
     if(total==0)return const _ProductImageFallback();
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
-        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>const _ProductImageFallback(),loadingBuilder:(context,child,progress)=>progress==null?child:const Center(child:CircularProgressIndicator(strokeWidth:2))));
+        if(index<widget.images.length)return WorklyNetworkImage(url:widget.images[index],aspectRatio:WorklyImageRatio.thumbnail,fit:BoxFit.contain,semanticLabel:'Product photo ${index+1} of ${widget.images.length}',radius:0);
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
       if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
@@ -496,7 +490,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
+      AspectRatio(aspectRatio:WorklyImageRatio.thumbnail,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
@@ -512,9 +506,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
         ]),
         if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
-          CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,
-            backgroundImage:(p.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(p.sellerLogoUrl!):null,
-            child:(p.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:18)),
+          (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:17,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.storefront,size:18)),
           const SizedBox(width:9),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(p.sellerName??'Verified seller',style:const TextStyle(fontWeight:FontWeight.w800)),
@@ -871,9 +863,8 @@ class _MarketplaceProductCard extends StatelessWidget {
           Expanded(child:Stack(children:[
             Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
               alignment:Alignment.center,
-              child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
-                Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
-                  errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))),
+              child:product.imageUrl==null?const _ProductImageFallback(compact:true):
+                WorklyNetworkImage(url:product.imageUrl!,aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${product.name} product photo',radius:0))),
             Positioned(top:3,right:3,child:_ProductFavoriteButton(product:product)),
           ])),
           Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -881,9 +872,7 @@ class _MarketplaceProductCard extends StatelessWidget {
             if(product.sellerName!=null||product.sellerLogoUrl!=null)...[
               const SizedBox(height:5),
               Row(children:[
-                CircleAvatar(radius:10,backgroundColor:colors.surfaceContainerHighest,
-                  backgroundImage:(product.sellerLogoUrl?.isNotEmpty??false)?NetworkImage(product.sellerLogoUrl!):null,
-                  child:(product.sellerLogoUrl?.isNotEmpty??false)?null:const Icon(Icons.storefront,size:12)),
+                (product.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:product.sellerLogoUrl!,radius:10,semanticLabel:'${product.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:10,backgroundColor:colors.surfaceContainerHighest,child:const Icon(Icons.storefront,size:12)),
                 const SizedBox(width:5),
                 Expanded(child:Text(product.sellerName??'Seller',maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontSize:10,color:colors.onSurfaceVariant))),
