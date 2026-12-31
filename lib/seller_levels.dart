@@ -109,9 +109,9 @@ class _SellerPerformanceContent extends StatelessWidget {
         const SizedBox(height: 8),
         Text(level == 'Diamond Seller' ? 'Top Seller Level Achieved' : '${_pct(stats['level_progress'])} Progress To $next', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
-        Text('Next Level: $next • ${_n(stats['next_level_orders'])} Delivered Orders Required', textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Align(alignment: AlignmentDirectional.centerStart, child: Text('Next Level: $next • ${_n(stats['next_level_orders'])} Delivered Orders Required', textAlign: TextAlign.start, style: const TextStyle(fontWeight: FontWeight.w700))),
         const SizedBox(height: 8),
-        Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Maintain Verified Service Quality And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+        Align(alignment: AlignmentDirectional.centerStart, child: Text(qualityMet ? 'Service Quality Requirements Are On Track.' : 'Maintain Verified Service Quality And Customer Ratings To Unlock The Next Level.', textAlign: TextAlign.start, style: Theme.of(context).textTheme.bodySmall)),
       ]))),
       const SizedBox(height: 12),
       Builder(builder: (context) {
