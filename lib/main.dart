@@ -1040,9 +1040,15 @@ class _ProductFavoriteButton extends StatefulWidget {
   @override State<_ProductFavoriteButton> createState()=>_ProductFavoriteButtonState();
 }
 
-class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
+class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> with SingleTickerProviderStateMixin {
   bool favorite=false,loading=true,saving=false;
+  late final AnimationController _pulse=AnimationController(vsync:this,duration:const Duration(milliseconds:340));
+  late final Animation<double> _pulseScale=TweenSequence<double>([
+    TweenSequenceItem(tween:Tween<double>(begin:1,end:1.16).chain(CurveTween(curve:Curves.easeOutCubic)),weight:42),
+    TweenSequenceItem(tween:Tween<double>(begin:1.16,end:1).chain(CurveTween(curve:Curves.easeOut)),weight:58),
+  ]).animate(_pulse);
   @override void initState(){super.initState();_load();}
+  @override void dispose(){_pulse.dispose();super.dispose();}
   Future<void> _load() async {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
     if(user==null||widget.product.id==null){if(mounted)setState(()=>loading=false);return;}
@@ -1064,6 +1070,7 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
     final next=!previous;
     // Optimistic UI: the heart responds before the network round-trip.
     setState(() {favorite=next;saving=true;});
+    if(next&&!MediaQuery.of(context).disableAnimations)_pulse.forward(from:0);
     try{
       final db=Supabase.instance.client;
       if(next){
@@ -1082,31 +1089,35 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
       if(mounted)setState(()=>saving=false);
     }
   }
-  @override Widget build(BuildContext context)=>IconButton(
-    tooltip:favorite?'Remove From Wishlist':'Add To Wishlist',
-    visualDensity:VisualDensity.compact,
-    padding:const EdgeInsets.all(5),
-    constraints:const BoxConstraints(minWidth:44,minHeight:44),
-    onPressed:loading||saving?null:_toggle,
-    icon:AnimatedScale(
-      scale:favorite?1.08:1.0,
-      duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:180),
-      curve:Curves.easeOutBack,
-      child:Stack(alignment:Alignment.center,children:[
-        Icon(Icons.favorite_border,size:23,color:Colors.white,
-          shadows:const [Shadow(color:Colors.black54,blurRadius:4,offset:Offset(0,1))]),
-        TweenAnimationBuilder<double>(
-          tween:Tween<double>(begin:0,end:favorite?1:0),
-          duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:220),
-          curve:Curves.easeOutCubic,
-          builder:(context,fill,_)=>ClipRect(
-            child:Align(alignment:Alignment.bottomCenter,heightFactor:fill,
-              child:const Icon(Icons.favorite,size:23,color:Colors.red)),
-          ),
+  @override Widget build(BuildContext context){
+    final reduce=MediaQuery.of(context).disableAnimations;
+    return IconButton(
+      tooltip:favorite?'Remove From Wishlist':'Add To Wishlist',
+      visualDensity:VisualDensity.compact,
+      padding:const EdgeInsets.all(5),
+      constraints:const BoxConstraints(minWidth:44,minHeight:44),
+      onPressed:loading||saving?null:_toggle,
+      icon:AnimatedBuilder(
+        animation:_pulse,
+        builder:(context,_)=>Transform.scale(
+          scale:reduce?1:_pulseScale.value,
+          child:Stack(alignment:Alignment.center,children:[
+            Icon(Icons.favorite_border,size:23,color:Colors.white,
+              shadows:const [Shadow(color:Colors.black54,blurRadius:4,offset:Offset(0,1))]),
+            TweenAnimationBuilder<double>(
+              tween:Tween<double>(begin:0,end:favorite?1:0),
+              duration:Duration(milliseconds:reduce?90:220),
+              curve:Curves.easeOutCubic,
+              builder:(context,fill,_)=>ClipRect(
+                child:Align(alignment:Alignment.bottomCenter,heightFactor:fill,
+                  child:const Icon(Icons.favorite,size:23,color:Colors.red)),
+              ),
+            ),
+          ]),
         ),
-      ]),
-    ),
-  );
+      ),
+    );
+  }
 }
 
 class _MarketplaceProductCard extends StatelessWidget {
