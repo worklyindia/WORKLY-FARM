@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -81,10 +82,10 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Orders & Refunds'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator())
-      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Could Not Load Order Details: $error')))
+      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(WorklySpace.x5), child: Text('Could Not Load Order Details: $error')))
       : orders.isEmpty ? const Center(child: Text('No Orders Or Refund Activity Yet'))
       : RefreshIndicator(onRefresh: load, child: ListView.builder(
-          padding: const EdgeInsets.all(12), itemCount: orders.length, itemBuilder: (context, i) {
+          padding: const EdgeInsets.all(WorklySpace.x3), itemCount: orders.length, itemBuilder: (context, i) {
             final f = orders[i], o = _map(f['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
             final allItems = o['order_items'] is List ? o['order_items'] as List : [];
             final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
@@ -270,7 +271,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final id = widget.fulfilment['order_id'].toString();
     final orderStatus = (o['status'] ?? widget.fulfilment['status'] ?? '').toString().trim().toLowerCase();
     final isCancelled = orderStatus == 'cancelled' || orderStatus == 'canceled' || orderStatus.contains('cancelled') || orderStatus.contains('canceled');
-    return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
+    return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
       Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Order #${_short(id)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${isCancelled ? 'Order Cancelled' : (o['status'] ?? widget.fulfilment['status'] ?? 'Processing')}'),
@@ -356,7 +357,7 @@ class _SellerOrderedProduct extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final p = _map(item['products']), imgs = p['image_paths'] is List ? p['image_paths'] as List : [];
     final qty = (item['quantity'] as num?) ?? 0, price = (item['unit_price'] as num?) ?? 0;
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (imgs.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imgs.first.toString(), width: 82, height: 82, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 82, height: 82, child: Icon(Icons.image_not_supported))))
       else const SizedBox(width: 82, height: 82, child: Icon(Icons.inventory_2_outlined)),
       const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -372,7 +373,7 @@ class _SellerOrderedProduct extends StatelessWidget {
 class _SellerRefundsTab extends StatelessWidget {
   const _SellerRefundsTab({required this.refunds, required this.returns, required this.onRefresh});
   final List<Map<String, dynamic>> refunds, returns; final Future<void> Function() onRefresh;
-  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: onRefresh, child: ListView(padding: const EdgeInsets.all(12), children: [
+  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: onRefresh, child: ListView(padding: const EdgeInsets.all(WorklySpace.x3), children: [
     const Text('Refund Requests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
     if (refunds.isEmpty) const Padding(padding: EdgeInsets.all(14), child: Text('No Refund Requests Yet')),
     for (final r in refunds) Card(child: ExpansionTile(title: Text('Order #${_short(r['order_id'].toString())}'), subtitle: Text('₹${r['requested_amount']} • ${r['status'].toString().replaceAll('_', ' ').toUpperCase()}'), childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14), children: [
