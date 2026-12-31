@@ -61,6 +61,8 @@ Deno.test("re-encoding removes a JPEG comment containing script text", async () 
   withComment.set(base.slice(2), 2 + marker.length);
   const cleanHolder: { value?: Uint8Array } = {};
   await ImageMagick.read(withComment, MagickFormat.Jpeg, async (image) => {
+    image.autoOrient();
+    image.strip();
     await image.write(MagickFormat.Jpeg, (data) => { cleanHolder.value = new Uint8Array(data); });
   });
   const clean = cleanHolder.value;
