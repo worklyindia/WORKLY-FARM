@@ -689,7 +689,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
     final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
+    return _recedeUnderSheet(context, Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
       AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl,placeholder:p.emoji,heroTag:p.id==null?null:'workly-product-${p.id}')),
@@ -742,7 +742,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         )),
       ]),
     )),
-  );
+  ));
   }
 }
 
@@ -823,7 +823,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
   @override Widget build(BuildContext context){
     final showSuggestions=_keyboardVisible&&!_searchSubmitted&&query.isNotEmpty&&suggestions.isNotEmpty;
     final colors=Theme.of(context).colorScheme;
-    return Scaffold(body:SafeArea(child:Column(children:[
+    return _recedeUnderSheet(context, Scaffold(body:SafeArea(child:Column(children:[
       Padding(padding:const EdgeInsets.fromLTRB(12,8,12,12),child:TextField(
         controller:controller,focusNode:focusNode,textInputAction:TextInputAction.search,
         onSubmitted:(value){query=value.trim();_searchSubmitted=true;_search();FocusScope.of(context).unfocus();},
@@ -856,7 +856,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
             return _MarketplaceProductCard(product:p,onTap:()=>Navigator.push(context,MaterialPageRoute<void>(
               builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>widget.onAdd(p)))));
           })),
-    ])));
+    ]))));
   }
 }
 
@@ -1318,7 +1318,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
       return matchesCategory && matchesQuery;
     }).toList();
 
-    return Scaffold(
+    return _recedeUnderSheet(context, Scaffold(
       appBar: AppBar(
         title: const Row(children: [
           Icon(Icons.agriculture, color: Color(0xFF176B3A), size: 28),
@@ -1351,7 +1351,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
           NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
         ],
       ),
-    );
+    ));
   }
 
   Widget _home(List<FarmProduct> filtered) {
@@ -1469,6 +1469,24 @@ class _CheckoutTotalRow extends StatelessWidget {
                 : TextDecoration.none,
           )),
     ]),
+  );
+}
+
+Widget _recedeUnderSheet(BuildContext context,Widget child) {
+  final animation=ModalRoute.of(context)?.secondaryAnimation;
+  if(animation==null)return child;
+  return AnimatedBuilder(
+    animation:animation,
+    builder:(context,_) {
+      final progress=Curves.easeOutCubic.transform(animation.value.clamp(0.0,1.0));
+      return Transform.scale(
+        scale:1-0.08*progress,
+        child:ClipRRect(
+          borderRadius:BorderRadius.circular(24*progress),
+          child:child,
+        ),
+      );
+    },
   );
 }
 
