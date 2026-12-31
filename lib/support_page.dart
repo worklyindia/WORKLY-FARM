@@ -66,6 +66,7 @@ class _SupportPageState extends State<SupportPage> {
   }
 
   Future<void> _submit() async {
+    if(_sending)return;
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       setState(() => _error = 'Please Sign In To Submit A Complaint.');
