@@ -47,6 +47,7 @@ class RevosHomePage extends StatefulWidget {
 }
 class _RevosHomePageState extends State<RevosHomePage>{
   int tab=0;String category='All',query='';bool loading=false;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  final Set<String> addingProducts={};
   @override void initState(){
     super.initState();
     _load();
@@ -88,6 +89,9 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Future<void> _add(FarmProduct p)async{
     if(!supabaseConfigured||p.id==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to add live products to cart.')));return;}
     final db=Supabase.instance.client;if(db.auth.currentUser==null){await _auth();return;}
+    final productId=p.id!;
+    if(addingProducts.contains(productId))return;
+    setState(()=>addingProducts.add(productId));
     try{
       final existing=await db.from('cart_items').select('id,quantity').eq('user_id',db.auth.currentUser!.id).eq('product_id',p.id!).maybeSingle();
       if(existing==null){
@@ -97,6 +101,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       }
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Cart quantity updated')));
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Cart update failed: $e')));}
+    finally{if(mounted)setState(()=>addingProducts.remove(productId));}
   }
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList();
