@@ -544,8 +544,8 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
 }
 
 class ProductMediaGallery extends StatefulWidget {
-  const ProductMediaGallery({super.key,required this.images,required this.videoUrl,required this.placeholder});
-  final List<String> images; final String? videoUrl; final String placeholder;
+  const ProductMediaGallery({super.key,required this.images,required this.videoUrl,required this.placeholder,this.heroTag});
+  final List<String> images; final String? videoUrl; final String placeholder; final String? heroTag;
   @override State<ProductMediaGallery> createState()=>_ProductMediaGalleryState();
 }
 class _ProductMediaGalleryState extends State<ProductMediaGallery>{
@@ -556,7 +556,10 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
     if(total==0)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:Text(widget.placeholder,style:const TextStyle(fontSize:100)));
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
-        if(index<widget.images.length)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72)))));
+        if(index<widget.images.length){
+          final image=Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72)))));
+          return index==0&&widget.heroTag!=null?Hero(tag:widget.heroTag!,flightShuttleBuilder:(_,animation,direction,fromContext,toContext)=>FadeTransition(opacity:animation,child:toContext.widget),child:image):image;
+        }
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
       if(total>1)Positioned(bottom:12,left:0,right:0,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(total,(i)=>Container(width:7,height:7,margin:const EdgeInsets.symmetric(horizontal:3),decoration:BoxDecoration(shape:BoxShape.circle,color:i==page?Colors.white:Colors.white54))))),
@@ -658,7 +661,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl,placeholder:p.emoji)),
+      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl,placeholder:p.emoji,heroTag:p.id==null?null:'workly-product-${p.id}')),
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
@@ -1008,8 +1011,9 @@ class _MarketplaceProductCard extends StatelessWidget {
             Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
               alignment:Alignment.center,
               child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
-                Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
-                  errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))),
+                (product.id==null
+                  ?Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52)))
+                  :Hero(tag:'workly-product-${product.id}',child:Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))))),
             Positioned(top:3,right:3,child:_ProductFavoriteButton(product:product)),
           ])),
           Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
