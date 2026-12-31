@@ -207,7 +207,7 @@ Deno.serve(async(req)=>{
    if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")return json({error:"Invalid captured amount or currency"},400);
    if(tx&&Number(p.amount)!==Math.round(Number(tx.amount)*100))return json({error:"Captured amount does not match the saved payment intent; manual reconciliation required"},409);
    const kid=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
-   if(!kid||!keySecret)return json({error:"Razorpay credentials not configured"},503);
+   if(!isTestModeKeyId(kid)||!keySecret)return json({error:"Test-mode Razorpay credentials are required."},503);
    const amount=Number(p.amount)/100;
    const {error:insertError}=await admin.from("razorpay_orphan_payment_refunds").insert({
     provider_order_id:p.order_id,provider_payment_id:p.id,workly_order_id:hintedOrder,amount,currency:"INR",status:"pending",webhook_event_id:eventId
@@ -418,7 +418,7 @@ Deno.serve(async(req)=>{
   if(!existingRefund&&amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
   if(existingRefund&&Number(existingRefund.amount)!==amount)return json({error:"An existing refund request has a different amount; admin reconciliation required"},409);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
-  if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+  if(!isTestModeKeyId(kid)||!secret)return json({error:"Test-mode Razorpay credentials are required."},503);
   let refundRow=existingRefund;
   if(!refundRow){
    const {data:inserted,error:insertError}=await admin.from("refund_transactions").insert({
