@@ -184,6 +184,10 @@ Deno.serve(async (req: Request) => {
       if (isSeller) return json({ error: "Sellers cannot cancel customer orders through this action." }, 403);
       if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only cancel your own order." }, 403);
       if (!["pending", "confirmed"].includes(String(order.status || "").toLowerCase())) return json({ error: "This order is no longer cancellable." }, 409);
+      const { data: priorCancellation, error: priorCancellationError } = await db
+        .from("customer_order_cancellation_requests").select("id").eq("order_id", orderId).limit(1).maybeSingle();
+      if (priorCancellationError) return json({ error: "Could not verify the existing cancellation request." }, 500);
+      if (priorCancellation) return json({ error: "A cancellation request already exists for this order." }, 409);
       const { data: cancellationShipments, error: cancellationLookupError } = await db
         .from("shiprocket_shipments").select("id,shipment_id,shiprocket_order_id,awb_code,current_status,pickup_status,raw_tracking")
         .eq("order_id", orderId);
@@ -197,14 +201,18 @@ Deno.serve(async (req: Request) => {
       if (handedOver) return json({ error: "The parcel has been handed to the courier. Customer cancellation is no longer available." }, 409);
       if (rows.length > 0) {
         const awbs = [...new Set(rows.map((s: any) => String(s.awb_code || "").trim()).filter(Boolean))];
-        if (awbs.length) {
-          const cancelShipment = await call("/orders/cancel/shipment/awbs", "POST", { awbs });
-          if (Number(cancelShipment?.status) === 400) {
-            throw new Error(cancelShipment?.error_msg || cancelShipment?.message || "Shiprocket could not cancel the AWB shipment.");
+        const shiprocketOrderIds = [...new Set(rows.map((s: any) => Number(s.shiprocket_order_id)).filter((v: number) => Number.isSafeInteger(v) && v > 0))];
+        if (shiprocketOrderIds.length) {
+          const cancelled = await call("/orders/cancel", "POST", { ids: shiprocketOrderIds });
+          if (Number(cancelled?.status_code) >= 400 || Number(cancelled?.status) === 400) {
+            throw new Error(cancelled?.message || "Shiprocket could not cancel the order.");
+          }
+        } else if (awbs.length) {
+          const cancelled = await call("/orders/cancel/shipment/awbs", "POST", { awbs });
+          if (Number(cancelled?.status_code) >= 400 || Number(cancelled?.status) === 400) {
+            throw new Error(cancelled?.error_msg || cancelled?.message || "Shiprocket could not cancel the AWB shipment.");
           }
         }
-        const shiprocketOrderIds = [...new Set(rows.map((s: any) => Number(s.shiprocket_order_id)).filter((v: number) => Number.isSafeInteger(v) && v > 0))];
-        if (shiprocketOrderIds.length) await call("/orders/cancel", "POST", { ids: shiprocketOrderIds });
         const now = new Date().toISOString();
         for (const shipment of rows) {
           const previousRaw = shipment.raw_tracking && typeof shipment.raw_tracking === "object" ? shipment.raw_tracking : {};
