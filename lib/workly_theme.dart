@@ -55,6 +55,8 @@ abstract final class WorklyTheme {
       onSurfaceVariant: secondaryText,
       outline: border,
       outlineVariant: border.withValues(alpha: .55),
+      tertiary: isDark ? WorklyColors.darkWarning : WorklyColors.lightWarning,
+      onTertiary: isDark ? WorklyColors.darkBackground : Colors.white,
       error: isDark ? WorklyColors.darkError : WorklyColors.lightError,
       onError: isDark ? WorklyColors.darkBackground : Colors.white,
     );
