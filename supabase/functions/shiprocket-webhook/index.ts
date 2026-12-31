@@ -96,9 +96,11 @@ Deno.serve(async(req:Request)=>{
     if(handedOverForAll){
      const {data:returnRequest,error:rrLookupError}=await db.from("return_requests").select("id,return_type,status").eq("order_id",returnRow.order_id).maybeSingle();
      if(rrLookupError)throw rrLookupError;
-     if(returnRequest&&!["refund_pending","refunded"].includes(String(returnRequest.status||"").toLowerCase())){
-      const {error:rrError}=await db.from("return_requests").update({status:"picked_up",updated_at:new Date().toISOString(),admin_note:"Courier pickup confirmed. Razorpay refund can now be initiated."}).eq("id",returnRequest.id);
-      if(rrError)throw rrError;
+     if(returnRequest&&String(returnRequest.status||"").toLowerCase()!=="refunded"){
+      if(String(returnRequest.status||"").toLowerCase()!=="refund_pending"){
+       const {error:rrError}=await db.from("return_requests").update({status:"picked_up",updated_at:new Date().toISOString(),admin_note:"Courier pickup confirmed. Razorpay refund can now be initiated."}).eq("id",returnRequest.id);
+       if(rrError)throw rrError;
+      }
       const {data:order,error:orderError}=await db.from("orders").select("id,subtotal,payment_method,payment_status").eq("id",returnRow.order_id).maybeSingle();
       if(orderError)throw orderError;
       if(order&&String(order.payment_method||"").toLowerCase()==="razorpay"&&["paid","captured","completed","success"].includes(String(order.payment_status||"").toLowerCase())){
