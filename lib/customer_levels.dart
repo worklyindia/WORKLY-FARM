@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CustomerTrustPage extends StatefulWidget {
@@ -40,7 +41,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
     ];
     return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(tooltip:'Customer Level Guide',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerLevelGuidePage())),icon:const Icon(Icons.info_outline)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!),const SizedBox(height:10),OutlinedButton(onPressed:load,child:const Text('Try Again'))])):
-      stats==null?const Center(child:Text('Performance data unavailable.')):ListView(padding:const EdgeInsets.all(16),children:[
+      stats==null?const Center(child:Text('Performance data unavailable.')):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
           Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xFF332B18),shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:const Icon(Icons.person_pin_circle_outlined,size:38,color:Color(0xFFE0B34D))),
           const SizedBox(height:8),Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:const Color(0xFF4A3B1D),borderRadius:BorderRadius.circular(28),border:Border.all(color:const Color(0xFFE0B34D),width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.stars_rounded,color:Color(0xFFFFD77A)),const SizedBox(width:8),Text(level,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white))])),
@@ -70,7 +71,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
           );
         }),
         const SizedBox(height:14),const Text('Order history',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-        const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)])));}),
+        const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:metrics.length,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:1.65),itemBuilder:(c,i){final m=metrics[i];return Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Icon(m.$3,color:Theme.of(context).colorScheme.primary),const SizedBox(height:6),Text(m.$2,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(m.$1,maxLines:2,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall)])));}),
         const SizedBox(height: 12),
         Card(child: ListTile(
           leading: const Icon(Icons.calendar_month_outlined),
@@ -87,8 +88,8 @@ class CustomerLevelGuidePage extends StatelessWidget {
   static const Color gold = Color(0xFFE0B34D);
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Customer Level Guide')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+    body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
         Text('How customer levels work', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         SizedBox(height: 8), Text('Your level grows with successfully delivered orders. When courier tracking is available, your on-time delivery rate must also meet the level requirement. There is no fixed waiting period; your level is recalculated as order and tracking records update.'),
       ]))),
