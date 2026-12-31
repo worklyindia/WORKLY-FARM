@@ -2716,9 +2716,14 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
       final invoiceOrder = Map<String, dynamic>.from(order);
       invoiceOrder['customer'] = customer;
       for (final sellerId in sellerIds) {
-        final seller = await Supabase.instance.client.from('seller_profiles')
-            .select('id,seller_code,store_name,legal_business_name,billing_address,billing_city,billing_state,billing_pincode,gstin,gst_registered,state')
-            .eq('id', sellerId).single();
+        final sellerRows = await Supabase.instance.client.rpc(
+          'get_order_seller_invoice_profile',
+          params: {'p_order_id': order['id'], 'p_seller_id': sellerId},
+        );
+        if (sellerRows is! List || sellerRows.isEmpty) {
+          throw Exception('Seller Invoice Details Are Not Available For This Order.');
+        }
+        final seller = Map<String, dynamic>.from(sellerRows.first as Map);
         final sellerItems = allItems.whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .where((item) => item['seller_id']?.toString() == sellerId).toList();
