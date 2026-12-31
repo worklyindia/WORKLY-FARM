@@ -685,8 +685,8 @@ Deno.serve(async(req)=>{
   if(saved?.razorpay_order_id){
    gateway=await fetchById(String(saved.razorpay_order_id));
   }else if(mayCreateRazorpayOrder(claim)){
-   // Only the invocation that atomically claimed create_allowed may POST.
-   // The database flag is committed before this network call and never reset automatically.
+   // Repeated POSTs use the exact same unique Razorpay receipt for this attempt.
+   // Razorpay rejects duplicate receipts and returns the existing order via receipt lookup.
    let createResponse:Response|undefined;
    let createBody:any={};
    try{
@@ -734,7 +734,7 @@ Deno.serve(async(req)=>{
   });
   if(txInsertError){
    const {data:winner,error:winnerError}=await admin.from("payment_transactions")
-    .select("id,provider_order_id,status").eq("provider","razorpay").eq("order_id",orderId).maybeSingle();
+    .select("id,provider_order_id,status").eq("provider","razorpay").eq("order_id",orderId).in("status",["created","authorized","captured","partially_refunded","refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
    if(winnerError||!winner||winner.provider_order_id!==String(gateway.id))
     return json({error:"Payment order exists at Razorpay but its local record needs reconciliation. Do not pay again."},503);
   }
