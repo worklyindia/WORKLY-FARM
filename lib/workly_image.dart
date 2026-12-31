@@ -43,10 +43,6 @@ class WorklyNetworkImage extends StatelessWidget {
           .round()
           .clamp(1, maxCacheDimension)
           .toInt();
-      final cacheHeight = (cacheWidth / safeRatio)
-          .round()
-          .clamp(1, maxCacheDimension)
-          .toInt();
       return AspectRatio(
         aspectRatio: safeRatio,
         child: ClipRRect(
@@ -60,7 +56,6 @@ class WorklyNetworkImage extends StatelessWidget {
               fit: fit,
               alignment: alignment,
               cacheWidth: cacheWidth,
-              cacheHeight: cacheHeight,
               semanticLabel: decorative ? null : semanticLabel,
               excludeFromSemantics: decorative,
               loadingBuilder: (context, child, progress) => progress == null
@@ -119,7 +114,6 @@ class WorklyNetworkAvatar extends StatelessWidget {
           url,
           fit: BoxFit.cover,
           cacheWidth: pixels,
-          cacheHeight: pixels,
           semanticLabel: semanticLabel,
           errorBuilder: (context, error, stackTrace) =>
               ColoredBox(
