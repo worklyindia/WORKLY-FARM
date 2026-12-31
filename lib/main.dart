@@ -417,7 +417,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
       : SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
       final row=categoryRows[i];final cat=row['name'].toString();final logo=row['image_url']?.toString()??'';
       return GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:cat,products:(products.where((p)=>p.category.toLowerCase()==cat.toLowerCase()).toList()..sort(_compareProductRatings)),onAdd:_add))),child:SizedBox(width:68,child:Column(children:[
-        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
+        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(_categoryIcon(cat),size:27))):Icon(_categoryIcon(cat),size:27)),
         const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
     }))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular Products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(_showHomeSkeleton&&list.isEmpty)const _HomeSkeletonBar(width:42,height:12) else Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
@@ -448,9 +448,9 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                       color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       alignment: Alignment.center,
                       child: p.imageUrl == null
-                        ? Text(p.emoji, style: const TextStyle(fontSize: 52))
+                        ? const Icon(Icons.inventory_2_outlined, size: 52)
                         : Image.network(p.imageUrl!, width:double.infinity, height:double.infinity, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => Text(p.emoji, style: const TextStyle(fontSize: 52))),
+                            errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined, size: 52)),
                     )),
                     Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
                   ]),
@@ -539,8 +539,8 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
                         ),
                         alignment:Alignment.center,
                         child:(categoryRows[index]['image_url']?.toString().isNotEmpty??false)
-                          ? ClipRRect(borderRadius:BorderRadius.circular(17),child:Image.network(categoryRows[index]['image_url'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(c),style:const TextStyle(fontSize:58))))
-                          : Text(_emojiFor(c),style:const TextStyle(fontSize:58)),
+                          ? ClipRRect(borderRadius:BorderRadius.circular(17),child:Image.network(categoryRows[index]['image_url'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(_categoryIcon(c),size:58)))
+                          : Icon(_categoryIcon(c),size:58),
                       ),
                     ),
                     const SizedBox(height:14),
@@ -675,11 +675,11 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final total=widget.images.length+(widget.videoUrl?.isNotEmpty==true?1:0);
-    if(total==0)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:Text(widget.placeholder,style:const TextStyle(fontSize:100)));
+    if(total==0)return Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:Icon(Icons.inventory_2_outlined,size:80,color:Theme.of(context).colorScheme.onSurfaceVariant));
     return Stack(fit:StackFit.expand,children:[
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
         if(index<widget.images.length){
-          final image=_VelocityTilt(child:Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72))))));
+          final image=_VelocityTilt(child:Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Icon(Icons.inventory_2_outlined,size:72,color:Theme.of(context).colorScheme.onSurfaceVariant)))));
           return index==0&&widget.heroTag!=null?Hero(tag:widget.heroTag!,createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),flightShuttleBuilder:(_,animation,direction,fromContext,toContext)=>FadeTransition(opacity:animation,child:toContext.widget),child:image):image;
         }
         return _ProductVideoPlayer(url:widget.videoUrl!);
@@ -1202,9 +1202,9 @@ class _MarketplaceProductCard extends StatelessWidget {
           Expanded(child:Stack(children:[
             Positioned.fill(child:Container(width:double.infinity,color:colors.surfaceContainerHighest,
               alignment:Alignment.center,
-              child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
+              child:product.imageUrl==null?const Icon(Icons.inventory_2_outlined,size:52):
                 (product.id==null
-                  ?Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52)))
+                  ?Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.inventory_2_outlined,size:52))
                   :Hero(tag:'workly-product-${product.id}',createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),child:Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))))),
             Positioned(top:3,right:3,child:_ProductFavoriteButton(product:product)),
           ])),
@@ -1354,6 +1354,18 @@ class FarmProduct {
       ratingAverage: _averageReviewRating(row['product_reviews']) ?? (row['rating_average'] as num?)?.toDouble() ?? 0,
       reviewCount: row['product_reviews'] is List ? (row['product_reviews'] as List).length : ((row['review_count'] as num?)?.toInt() ?? 0),
     );
+  }
+}
+
+IconData _categoryIcon(String category) {
+  switch(category.toLowerCase()) {
+    case 'grains': return Icons.grain;
+    case 'pulses': return Icons.spa_outlined;
+    case 'fruits': return Icons.eco_outlined;
+    case 'vegetables': return Icons.local_florist_outlined;
+    case 'oilseeds': return Icons.spa_outlined;
+    case 'spices': return Icons.local_fire_department_outlined;
+    default: return Icons.category_outlined;
   }
 }
 
@@ -2536,9 +2548,9 @@ class _ProductCard extends StatelessWidget {
       Expanded(child: Container(
         width: double.infinity, color: const Color(0xFFEFF5EC),
         child: product.imageUrl == null
-            ? Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))
+            ? const Center(child: Icon(Icons.inventory_2_outlined, size: 58))
             : Image.network(product.imageUrl!, fit: BoxFit.cover, width: double.infinity,
-                errorBuilder: (_, __, ___) => Center(child: Text(product.emoji, style: const TextStyle(fontSize: 58)))),
+                errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.inventory_2_outlined, size: 58))),
       )),
       Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), child: Column(
         crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -3627,7 +3639,7 @@ class CategoryProductsPage extends StatelessWidget {
       onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>onAdd(p)))),
       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Expanded(child:Stack(children:[
-          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?Text(p.emoji,style:const TextStyle(fontSize:48)):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>Text(p.emoji,style:const TextStyle(fontSize:48))))),
+          Positioned.fill(child:Container(width:double.infinity,color:Theme.of(context).colorScheme.surfaceContainerHighest,alignment:Alignment.center,child:p.imageUrl==null?const Icon(Icons.inventory_2_outlined,size:48):Image.network(p.imageUrl!,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Icon(Icons.inventory_2_outlined,size:48)))),
           Positioned(top:3,right:3,child:_ProductFavoriteButton(product:p)),
         ])),
         Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
