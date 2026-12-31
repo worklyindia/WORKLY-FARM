@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -66,8 +67,8 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
 
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Shared Cost Settings'),actions:[IconButton(onPressed:loading||saving?null:load,icon:const Icon(Icons.refresh))]),
-    body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Delivery Cost Split',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),
         const Text('Set how delivery charges are shared. Percentages must total 100%. Changes apply to new quotes and shipments.'),
