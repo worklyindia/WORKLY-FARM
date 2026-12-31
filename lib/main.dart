@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
+import 'dart:ui' show FontFeature;
 import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
@@ -874,8 +875,17 @@ class _ProductPriceBlock extends StatelessWidget {
     final saved=product.price-finalPrice;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
       Wrap(crossAxisAlignment:WrapCrossAlignment.center,spacing:6,runSpacing:2,children:[
-        Text('${_formatProductPrice(finalPrice)} / ${product.unit}',
-          style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A))),
+        AnimatedSwitcher(
+          duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:220),
+          switchInCurve:Curves.easeOutCubic,
+          transitionBuilder:(child,animation)=>FadeTransition(
+            opacity:animation,
+            child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,0.22),end:Offset.zero).animate(animation),child:child),
+          ),
+          child:Text('${_formatProductPrice(finalPrice)} / ${product.unit}',
+            key:ValueKey<String>('${finalPrice.toStringAsFixed(2)}-${product.unit}'),
+            style:TextStyle(fontSize:compact?13:21,fontWeight:FontWeight.w900,color:const Color(0xFF176B3A),fontFeatures:const [FontFeature.tabularFigures()])),
+        ),
         if(discount>0)Text(_formatProductPrice(product.price),
           style:TextStyle(fontSize:compact?10:13,color:Theme.of(context).colorScheme.onSurfaceVariant,
             decoration:TextDecoration.lineThrough)),
@@ -943,7 +953,11 @@ class _ProductCartButtonState extends State<_ProductCartButton> {
     return SizedBox(height:32,child:Row(children:[
       Expanded(child:IconButton(onPressed:busy?null:()=>_change(-1),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,
         icon:const Icon(Icons.remove_circle_outline,size:20))),
-      Text(quantity.toString(),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900)),
+      AnimatedSwitcher(
+        duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?80:180),
+        transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,0.25),end:Offset.zero).animate(animation),child:child)),
+        child:Text(quantity.toString(),key:ValueKey<int>(quantity),style:const TextStyle(fontSize:12,fontWeight:FontWeight.w900,fontFeatures:[FontFeature.tabularFigures()])),
+      ),
       Expanded(child:IconButton(onPressed:busy?null:()=>_change(1),visualDensity:VisualDensity.compact,padding:EdgeInsets.zero,
         icon:const Icon(Icons.add_circle_outline,size:20))),
     ]));
