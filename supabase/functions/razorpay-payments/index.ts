@@ -165,7 +165,7 @@ Deno.serve(async(req)=>{
    if(orphanError||!orphan)return json({error:"Orphan payment record unavailable"},500);
    if(orphan.provider_refund_id)return json({received:true,refund_id:orphan.provider_refund_id,status:orphan.status,duplicate:true});
    const refundResponse=await fetch(`https://api.razorpay.com/v1/payments/${p.id}/refund`,{
-    method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+keySecret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":orphan.id},
+    method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+keySecret)}`,"Content-Type":"application/json","X-Refund-Idempotency":orphan.id},
     body:JSON.stringify({amount:Number(p.amount),notes:{reason:"Workly order was not created",workly_order_id:hintedOrder}})
    });
    const refundBody=await refundResponse.json();
@@ -365,9 +365,29 @@ Deno.serve(async(req)=>{
    if(insertError)return json({error:"Could not create refund record"},500);
    refundRow=inserted;
   }
+  // Verify the captured payment and existing refunds with Razorpay before creating another refund.
+  const authHeader=`Basic ${btoa(kid+":"+secret)}`;
+  const paymentCheck=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(tx.provider_payment_id)}`,{headers:{Authorization:authHeader}});
+  const paymentState=await paymentCheck.json().catch(()=>({}));
+  if(!paymentCheck.ok||paymentState.id!==tx.provider_payment_id||paymentState.currency!=="INR"||!["captured","partially_refunded"].includes(String(paymentState.status||""))){
+   return json({error:"Razorpay payment verification failed; refund was not sent",gateway_error:paymentState.error?.description??null},409);
+  }
+  if(Number(paymentState.amount)!==Math.round(Number(tx.amount)*100))return json({error:"Razorpay captured amount does not match the Workly payment record"},409);
+  const refundsCheck=await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(tx.provider_payment_id)}/refunds`,{headers:{Authorization:authHeader}});
+  const refundsState=await refundsCheck.json().catch(()=>({}));
+  if(!refundsCheck.ok||!Array.isArray(refundsState.items))return json({error:"Could not verify existing Razorpay refunds; no new refund was sent",gateway_error:refundsState.error?.description??null},502);
+  const alreadyRefundedPaise=refundsState.items.filter((x:any)=>x.status!=="failed").reduce((sum:number,x:any)=>sum+Number(x.amount||0),0);
+  const refundPaise=Math.round(amount*100);
+  if(alreadyRefundedPaise+refundPaise>Number(paymentState.amount))return json({error:"Refund would exceed the remaining captured amount; admin reconciliation required"},409);
+  const matchingRefund=refundsState.items.find((x:any)=>x.notes?.workly_refund_transaction_id===refundRow.id);
+  if(matchingRefund?.id){
+   const {error:matchSaveError}=await admin.from("refund_transactions").update({provider_refund_id:matchingRefund.id,status:matchingRefund.status==="failed"?"failed":"pending",failure_message:matchingRefund.error_description??null,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
+   if(matchSaveError)return json({error:"Existing Razorpay refund found but Workly ledger reconciliation failed"},500);
+   return json({refund_id:matchingRefund.id,status:matchingRefund.status,already_started:true});
+  }
   const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
-   method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":refundRow.id},
-   body:JSON.stringify({amount:Math.round(amount*100),notes:{workly_return_request_id:returnId}})
+   method:"POST",headers:{Authorization:authHeader,"Content-Type":"application/json","X-Refund-Idempotency":refundRow.id},
+   body:JSON.stringify({amount:refundPaise,notes:{workly_refund_transaction_id:refundRow.id,workly_order_id:orderId,workly_return_request_id:returnId||"none"}})
   });
   const gateway=await response.json();
   if(!response.ok||!gateway.id){
