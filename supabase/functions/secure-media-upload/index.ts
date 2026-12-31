@@ -4,7 +4,7 @@ import { validateImage, MAX_UPLOAD_BYTES, isSafePublicImagePath } from "./upload
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-media-purpose",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-media-purpose, x-assignment-id",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Vary": "Origin",
 };
