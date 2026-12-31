@@ -853,16 +853,27 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   final entries=<Map<String,dynamic>>[
     ...withdrawals.map((w)=>{'kind':'withdrawal','row':w,'time':DateTime.tryParse(w['created_at']?.toString()??'')}),
     ...transactions.map((tx)=>{'kind':'transaction','row':tx,'time':DateTime.tryParse(tx['created_at']?.toString()??'')}),
+    ...holds.map((h)=>{'kind':'hold','row':h,'time':DateTime.tryParse((h['updated_at']??h['delivered_at']??h['created_at'])?.toString()??'')}),
+    ...pendingHistory.map((p)=>{'kind':'pending','row':p,'time':DateTime.tryParse((p['updated_at']??p['created_at'])?.toString()??'')}),
   ]..sort((a,b)=>((b['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)).compareTo((a['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)));
+  if(entries.isEmpty)return [const Padding(padding:EdgeInsets.all(12),child:Text('No Wallet Activity Yet'))];
   return entries.map((entry){
     final row=entry['row'] as Map<String,dynamic>;
     if(entry['kind']=='withdrawal'){
       final status=(row['status']??'pending').toString();
       final color=status=='paid'?Colors.green:status=='rejected'?Colors.red:Colors.orange;
-      return Card(child:ListTile(leading:Icon(status=='paid'?Icons.check_circle:status=='rejected'?Icons.cancel:Icons.hourglass_top,color:color),title:Text('Withdrawal • ${money(row['amount'])} • ${status.toUpperCase()}'),subtitle:Text('${ist(row['created_at'])}${row['utr_reference']==null?'':'\nUTR: ${row['utr_reference']}'}${row['admin_note']==null?'':'\nNote: ${row['admin_note']}'}')));
+      return Card(child:ListTile(leading:Icon(status=='paid'?Icons.check_circle:status=='rejected'?Icons.cancel:Icons.hourglass_top,color:color),title:Text('Withdrawal • ${money(row['amount'])} • ${status.toUpperCase()}'),subtitle:Text('${ist(row['created_at'])}${row['utr_reference']==null?'':'\\nUTR: ${row['utr_reference']}'}${row['admin_note']==null?'':'\\nNote: ${row['admin_note']}'}')));
+    }
+    if(entry['kind']=='hold'){
+      final status=(row['status']??'held').toString();
+      final color=status=='released'?Colors.green:status=='refunded'?Colors.red:Colors.amber;
+      return Card(child:ListTile(leading:Icon(status=='released'?Icons.lock_open:status=='refunded'?Icons.assignment_return:Icons.lock_clock,color:color),title:Text('Hold Balance • Order #${row['order_id'].toString().substring(0,8)}'),subtitle:Text('${money(row['gross_sale'])} • ${status.replaceAll('_',' ').toUpperCase()}\\nUpdated: ${ist(row['updated_at']??row['delivered_at']??row['created_at'])}')));
+    }
+    if(entry['kind']=='pending'){
+      return Card(child:ListTile(leading:const Icon(Icons.shopping_bag_outlined,color:Color(0xFF398BCB)),title:Text('Pending Sales • Order #${row['order_id'].toString().substring(0,8)}'),subtitle:Text('Order Processing • ${ist(row['updated_at']??row['created_at'])}'),trailing:Text(money(row['_seller_amount']),style:const TextStyle(color:Color(0xFF398BCB),fontWeight:FontWeight.w900))));
     }
     final credit=row['transaction_type']=='credit';
-    return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(row['description']?.toString()??'Wallet Transaction'),subtitle:Text(ist(row['created_at'])),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));
+    return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(row['description']?.toString()??'Available Balance Transaction'),subtitle:Text(ist(row['created_at'])),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));
   }).toList();
  }
  String ist(dynamic raw){final d=DateTime.tryParse(raw?.toString()??'');if(d==null)return '—';final t=d.toLocal();return '${t.day.toString().padLeft(2,'0')}/${t.month.toString().padLeft(2,'0')}/${t.year} ${t.hour%12==0?12:t.hour%12}:${t.minute.toString().padLeft(2,'0')} ${t.hour>=12?'PM':'AM'}';}
@@ -872,7 +883,8 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
   holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
-  final pendingRows=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,orders(id,status,order_items(seller_id,quantity,unit_price))').eq('seller_id',widget.sellerId).order('updated_at',ascending:false).limit(500));
+  final pendingRows=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,created_at,updated_at,orders(id,status,order_items(seller_id,quantity,unit_price))').eq('seller_id',widget.sellerId).order('updated_at',ascending:false).limit(500));
+  pendingHistory=[];
   pendingOrderSales=0;pendingOrderCount=0;
   final seenOrderIds=<String>{};
   bool terminal(String value)=>value.contains('deliver')||value.contains('cancel')||value.contains('refund')||value.contains('return')||value.contains('fail');
@@ -885,7 +897,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     if(terminal(orderStatus)||terminal(fulfillmentStatus))continue;
     final lines=order['order_items'] is List?order['order_items'] as List:[];
     final total=lines.where((x)=>_walletMap(x)['seller_id']?.toString()==widget.sellerId).fold<num>(0,(sum,x){final line=_walletMap(x);return sum+((line['quantity'] as num?)??0)*((line['unit_price'] as num?)??0);});
-    if(total>0){pendingOrderSales+=total;pendingOrderCount++;}
+    if(total>0){pendingOrderSales+=total;pendingOrderCount++;pendingHistory.add({...row,'_seller_amount':total});}
   }
  }catch(e){error=e.toString();}finally{_refreshing=false;if(mounted)setState(()=>loading=false);}}
  Future<void> addBank()async{final h=TextEditingController(),b=TextEditingController(),n=TextEditingController(),i=TextEditingController();try{
@@ -977,7 +989,8 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
       subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nSeller Delivery Share: ${money(h['delivery_charge'])} • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
       isThreeLine:true,
      )),
-     if(transactions.isNotEmpty||withdrawals.isNotEmpty)const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Wallet Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+     const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Wallet Activity History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
+     const Padding(padding:EdgeInsets.only(bottom:8),child:Text('Pending Sales, Hold Balance, Available Balance, Refund Adjustments And Withdrawals',style:TextStyle(fontSize:11))),
      ..._combinedWalletHistory(),
     ]),
    ),
