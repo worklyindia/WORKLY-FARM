@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'workly_theme.dart';
 
@@ -29,7 +30,7 @@ class _SellerLevelPageState extends State<SellerLevelPage> {
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Performance'), actions: [IconButton(tooltip: 'Seller Level Guide', onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const SellerLevelGuidePage())), icon: const Icon(Icons.info_outline)), IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator()) :
-      error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
+      error != null ? Center(child: Padding(padding: const EdgeInsets.all(WorklySpace.x6), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12), OutlinedButton(onPressed: load, child: const Text('Try Again'))]))) :
       stats == null ? const Center(child: Text('Performance data unavailable.')) :
       _SellerPerformanceContent(stats: stats!, protection: protection, storeName: widget.storeName, logoUrl: widget.logoUrl),
   );
@@ -100,7 +101,7 @@ class _SellerPerformanceContent extends StatelessWidget {
       ('Total Reviews', _n(stats['review_count']).toString(), Icons.rate_review_outlined),
       ('Listed Products', _n(stats['product_count']).toString(), Icons.inventory_2_outlined),
     ];
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
         Icon(Icons.storefront, size: 42, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 10),
@@ -139,7 +140,7 @@ class _SellerPerformanceContent extends StatelessWidget {
       const SizedBox(height: 10),
       GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: metrics.length,
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.65),
-        itemBuilder: (context, i) { final m = metrics[i]; return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        itemBuilder: (context, i) { final m = metrics[i]; return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(m.$3, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 7),
           Text(m.$2, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           Text(m.$1, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
@@ -153,7 +154,7 @@ class _SellerPerformanceContent extends StatelessWidget {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         children: [
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+          Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -163,7 +164,7 @@ class _SellerPerformanceContent extends StatelessWidget {
               Text('Customer Rating', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
             ],
           ))),
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+          Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -186,8 +187,8 @@ class SellerLevelGuidePage extends StatelessWidget {
   static const Color green = Color(0xFF65C995);
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Seller Level Guide')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+    body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
         Text('How seller levels work', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         SizedBox(height: 8), Text('Your level is recalculated from completed deliveries, verified seller-fault rate and customer product ratings. Levels recognise consistent service quality. There is no fixed calendar waiting period; you qualify when all requirements are met.'),
       ]))),
