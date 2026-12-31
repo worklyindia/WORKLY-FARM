@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
 import 'workly_theme.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -40,7 +41,7 @@ class _CustomerTrustPageState extends State<CustomerTrustPage>{
       ('Cancellations',n('cancellation_requests').toString(),Icons.event_busy_outlined),
       ('Refunds & Returns',n('refund_return_requests').toString(),Icons.assignment_return_outlined),
     ];
-    return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(tooltip:'Customer Level Guide',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerLevelGuidePage())),icon:const Icon(Icons.info_outline)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+    return Scaffold(appBar:AppBar(title:const Text('Performance'),actions:[IconButton(tooltip:'Customer Level Guide',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerLevelGuidePage())),icon:const Icon(Icons.info_outline)),IconButton(onPressed:load,tooltip:'Refresh',icon:const WorklyIcon(Icons.refresh))]),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!),const SizedBox(height:10),OutlinedButton(onPressed:load,child:const Text('Try Again'))])):
       stats==null?const Center(child:Text('Performance data unavailable.')):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
         Card(child:Padding(padding:const EdgeInsets.all(18),child:Column(children:[
