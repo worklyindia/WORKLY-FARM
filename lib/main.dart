@@ -1649,6 +1649,9 @@ Widget _recedeUnderSheet(BuildContext context,Widget child) {
       final progress=routeProgress>_cartSheetProgress.value
           ?routeProgress
           :_cartSheetProgress.value;
+      if(MediaQuery.of(context).disableAnimations){
+        return Opacity(opacity:1-0.08*progress,child:child);
+      }
       return Transform.scale(
         scale:1-0.08*progress,
         child:ClipRRect(
