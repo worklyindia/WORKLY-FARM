@@ -136,7 +136,7 @@ Deno.serve(async (req: Request) => {
       const chosenReason = allowedReasons.find(x => x.toLowerCase() === reason.toLowerCase());
       if (!chosenReason) return json({ error: "Select a valid Shiprocket return reason." }, 422);
       const { data: order, error: orderError } = await db.from("orders")
-        .select("id,customer_id,status,delivery_address,payment_method,created_at")
+        .select("id,customer_id,status,subtotal,delivery_fee,delivery_address,payment_method,created_at")
         .eq("id", orderId).eq("customer_id", auth.user.id).maybeSingle();
       if (orderError) throw orderError;
       if (!order) return json({ error: "Order not found for this customer." }, 404);
@@ -167,6 +167,32 @@ Deno.serve(async (req: Request) => {
       if (priorReturnError) throw priorReturnError;
       if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
       const returnType = priorReturn?.return_type || inferredReturnType;
+      const { data: sharedCost, error: sharedCostError } = await db.from("shared_delivery_cost_settings")
+        .select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
+      const { data: refundSettings, error: refundSettingsError } = await db.from("refund_product_settings")
+        .select("is_enabled,refund_original_delivery_on_seller_fault,refund_original_delivery_on_customer_change_mind").eq("id",1).single();
+      if (sharedCostError || !sharedCost?.is_enabled || refundSettingsError || !refundSettings?.is_enabled) {
+        return json({ error: "Admin Refund / Shared Cost Settings Are Unavailable." }, 503);
+      }
+      const { data: priorReverseRows, error: priorReverseError } = await db.from("shiprocket_return_shipments")
+        .select("seller_id,reverse_charge").eq("order_id",orderId).not("reverse_charge","is",null);
+      if (priorReverseError) throw priorReverseError;
+      const existingReverseCharge = (priorReverseRows || [])
+        .filter((x:any)=>x.seller_id!==sellerId)
+        .reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.reverse_charge)||0),0);
+      const refundOriginalDelivery = returnType === "seller_fault"
+        ? refundSettings.refund_original_delivery_on_seller_fault === true
+        : refundSettings.refund_original_delivery_on_customer_change_mind === true;
+      const refundPreview = {
+        product_amount: Number(order.subtotal || 0),
+        original_delivery_fee: Number(order.delivery_fee || 0),
+        existing_reverse_charge: Number(existingReverseCharge.toFixed(2)),
+        customer_percent: Number(sharedCost.customer_percent),
+        seller_percent: Number(sharedCost.seller_percent),
+        workly_mart_percent: Number(sharedCost.workly_mart_percent),
+        refund_original_delivery: refundOriginalDelivery,
+        return_type: returnType,
+      };
       const { data: existing, error: existingError } = await db.from("shiprocket_returns")
         .select("*").eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
       if (existingError) throw existingError;
@@ -227,7 +253,7 @@ Deno.serve(async (req: Request) => {
         estimated_delivery: x.etd || null,
       })).filter((x: any) => x.courier_company_id && Number.isFinite(x.rate) && x.rate >= 0);
       if (!options.length) return json({ error: "No reverse-pickup courier is serviceable for this PIN-code route." }, 422);
-      if (!selectedCourierId) return json({ quote_required: true, return_type: returnType, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
+      if (!selectedCourierId) return json({ quote_required: true, return_type: returnType, refund_preview: refundPreview, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
       const selected = options.find((x: any) => x.courier_company_id === selectedCourierId);
       const confirmedRate = Number(body.confirmed_return_rate);
       if (!selected || !Number.isFinite(confirmedRate) || Number(confirmedRate.toFixed(2)) !== Number(selected.rate.toFixed(2))) {
