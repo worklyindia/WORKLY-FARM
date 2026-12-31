@@ -107,7 +107,7 @@ class _SellerPerformanceContent extends StatelessWidget {
         const SizedBox(height: 10),
         Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer,borderRadius:BorderRadius.circular(28),border:Border.all(color:Theme.of(context).colorScheme.primary,width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.storefront,color:Theme.of(context).colorScheme.onPrimaryContainer),const SizedBox(width:8),Text(level,style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Theme.of(context).colorScheme.onPrimaryContainer))])),
         const SizedBox(height: 10),
-        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 10)),
+        ClipRRect(borderRadius: BorderRadius.circular(WorklyRadius.featured), child: LinearProgressIndicator(value: progress, minHeight: 10)),
         const SizedBox(height: 8),
         Text(level == 'Diamond Seller' ? 'Top Seller Level Achieved' : '${_pct(stats['level_progress'])} Progress To $next', style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
