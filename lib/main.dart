@@ -165,7 +165,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(!supabaseConfigured){if(mounted)setState(()=>loading=false);return;}
     try{
       final db=Supabase.instance.client;
-      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).eq('seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
+      final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating)').eq('status','active').gt('available_quantity',0).eq('seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
       final cats=await db.from('categories').select('id,name,image_url').eq('is_active',true).order('sort_order');
       final freshProducts=rows.map((r)=>FarmProduct.fromMap(r)).toList()..sort(_compareProductRatings);
       final freshCategories=List<Map<String,dynamic>>.from(cats);
@@ -448,7 +448,7 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
     if(user==null)return [];
     final countryCode=await _getCustomerCountryCode();
     final rows=await Supabase.instance.client.from('product_favorites')
-      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating))')
+      .select('products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url),product_reviews(rating))')
       .eq('user_id',user.id).eq('products.seller_profiles.pickup_country_code',countryCode).order('created_at',ascending:false);
     return rows.map((r)=>r['products']).whereType<Map<String,dynamic>>()
       .map((r)=>FarmProduct.fromMap(r)).where((p)=>(p.availableQuantity??0)>0).toList();
@@ -706,7 +706,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
       if(supabaseConfigured){
         final safe=term.replaceAll('%','').replaceAll(',',' ').trim();
         final rows=await Supabase.instance.client.from('products')
-          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url)')
+          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url)')
           .eq('status','active').gt('available_quantity',0)
           .eq('seller_profiles.pickup_country_code',await _getCustomerCountryCode())
           .or('name.ilike.%$safe%,description.ilike.%$safe%').order('created_at',ascending:false).limit(60);
@@ -1083,7 +1083,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
     try {
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles!inner(pickup_country_code,store_name,district,logo_url)')
+          .select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url)')
           .eq('status', 'active')
           .gt('available_quantity', 0)
           .eq('seller_profiles.pickup_country_code', await _getCustomerCountryCode())
@@ -1389,7 +1389,7 @@ class _CartPageState extends State<_CartPage> {
   Future<List<Map<String, dynamic>>> _loadCart() async {
     if (!supabaseConfigured || Supabase.instance.client.auth.currentUser == null) return [];
     final rows = await Supabase.instance.client.from('cart_items')
-        .select('id,quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url))').order('created_at', ascending: false);
+        .select('id,quantity,products(id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles:seller_profiles_public(store_name,district,logo_url))').order('created_at', ascending: false);
     return List<Map<String, dynamic>>.from(rows);
   }
   void _openPurchasedProduct() {
@@ -1462,7 +1462,7 @@ class _CartPageState extends State<_CartPage> {
     // Fetch cart, saved addresses and profile together to avoid serial network waits.
     final initialData = await Future.wait<dynamic>([
       db.from('cart_items')
-          .select('quantity,products(id,seller_id,name,description,price,unit,status,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles!inner(pickup_country_code,store_name,district,logo_url))')
+          .select('quantity,products(id,seller_id,name,description,price,unit,status,available_quantity,image_paths,video_url,discount_percent,categories(name),shipping_weight_kg,shipping_length_cm,shipping_breadth_cm,shipping_height_cm,seller_profiles:seller_profiles_public!inner(pickup_country_code,store_name,district,logo_url))')
           .eq('user_id', user.id),
       db.from('customer_addresses').select('*').eq('user_id', user.id)
           .order('is_default', ascending: false).order('created_at', ascending: false),
@@ -2446,8 +2446,8 @@ class _OrdersPageState extends State<_OrdersPage> {
     Future<List<Map<String, dynamic>>> fetch() async {
       final result = await client.from('orders').select(
         'id,status,subtotal,delivery_fee,total_amount,created_at,payment_status,payment_method,delivery_address,'
-        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths,hsn_code,gst_rate,gst_price_inclusive),seller_profiles(store_name)),'
-        'seller_order_fulfillments(status,seller_profiles(store_name)),'
+        'order_items(id,product_id,seller_id,quantity,unit_price,products(id,name,unit,image_paths,hsn_code,gst_rate,gst_price_inclusive),seller_profiles:seller_profiles_public(store_name)),'
+        'seller_order_fulfillments(status,seller_profiles:seller_profiles_public(store_name)),'
         'delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone)),'
         'return_requests(id,status),cod_refund_payouts(id,status,amount,utr_reference,created_at),order_refund_requests(id,status,requested_amount,created_at),customer_order_cancellation_requests(id,status),shiprocket_shipments(id,awb_code,courier_name,tracking_url,current_status,etd,delivered_at),shiprocket_returns(id,seller_id,awb_code,courier_name,status,current_status,tracking_url,return_reason)'
       ).order('created_at', ascending: false);
