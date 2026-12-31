@@ -79,7 +79,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
   final captured=rows.where((r)=>r['event_type']=='payment.captured').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
   final refunded=rows.where((r)=>r['event_type']=='refund.processed').fold<num>(0,(s,r)=>s+((r['amount_paise'] as num?)??0));
   return Scaffold(appBar:AppBar(title:const Text('Razorpay Events'),actions:[
-   IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
+   IconButton(tooltip:'Copy filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),
    IconButton(tooltip:'Refresh',onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh)),
   ]),body:RefreshIndicator(onRefresh:()=>load(),child:ListView(padding:const EdgeInsets.only(bottom:24),children:[
    SizedBox(height:50,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:10),children:[
@@ -93,19 +93,19 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
     Expanded(child:_metric('Refunded',_evMoney(refunded/100))),
     Expanded(child:_metric('Risk',rows.where((r)=>isRisk((r['event_type']??'').toString())).length.toString())),
    ]),const SizedBox(height:10),
-   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(controller:searchCtrl,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Search Payment ID, Email, Phone…',border:const OutlineInputBorder(),suffixIcon:search.isEmpty?null:IconButton(onPressed:(){searchCtrl.clear();setState(()=>search='');},icon:const Icon(Icons.close))),onChanged:(v)=>setState(()=>search=v))),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(controller:searchCtrl,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Search payment ID, email or phone',border:const OutlineInputBorder(),suffixIcon:search.isEmpty?null:IconButton(onPressed:(){searchCtrl.clear();setState(()=>search='');},icon:const Icon(Icons.close))),onChanged:(v)=>setState(()=>search=v))),
    const SizedBox(height:10),
-   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:DropdownButtonFormField<String>(value:eventType,isExpanded:true,decoration:const InputDecoration(labelText:'Event Name',border:OutlineInputBorder(),prefixIcon:Icon(Icons.filter_list)),items:[const DropdownMenuItem(value:'all',child:Text('All Event Names')),for(final t in eventTypes)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v){setState(()=>eventType=v??'all');load();})),
+   Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:DropdownButtonFormField<String>(value:eventType,isExpanded:true,decoration:const InputDecoration(labelText:'Event type',border:OutlineInputBorder(),prefixIcon:Icon(Icons.filter_list)),items:[const DropdownMenuItem(value:'all',child:Text('All Event types')),for(final t in eventTypes)DropdownMenuItem(value:t,child:Text(t))],onChanged:(v){setState(()=>eventType=v??'all');load();})),
    SizedBox(height:44,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:12),children:[
     for(final f in [('all','All Time'),('today','Today'),('7','7 Day'),('30','30 Day'),('6m','6 Month'),('1y','1 Year')])
      Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(f.$2),selected:period==f.$1,showCheckmark:false,onSelected:(_){setState(()=>period=f.$1);load();})),
    ])),
    if(error!=null)Padding(padding:const EdgeInsets.all(14),child:Text(error!,style:const TextStyle(color:Colors.red))),
    if(loading&&rows.isEmpty)const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator())),
-   if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(36),child:Center(child:Text('No Events Yet. Verified Razorpay Webhooks Will Appear Here.'))),
+   if(!loading&&visible.isEmpty&&error==null)const Padding(padding:EdgeInsets.all(36),child:Center(child:Text('No payment events yet. Verified Razorpay webhooks will appear here.'))),
    for(final r in visible)_eventRecord(r),
    if(loadingMore)const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator())),
-   if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
+   if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
   ])));
  }
  Widget _groupChip(String key,String label,IconData icon)=>Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(avatar:Icon(icon,size:16),label:Text('$label  '+groupCount(key).toString()),selected:group==key,showCheckmark:false,onSelected:(_){setState(() { group=key; eventType='all'; });load();}));
@@ -124,7 +124,7 @@ class _AdminRazorpayEventsPageState extends State<AdminRazorpayEventsPage>{
  }
  void _showDetails(Map<String,dynamic> row){
   showModalBottomSheet<void>(context:context,isScrollControlled:true,showDragHandle:true,builder:(ctx)=>DefaultTabController(length:2,child:SafeArea(child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:Column(children:[
-   Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.receipt_long_outlined),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Event Details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text(row['event_type']?.toString()??'Razorpay Event',style:const TextStyle(fontSize:12,color:Colors.grey))])),IconButton(onPressed:()=>_copy(row['payload']),icon:const Icon(Icons.copy_all_outlined))])),
+   Padding(padding:const EdgeInsets.all(16),child:Row(children:[const Icon(Icons.receipt_long_outlined),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Event details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),Text(row['event_type']?.toString()??'Razorpay Event',style:const TextStyle(fontSize:12,color:Colors.grey))])),IconButton(onPressed:()=>_copy(row['payload']),icon:const Icon(Icons.copy_all_outlined))])),
    const TabBar(tabs:[Tab(text:'Details'),Tab(text:'Raw')]),
    Expanded(child:TabBarView(children:[
     ListView(padding:const EdgeInsets.all(16),children:[for(final k in ['event_id','event_type','category','account_id','entity_type','entity_id','amount_paise','currency','status','contact','email','error_code','error_description','signature_verified','handled','handler_note','event_created_at','created_at'])if(row[k]!=null)_eventDetail(k,row[k])]),
@@ -181,7 +181,7 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
     final q=search.toLowerCase(),hay=[r['awb_code'],r['status_text'],r['event_type'],r['event_status'],r['order_id'],r['error_message'],r['payload']].join(' ').toLowerCase();
     return ok&&(q.isEmpty||hay.contains(q));
   }).toList();
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy Filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Shiprocket Events'),actions:[IconButton(tooltip:'Copy filtered CSV',onPressed:visible.isEmpty?null:copyCsv,icon:const Icon(Icons.download_outlined)),IconButton(onPressed:loading||balanceLoading?null:(){load();loadBalance();},icon:const Icon(Icons.refresh))]),body:RefreshIndicator(onRefresh:()async{await load();await loadBalance();},child:ListView(padding:const EdgeInsets.all(16),children:[
     SizedBox(height:46,child:ListView(scrollDirection:Axis.horizontal,children:[for(final f in [('all','All Events'),('processed','Processed'),('failed','Failed'),('unmatched','Unmatched AWB'),('ndr','NDR'),('reverse','Reverse Pickup')])Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(f.$2),selected:filter==f.$1,showCheckmark:false,onSelected:(_){setState(()=>filter=f.$1);load();}))])),
     Card(child:Padding(padding:const EdgeInsets.all(17),child:Row(children:[
       Expanded(child:Text(balanceLoading?'…':balance==null?'—':_evMoney(balance!),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900))),
@@ -203,13 +203,13 @@ class _AdminShiprocketEventsPageState extends State<AdminShiprocketEventsPage>{
       subtitle:Text('AWB '+(r['awb_code']??'Not Available').toString()+'\n'+(r['status_text']??r['error_message']??'Webhook Received').toString()+' · '+_evDate(r['received_at']),maxLines:3),isThreeLine:true,trailing:const Icon(Icons.chevron_right),
     )),
     if(loadingMore)const Padding(padding:EdgeInsets.all(16),child:Center(child:CircularProgressIndicator())),
-    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load More Events'))),
+    if(more&&!loadingMore)Padding(padding:const EdgeInsets.all(16),child:OutlinedButton.icon(onPressed:()=>load(reset:false),icon:const Icon(Icons.expand_more),label:const Text('Load more'))),
   ])));
 }
 Widget _shipStat(String label,int value)=>Column(children:[Text(value.toString(),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900)),Text(label,style:const TextStyle(fontSize:10,color:Colors.grey))]);
 class _PaymentEventDetails extends StatelessWidget{
   const _PaymentEventDetails({required this.row});final Map<String,dynamic> row;
-  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Payment Event Details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),const SizedBox(height:12),for(final e in row.entries.where((e)=>!e.key.startsWith('_')))_eventDetail(e.key,e.value)]))));
+  @override Widget build(BuildContext context)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Payment Event details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),const SizedBox(height:12),for(final e in row.entries.where((e)=>!e.key.startsWith('_')))_eventDetail(e.key,e.value)]))));
 }
 class _ShiprocketEventDetails extends StatelessWidget{
   const _ShiprocketEventDetails({required this.row,required this.onRetry,required this.retrying});final Map<String,dynamic> row;final VoidCallback onRetry;final bool retrying;
@@ -219,7 +219,7 @@ class _ShiprocketEventDetails extends StatelessWidget{
       Padding(padding:const EdgeInsets.all(18),child:Row(children:[
         const Icon(Icons.local_shipping_outlined),const SizedBox(width:10),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          const Text('Shiprocket Event Details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          const Text('Shiprocket Event details',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
           Text('AWB '+(row['awb_code']??'Not Available').toString(),style:const TextStyle(fontSize:12,color:Colors.grey)),
         ])),
         IconButton(tooltip:'Copy Event',onPressed:()=>Clipboard.setData(ClipboardData(text:const JsonEncoder.withIndent('  ').convert(row))),icon:const Icon(Icons.copy_all_outlined)),
