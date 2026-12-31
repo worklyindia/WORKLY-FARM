@@ -3789,7 +3789,7 @@ class _MoreAccountHub extends StatefulWidget {
 class _MoreAccountHubState extends State<_MoreAccountHub>{
   Map<String,dynamic>? profile;bool loading=true;
   @override void initState(){super.initState();_load();}
-  Future<void> _load()async{try{profile=await Supabase.instance.client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',widget.user.id).maybeSingle();}catch(_){}if(mounted)setState(()=>loading=false);}
+  Future<void> _load()async{try{profile=await Supabase.instance.client.from('profiles').select('full_name,phone,role,avatar_url').eq('id',widget.user.id).maybeSingle();if(profile!=null){profile!['avatar_url']=await SecureMediaUpload.signedAvatarUrl(profile!['avatar_url']?.toString());}}catch(_){}if(mounted)setState(()=>loading=false);}
   Future<void> _openProfile()async{await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _ProfileDetailsPage()));await _load();}
   Widget _option(IconData icon,String label,VoidCallback tap)=>Card(margin:const EdgeInsets.only(bottom:9),clipBehavior:Clip.antiAlias,child:ListTile(contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:4),leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(label,style:const TextStyle(fontWeight:FontWeight.w700)),trailing:const Icon(Icons.chevron_right),onTap:tap));
   @override Widget build(BuildContext context){
