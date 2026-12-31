@@ -35,6 +35,14 @@ abstract final class WorklyRadius {
   static const double control = 12;
   static const double card = 16;
   static const double featured = 20;
+  static const double image = 12;
+}
+
+/// Aspect ratios are defined by the role of the media, not by source shape.
+abstract final class WorklyImageRatio {
+  static const double feature = 16 / 9;
+  static const double thumbnail = 4 / 3;
+  static const double avatar = 1;
 }
 
 /// Elevation is intentionally restrained; most surfaces rely on contrast,
