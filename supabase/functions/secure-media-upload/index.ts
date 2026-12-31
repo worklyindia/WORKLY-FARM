@@ -5,7 +5,7 @@ import { validateImage, MAX_UPLOAD_BYTES } from "./upload-validation.ts";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-media-purpose",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Vary": "Origin",
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
@@ -50,8 +50,7 @@ async function readLimited(req: Request): Promise<Uint8Array> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  try {
-    const url = Deno.env.get("SUPABASE_URL");
+  const url = Deno.env.get("SUPABASE_URL");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !service) return json({ error: "Upload service is not configured." }, 503);
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -126,7 +125,6 @@ Deno.serve(async (req) => {
       if (signError || !signed?.signedUrl) return json({ error: "Photo saved but its private link could not be created." }, 502);
       return json({ path, signedUrl: signed.signedUrl, expiresIn: 3600, contentType: "image/jpeg" }, 201);
     }
-    const { data: publicData } = admin.storage.from(bucket).getPublicUrl(path);
     const publicUrl = url + "/functions/v1/secure-media-upload?path=" + encodeURIComponent(path);
     return json({ path, url: publicUrl, contentType: "image/jpeg" }, 201);
   } catch (error) {
