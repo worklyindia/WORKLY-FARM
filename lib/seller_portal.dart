@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'workly_spacing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/material.dart';
@@ -65,7 +66,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
       final until=seller!['reapply_after']==null?null:DateTime.tryParse(seller!['reapply_after'].toString());
       final locked=seller!['is_suspended']==true && until!=null && until.isAfter(DateTime.now());
       final pending=seller!['verification_status']=='pending' && seller!['is_suspended']!=true;
-      return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      return Scaffold(appBar:AppBar(title:const Text('Seller application')),body:Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x6),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Icon(locked?Icons.lock_clock:Icons.hourglass_top,size:52),
         const SizedBox(height:12),
         Text(locked?'Seller access removed':'Application ${seller!['verification_status']}',style:const TextStyle(fontWeight:FontWeight.w900)),
@@ -79,7 +80,7 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
     final active=products.where((p)=>p['status']=='active').length;
     final pending=products.where((p)=>p['status']=='pending_review').length;
     return Scaffold(appBar:AppBar(title:const Text('Seller Dashboard'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-      body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
+      body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
                 GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,childAspectRatio:1.75,mainAxisSpacing:10,crossAxisSpacing:10,children:[
           _metric('Products',products.length,Icons.inventory_2_outlined),
           _metric('Active',active,Icons.check_circle_outline),
@@ -96,20 +97,20 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
         _tile(Icons.store_mall_directory_outlined,'Store settings','Business details, address and location',()=>open(SellerStoreSettingsPage(seller:seller!))),
       ])));
   }
-  Widget _metric(String label,int value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Icon(icon,color:Theme.of(context).colorScheme.primary),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text('$value',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(label,style:Theme.of(context).textTheme.bodySmall)]))])));
+  Widget _metric(String label,int value,IconData icon)=>Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Row(children:[Icon(icon,color:Theme.of(context).colorScheme.primary),const SizedBox(width:9),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[Text('$value',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),Text(label,style:Theme.of(context).textTheme.bodySmall)]))])));
   Widget _tile(IconData icon,String title,String subtitle,VoidCallback onTap)=>Card(margin:const EdgeInsets.only(bottom:9),child:ListTile(leading:Icon(icon,color:Theme.of(context).colorScheme.primary),title:Text(title,style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text(subtitle),trailing:const Icon(Icons.chevron_right),onTap:onTap));
 }
 
 class SellerProductsPage extends StatelessWidget {
   const SellerProductsPage({super.key,required this.products});
   final List<Map<String,dynamic>> products;
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My products'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerProductEditorPage())),icon:const Icon(Icons.add))]),body:products.isEmpty?const Center(child:Text('No products listed yet.')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:products.length,itemBuilder:(context,index){final p=products[index];final images=p['image_paths'] is List?p['image_paths'] as List:[];return Card(child:ListTile(leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.image_not_supported))):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • Stock ${p['available_quantity']}\n${p['status']}'),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductDetailPage(product:p)))));}));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My products'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerProductEditorPage())),icon:const Icon(Icons.add))]),body:products.isEmpty?const Center(child:Text('No products listed yet.')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:products.length,itemBuilder:(context,index){final p=products[index];final images=p['image_paths'] is List?p['image_paths'] as List:[];return Card(child:ListTile(leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.image_not_supported))):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • Stock ${p['available_quantity']}\n${p['status']}'),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductDetailPage(product:p)))));}));
 }
 
 class SellerProductDetailPage extends StatelessWidget {
   const SellerProductDetailPage({super.key,required this.product});
   final Map<String,dynamic> product;
-  @override Widget build(BuildContext context){final images=product['image_paths'] is List?product['image_paths'] as List:[];return Scaffold(appBar:AppBar(title:const Text('Product details'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:product))),icon:const Icon(Icons.edit_outlined))]),body:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context){final images=product['image_paths'] is List?product['image_paths'] as List:[];return Scaffold(appBar:AppBar(title:const Text('Product details'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:product))),icon:const Icon(Icons.edit_outlined))]),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
     if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(images.first.toString(),height:220,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:180,child:Icon(Icons.image_not_supported)))),
     const SizedBox(height:14),Text(product['name'].toString(),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900)),
     Text('MRP  ₹${(product['price'] as num? ?? 0).toStringAsFixed(2)} / ${product['unit']}',style:Theme.of(context).textTheme.bodyMedium?.copyWith(decoration:TextDecoration.lineThrough)),
@@ -284,7 +285,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
 
     ]));
   }
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(widget.product==null?'New product':'Edit product')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
     TextField(controller:name,decoration:const InputDecoration(labelText:'Product name',border:OutlineInputBorder())),
     const SizedBox(height:12),TextField(controller:description,maxLines:4,decoration:const InputDecoration(labelText:'Description',border:OutlineInputBorder())),
     const SizedBox(height:12),DropdownButtonFormField<String>(value:categoryId,decoration:const InputDecoration(labelText:'Category',border:OutlineInputBorder()),items:categories.map((c)=>DropdownMenuItem(value:c['id'].toString(),child:Text(c['name'].toString()))).toList(),onChanged:(v)=>setState(()=>categoryId=v)),
@@ -306,7 +307,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(newVideo!=null||(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo))Center(child:TextButton.icon(onPressed:()=>setState((){newVideo=null;removeVideo=true;}),icon:const Icon(Icons.delete_outline),label:const Text('Delete'))),
     const SizedBox(height:12),TextField(controller:price,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'MRP / Original Price (₹)',helperText:'Enter the original price before discount.',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
     const SizedBox(height:12),TextField(controller:discount,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Discount (%)',helperText:'Enter 0–90%. Price and savings update automatically.',suffixText:'%',border:OutlineInputBorder()),onChanged:(_)=>setState((){})),
-    Builder(builder:(context){final mrp=num.tryParse(price.text.trim())??0;final off=(num.tryParse(discount.text.trim())??0).clamp(0,90);final sale=mrp*(1-off/100);final saved=mrp-sale;return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Customer Price Preview',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Row(children:[Text('₹${sale.toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(width:8),Text('₹${mrp.toStringAsFixed(2)}',style:const TextStyle(decoration:TextDecoration.lineThrough,color:Colors.grey)),const Spacer(),if(off>0)Text('${off.toStringAsFixed(0)}% OFF',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w900))]),Text('You Save ₹${saved.toStringAsFixed(2)}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700))])));}),
+    Builder(builder:(context){final mrp=num.tryParse(price.text.trim())??0;final off=(num.tryParse(discount.text.trim())??0).clamp(0,90);final sale=mrp*(1-off/100);final saved=mrp-sale;return Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('Customer Price Preview',style:TextStyle(fontWeight:FontWeight.w800)),const SizedBox(height:6),Row(children:[Text('₹${sale.toStringAsFixed(2)}',style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900)),const SizedBox(width:8),Text('₹${mrp.toStringAsFixed(2)}',style:const TextStyle(decoration:TextDecoration.lineThrough,color:Colors.grey)),const Spacer(),if(off>0)Text('${off.toStringAsFixed(0)}% OFF',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w900))]),Text('You Save ₹${saved.toStringAsFixed(2)}',style:TextStyle(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w700))])));}),
     const SizedBox(height:12),Row(children:[Expanded(child:TextField(controller:stock,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Stock quantity',border:OutlineInputBorder()))),const SizedBox(width:10),Expanded(child:DropdownButtonFormField<String>(value:unit,decoration:const InputDecoration(labelText:'Unit'),items:['kg','quintal','tonne','piece','bag','litre'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>unit=v??'kg')))]),
     const SizedBox(height:20),const Text('Shipping Package Details',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
     const Text('Enter the packed weight and outer dimensions for one product unit. Use the parcel measurements, not the unpacked product size. They determine delivery charges and shipment booking.',style:TextStyle(fontSize:12)),
@@ -330,7 +331,7 @@ class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
   @override void dispose(){for(final c in [store,owner,state,district,address,pickupName,pickupPhone,pickupEmail,pickupLine1,pickupLine2,pickupLandmark,pickupCity,pickupDistrict,pickupState,pickupPin]){c.dispose();}super.dispose();}
   Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
   Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & Pickup Settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & Pickup Settings')),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
     const Text('Store Logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
     Center(child:Column(children:[CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider:null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload Store Logo':'Change Store Logo'))])),
     const SizedBox(height:18),const Text('Business Profile',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
@@ -341,7 +342,7 @@ class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
     const SizedBox(height:22),const Text('Delivery Pickup Address',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
     const Text('Delivery partners collect parcels from this address. Complete and verify all contact and address details.',style:TextStyle(fontSize:12)),
     for(final e in [('Pickup Contact Name',pickupName),('Pickup Mobile Number',pickupPhone),('Pickup Email',pickupEmail),('House / Street / Village',pickupLine1),('Area / Address Line 2',pickupLine2),('Landmark',pickupLandmark),('City',pickupCity),('District',pickupDistrict),('State',pickupState),('6-Digit PIN Code',pickupPin)])Padding(padding:const EdgeInsets.only(top:12),child:TextField(controller:e.$2,keyboardType:e.$1.contains('mobile')||e.$1.contains('PIN')?TextInputType.phone:TextInputType.text,decoration:InputDecoration(labelText:e.$1,border:const OutlineInputBorder()))),
-    const SizedBox(height:10),Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Text('Delivery Pickup Location: ${widget.seller['shiprocket_pickup_location_name']??'Not Connected Yet'}\nVerification: ${widget.seller['pickup_address_verified']==true?'Verified':'Pending Delivery Verification'}',style:const TextStyle(fontSize:12))),
+    const SizedBox(height:10),Container(padding:const EdgeInsets.all(WorklySpace.x3),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest,borderRadius:BorderRadius.circular(12)),child:Text('Delivery Pickup Location: ${widget.seller['shiprocket_pickup_location_name']??'Not Connected Yet'}\nVerification: ${widget.seller['pickup_address_verified']==true?'Verified':'Pending Delivery Verification'}',style:const TextStyle(fontSize:12))),
     const SizedBox(height:18),FilledButton(onPressed:saving?null:()async{
       if(store.text.trim().isEmpty||owner.text.trim().isEmpty)return;
       final anyPickup=[pickupName,pickupPhone,pickupEmail,pickupLine1,pickupLine2,pickupLandmark,pickupCity,pickupDistrict,pickupState,pickupPin].any((c)=>c.text.trim().isNotEmpty);
@@ -358,7 +359,7 @@ class SellerOrdersPage extends StatefulWidget {
 }
 class _SellerOrdersPageState extends State<SellerOrdersPage>{
   Future<void> update(String orderId,String status)async{try{await Supabase.instance.client.rpc('update_seller_order_fulfilment',params:{'p_order_id':orderId,'p_status':status});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order updated: $status')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}}
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Orders & fulfilment')),body:widget.orders.isEmpty?const Center(child:Text('No customer orders yet')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:widget.orders.length,itemBuilder:(context,i){final f=widget.orders[i],order=f['orders'] is Map?f['orders'] as Map:<String,dynamic>{},address=order['delivery_address'] is Map?order['delivery_address'] as Map:<String,dynamic>{},items=order['order_items'] is List?order['order_items'] as List:[];final status=f['status'].toString();final next=switch(status){'pending'=>'confirmed','confirmed'=>'packed','packed'=>'shipped',_=>null};return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${f['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),for(final item in items)Text('${(item['products'] as Map?)?['name']??'Product'} × ${item['quantity']}'),Text('Deliver to: ${address['name']??''}, ${address['district']??''}, ${address['state']??''} • ${address['pincode']??''}'),const SizedBox(height:8),Row(children:[Expanded(child:Text('Status: ${status.toUpperCase()}')),if(next!=null)FilledButton.tonal(onPressed:()=>update(f['order_id'].toString(),next),child:Text('Mark $next'))])])));}));
 }
 class FarmAdminPage extends StatefulWidget {
   const FarmAdminPage({super.key});
@@ -389,7 +390,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     final categories=ps.map((p)=>(p is Map && p['categories'] is Map)?p['categories']['name']?.toString():null).whereType<String>().toSet().toList();
     final profile=seller['profiles'] is Map?seller['profiles'] as Map:<String,dynamic>{};
     final logo=seller['logo_url']?.toString()??'';
-    return Card(margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    return Card(margin:const EdgeInsets.only(bottom:10),child:Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       ListTile(contentPadding:EdgeInsets.zero,leading:CircleAvatar(radius:26,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(seller['store_name']?.toString()??'Store',style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${seller['owner_name']??''} • ${profile['phone']??''} • ${seller['district']??''}, ${seller['state']??''}'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>AdminSellerDetailPage(seller:seller))).then((_)=>setState(refresh))),
       Wrap(spacing:6,runSpacing:6,children:categories.map((c)=>Chip(label:Text(c),visualDensity:VisualDensity.compact)).toList()),
       Text('${ps.length} products • ${seller['verification_status']} ${seller['is_suspended']==true?'• Removed':''}',style:Theme.of(context).textTheme.bodySmall),
@@ -405,7 +406,7 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
     ])),
     body:FutureBuilder<List<dynamic>>(future:future,builder:(context,snap){
       if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-      if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Admin access unavailable: ${snap.error}')));
+      if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Admin access unavailable: ${snap.error}')));
       final sellers=List<Map<String,dynamic>>.from(snap.data![0] as List);
       final products=List<Map<String,dynamic>>.from(snap.data![1] as List);
       final categories=List<Map<String,dynamic>>.from(snap.data![2] as List);
@@ -424,23 +425,23 @@ class _FarmAdminPageState extends State<FarmAdminPage> with SingleTickerProvider
           TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search approved sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
           const SizedBox(height:12),
           ...sellers.where((s)=>s['verification_status']=='approved'&&s['is_suspended']!=true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
-          if(sellers.where((s)=>s['verification_status']=='approved'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No approved sellers')),
+          if(sellers.where((s)=>s['verification_status']=='approved'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x6),child:Text('No approved sellers')),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search rejected sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
           const SizedBox(height:12),
           ...sellers.where((s)=>s['verification_status']=='rejected'&&s['is_suspended']!=true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
-          if(sellers.where((s)=>s['verification_status']=='rejected'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No rejected sellers')),
+          if(sellers.where((s)=>s['verification_status']=='rejected'&&s['is_suspended']!=true).isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x6),child:Text('No rejected sellers')),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'Search removed sellers',border:OutlineInputBorder()),onChanged:(v)=>setState(()=>search.text=v)),
           const SizedBox(height:12),
           ...sellers.where((s)=>s['is_suspended']==true&&(s['store_name'].toString().toLowerCase().contains(search.text.toLowerCase())||s['owner_name'].toString().toLowerCase().contains(search.text.toLowerCase()))).map((s)=>sellerCard(s,application:false)),
-          if(sellers.where((s)=>s['is_suspended']==true).isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No removed sellers')),
+          if(sellers.where((s)=>s['is_suspended']==true).isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x6),child:Text('No removed sellers')),
         ]),
         ListView(padding:const EdgeInsets.all(14),children:[
           const Text('Products awaiting approval',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
-          if(products.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Text('No pending products')),
+          if(products.isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x6),child:Text('No pending products')),
           ...products.map((p){final images=p['image_paths'] is List?p['image_paths'] as List:[];final cat=(p['categories'] is Map)?p['categories']['name']?.toString():'Uncategorised';return Card(child:ListTile(
             leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover)):const CircleAvatar(child:Icon(Icons.inventory_2)),
             title:Text(p['name'].toString()),subtitle:Text('${p['seller_profiles'] is Map?p['seller_profiles']['store_name']??'Seller':'Seller'} • $cat • ₹${p['price']} / ${p['unit']}'),
@@ -470,7 +471,7 @@ class _AdminRazorpayEventsPageState extends State<_AdminRazorpayEventsPage>{
   Future<List<Map<String,dynamic>>> load()async=>List<Map<String,dynamic>>.from(await Supabase.instance.client.from('razorpay_events').select('id,event_id,event_type,category,entity_type,entity_id,amount_paise,currency,status,error_code,error_description,signature_verified,handled,event_created_at,created_at').order('created_at',ascending:false).limit(200));
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snap){
     if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Razorpay Events Could Not Load: ${snap.error}')));
+    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Razorpay Events Could Not Load: ${snap.error}')));
     final rows=snap.data??[];
     if(rows.isEmpty)return const Center(child:Text('No Razorpay Events Yet'));
     return ListView(padding:const EdgeInsets.all(14),children:rows.map((r)=>Card(child:ListTile(
@@ -490,7 +491,7 @@ class _AdminShiprocketEventsPageState extends State<_AdminShiprocketEventsPage>{
   Future<List<Map<String,dynamic>>> load()async=>List<Map<String,dynamic>>.from(await Supabase.instance.client.from('shiprocket_webhook_events').select('id,event_type,event_status,awb_code,order_id,status_text,event_time,received_at,processed_at,matched,error_message').order('received_at',ascending:false).limit(200));
   @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,snap){
     if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Shiprocket Events Could Not Load: ${snap.error}')));
+    if(snap.hasError)return Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Shiprocket Events Could Not Load: ${snap.error}')));
     final rows=snap.data??[];
     if(rows.isEmpty)return const Center(child:Text('No Shiprocket Events Yet'));
     return ListView(padding:const EdgeInsets.all(14),children:rows.map((r)=>Card(child:ListTile(
@@ -580,12 +581,12 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
     final logo=widget.seller['logo_url']?.toString()??'';
     final profile=widget.seller['profiles'] is Map?widget.seller['profiles'] as Map:<String,dynamic>{};
     return Scaffold(appBar:AppBar(title:const Text('Seller profile'),actions:[if(widget.seller['is_suspended']!=true)IconButton(onPressed:removeSeller,tooltip:'Remove seller',icon:Icon(Icons.person_remove_alt_1,color:Theme.of(context).colorScheme.error))]),
-      body:ListView(padding:const EdgeInsets.all(16),children:[
+      body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
         Card(child:ListTile(leading:CircleAvatar(radius:32,backgroundImage:logo.isNotEmpty?NetworkImage(logo):null,child:logo.isEmpty?const Icon(Icons.storefront):null),title:Text(widget.seller['store_name'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),subtitle:Text('${widget.seller['owner_name']} • ${profile['phone']??'No phone'} • ${widget.seller['district']}, ${widget.seller['state']}'))),
         Text('Seller status: ${widget.seller['is_suspended']==true?'Removed':'${widget.seller['verification_status']}'}'),
         const SizedBox(height:12),const Text('Sales & growth',style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
         SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:ranges.keys.map((r)=>Padding(padding:const EdgeInsets.only(right:8),child:ChoiceChip(label:Text(r),selected:range==r,onSelected:(_){setState(()=>range=r);load();}))).toList())),
-        Card(child:Padding(padding:const EdgeInsets.all(16),child:loading?const Center(child:CircularProgressIndicator()):Row(children:[
+        Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:loading?const Center(child:CircularProgressIndicator()):Row(children:[
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('₹${sales.toStringAsFixed(2)}',style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text('$range gross sales')])),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('$orders',style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),const Text('Delivered orders')])),
         ]))),
@@ -635,7 +636,7 @@ class _AdminAuthUsersPageState extends State<AdminAuthUsersPage>{
         const SizedBox(width:8),IconButton(onPressed:load,icon:const Icon(Icons.refresh)),
       ])),
       Padding(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),child:Align(alignment:AlignmentDirectional.centerStart,child:Text('${users.length} Auth users',style:Theme.of(context).textTheme.titleSmall))),
-      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Auth Users unavailable: $error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(12),itemCount:filtered.length,itemBuilder:(context,i){
+      Expanded(child:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Auth Users unavailable: $error',textAlign:TextAlign.center))):filtered.isEmpty?const Center(child:Text('No matching users')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:filtered.length,itemBuilder:(context,i){
         final u=filtered[i];final email=(u['email']??'').toString();final name=(u['full_name']??'').toString();final providers=u['providers'] is List?(u['providers'] as List).join(', '):'Email';
         final created=u['created_at']==null?'—':DateTime.tryParse(u['created_at'].toString())?.toLocal().toString().split('.').first??'—';
         final display=name.isNotEmpty?name:email;
@@ -690,8 +691,8 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Wallet'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-    body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Wallet Could Not Load: $error'))):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('Seller ID: ${sellerCode??'Not Assigned'}',style:const TextStyle(fontWeight:FontWeight.w700)),
         const SizedBox(height:6),
         const Text('Available Wallet Balance',style:TextStyle(fontWeight:FontWeight.w700)),
@@ -720,7 +721,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
       const SizedBox(height:18),
       const Text('Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
-      if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(24),child:Center(child:Text('No Wallet Transactions Yet. Delivered Orders Will Appear Here.'))),
+      if(transactions.isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x6),child:Center(child:Text('No Wallet Transactions Yet. Delivered Orders Will Appear Here.'))),
       ...transactions.map((tx){
         final credit=tx['transaction_type']=='credit';
         final order=(tx['order_id']??'').toString();
@@ -763,10 +764,10 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  Future<void> creditReturn(Map<String,dynamic> r)async{final o=r['order'] as Map? ?? {};final amt=TextEditingController(text:(o['subtotal']??'').toString());final note=TextEditingController();try{final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Credit Return Refund'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amt,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:const InputDecoration(labelText:'Refund Amount',prefixText:'₹ ')),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Credit Wallet'))]));if(ok!=true)return;final v=double.tryParse(amt.text.trim());if(v==null||v<=0)throw Exception('Enter valid refund amount.');setState(()=>busy=true);await db.rpc('admin_credit_customer_return_refund',params:{'p_return_request_id':r['id'],'p_amount':v,'p_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Refund Failed: $e')));}finally{amt.dispose();note.dispose();if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('Customer Refunds'),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Text(error!)):ListView(padding:const EdgeInsets.all(14),children:[
   const Text('24-Hour Delivery Refund Requests',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-  if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No New Order Refund Requests')),
+  if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x3),child:Text('No New Order Refund Requests')),
   for(final r in orderRefunds)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Refund: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Row(children:[Expanded(child:OutlinedButton(onPressed:busy?null:()=>reviewOrderRefund(r,'rejected'),child:const Text('Reject'))),const SizedBox(width:8),Expanded(child:FilledButton(onPressed:busy?null:()=>reviewOrderRefund(r,'approved'),child:const Text('Approve And Credit')))])]))),
   const SizedBox(height:18),const Text('Product Return Refunds',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900)),
-  if(rows.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Pending Return Refunds')),
+  if(rows.isEmpty)const Padding(padding:EdgeInsets.all(WorklySpace.x3),child:Text('No Pending Return Refunds')),
   for(final r in rows)Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),Text('Status: ${r['status']}'),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:()=>creditReturn(r),child:const Text('Approve And Credit Wallet')))]))),
  ]));
 }
