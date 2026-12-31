@@ -2,6 +2,7 @@ import 'dart:async';
 import 'admin_shared_cost_settings.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'secure_media_upload.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/material.dart';
 import 'hold_to_confirm_button.dart';
@@ -228,16 +229,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     finally{if(mounted)setState(()=>pickingMedia=false);}
   }
   Future<void> pickVideo({bool replace=false})async{
-    if(pickingMedia)return;
-    final hasVideo=(oldVideoUrl!=null&&oldVideoUrl!.isNotEmpty&&!removeVideo)||newVideo!=null;
-    if(hasVideo&&!replace){_note('One product video is allowed. Use Replace Video to change it.');return;}
-    setState(()=>pickingMedia=true);
-    try{
-      final file=await ImagePicker().pickVideo(source:ImageSource.gallery,maxDuration:const Duration(minutes:1));
-      if(file!=null&&mounted)setState((){newVideo=file;removeVideo=true;});
-    }on PlatformException catch(e){_note('Video picker could not open (${e.code}). Please try again.');}
-    catch(_){_note('Could not select video. Please try again.');}
-    finally{if(mounted)setState(()=>pickingMedia=false);}
+    _note('Product video uploads are temporarily disabled while secure video scanning and transcoding are prepared. Photos still work normally.');
   }
   String? _storagePath(String? url,String bucket){
     if(url==null||url.isEmpty)return null;
@@ -262,9 +254,10 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       for(final photo in photos){
         if(photo.url!=null){images.add(photo.url!);continue;}
         final file=photo.file!;
-        final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}_${images.length}.jpg';
-        await db.storage.from('product-images').upload(path,File(file.path),fileOptions:const FileOptions(contentType:'image/jpeg'));
-        images.add(db.storage.from('product-images').getPublicUrl(path));
+        final uploaded=await SecureMediaUpload.uploadXFile(file,purpose:'product-image');
+        final imageUrl=uploaded['url']?.toString();
+        if(imageUrl==null)throw Exception('Secure image upload did not return a public photo URL.');
+        images.add(imageUrl);
       }
       String? videoUrl=removeVideo?null:oldVideoUrl;
       if(newVideo!=null){
@@ -510,7 +503,7 @@ class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
   @override void initState(){super.initState();gstRegistered=widget.seller['gst_registered']==true;}
   @override void dispose(){for(final c in [store,owner,state,district,address,legalName,billingAddress,billingCity,billingState,billingPin,gstin,pickupName,pickupPhone,pickupEmail,pickupLine1,pickupLine2,pickupLandmark,pickupCity,pickupDistrict,pickupState,pickupPin]){c.dispose();}super.dispose();}
   Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
-  Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
+  Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final uploaded=await SecureMediaUpload.uploadXFile(logo!,purpose:'seller-logo');final url=uploaded['url']?.toString();if(url==null)throw Exception('Secure logo upload did not return a public URL.');return url;}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & Pickup Settings')),body:ListView(padding:const EdgeInsets.all(16),children:[
     const Text('Store Logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
     Center(child:Column(children:[CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider:null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload Store Logo':'Change Store Logo'))])),
