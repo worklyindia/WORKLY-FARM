@@ -38,7 +38,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       ),
       actions: [
         TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check Pickup Options')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check pickup options')),
       ],
     )));
     if (chosen == null) return;
@@ -55,7 +55,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
           return AlertDialog(
             title: const Text('Reverse Pickup Charges'),
             content: Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Text('Choose A Courier. The Return Pickup Charge Is Separate From The Original Free Delivery.'),
+              const Text('Choose a courier. Return pickup charges are separate from the original delivery.'),
               const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Courier'),
@@ -68,7 +68,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
             ]),
             actions:[
               TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm Charge & Book')),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm charge and book pickup')),
             ],
           );
         }));
