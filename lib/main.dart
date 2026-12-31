@@ -141,7 +141,7 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;bool _showHomeSkeleton=false;bool _animateHomeHandoff=false;Timer? _homeSkeletonTimer;Timer? _homeHandoffTimer;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;double _tabDirection=1;String category='All',query='';bool loading=false;bool _showHomeSkeleton=false;bool _animateHomeHandoff=false;Timer? _homeSkeletonTimer;Timer? _homeHandoffTimer;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   @override void initState(){
     super.initState();
     _load();
@@ -228,8 +228,24 @@ class _RevosHomePageState extends State<RevosHomePage>{
   @override Widget build(BuildContext context){
     final list=products.where((p)=>(category=='All'||p.category==category)&&p.name.toLowerCase().contains(query.toLowerCase())).toList()..sort(_compareProductRatings);
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child: tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2))),
-      bottomNavigationBar:NavigationBar(height:88,labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const[
+      body:SafeArea(child:AnimatedSwitcher(
+        duration:const Duration(milliseconds:300),
+        reverseDuration:const Duration(milliseconds:300),
+        switchInCurve:Curves.easeOutCubic,
+        switchOutCurve:Curves.easeInCubic,
+        transitionBuilder:(child,animation)=>SlideTransition(
+          position:Tween<Offset>(begin:Offset(_tabDirection,0),end:Offset.zero).animate(animation),
+          child:FadeTransition(opacity:animation,child:child),
+        ),
+        child:KeyedSubtree(
+          key:ValueKey<int>(tab),
+          child:tab==0 ? _home(list) : tab==1 ? _categories() : tab==2 ? const _OrdersPage() : _AccountPage(onSignIn:_auth,onOrdersTap:()=>setState(()=>tab=2)),
+        ),
+      )),
+      bottomNavigationBar:NavigationBar(height:88,animationDuration:const Duration(milliseconds:300),labelBehavior:NavigationDestinationLabelBehavior.alwaysShow,backgroundColor:Theme.of(context).colorScheme.surface,selectedIndex:tab,onDestinationSelected:(v){
+        if(v==tab)return;
+        setState(()=>{_tabDirection=v>tab?1.0:-1.0,tab=v});
+      },destinations:const[
         NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Home'),
         NavigationDestination(icon:Icon(Icons.grid_view_rounded),label:'Categories'),
         NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
