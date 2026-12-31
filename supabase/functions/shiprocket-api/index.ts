@@ -63,14 +63,23 @@ Deno.serve(async (req: Request) => {
     const isAdmin = profile?.role === "admin";
     const isSeller = profile?.role === "seller";
     const isCustomer = !isAdmin && !isSeller;
-    const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
-    if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
-    const configuredCustomerPercent=Number(costSettings.customer_percent),configuredSellerPercent=Number(costSettings.seller_percent),configuredWorklyMartPercent=Number(costSettings.workly_mart_percent);
-    if(![configuredCustomerPercent,configuredSellerPercent,configuredWorklyMartPercent].every(Number.isFinite)||Math.abs(configuredCustomerPercent+configuredSellerPercent+configuredWorklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must total exactly 100%.");
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
     const requestedSellerId = String(body.seller_id || "");
+    let configuredCustomerPercent = 0, configuredSellerPercent = 0, configuredWorklyMartPercent = 0;
+    if (action !== "cancel_order" && action !== "wallet_balance") {
+      const { data: costSettings, error: costSettingsError } = await db.from("shared_delivery_cost_settings")
+        .select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id", 1).single();
+      if (costSettingsError || !costSettings) throw new Error("Shared delivery cost settings are unavailable.");
+      configuredCustomerPercent = Number(costSettings.customer_percent);
+      configuredSellerPercent = Number(costSettings.seller_percent);
+      configuredWorklyMartPercent = Number(costSettings.workly_mart_percent);
+      if (![configuredCustomerPercent, configuredSellerPercent, configuredWorklyMartPercent].every(Number.isFinite)
+        || Math.abs(configuredCustomerPercent + configuredSellerPercent + configuredWorklyMartPercent - 100) > 0.001) {
+        throw new Error("Shared delivery cost percentages must total exactly 100%.");
+      }
+    }
     if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance", "cancel_order"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
     if (action === "wallet_balance" && !isAdmin) return json({ error: "Admin access required" }, 403);
     if (isCustomer && !["create_shipment", "cancel_order"].includes(action)) return json({ error: "Customer access is limited to their own order delivery actions." }, 403);
