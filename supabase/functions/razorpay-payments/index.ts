@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isUuid } from "../_shared/request-idempotency.ts";
-import { isTestModeKeyId, matchesRazorpayOrder, razorpayReceiptFromKey } from "../_shared/razorpay-idempotency.ts";
+import { isTestModeKeyId, matchesRazorpayOrder, mayCreateRazorpayOrder, razorpayReceiptFromKey } from "../_shared/razorpay-idempotency.ts";
 
 const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-action, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
@@ -673,7 +673,7 @@ Deno.serve(async(req)=>{
  try{
   if(saved?.razorpay_order_id){
    gateway=await fetchById(String(saved.razorpay_order_id));
-  }else if(claim.create_allowed===true){
+  }else if(mayCreateRazorpayOrder(claim)){
    // Only the invocation that atomically claimed create_allowed may POST.
    // The database flag is committed before this network call and never reset automatically.
    let createResponse:Response|undefined;
