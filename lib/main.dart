@@ -1770,6 +1770,8 @@ class _CartPageState extends State<_CartPage> {
   late Future<List<Map<String, dynamic>>> cartFuture;
   FarmProduct? _lastPurchasedProduct;
   bool _checkoutBusy=false,_paymentPending=false,_checkoutDone=false;
+  String? _activeRazorpayOrderId;
+  String? _activeRazorpayPaymentKey;
   final SingleFlightAction _checkoutAction = SingleFlightAction();
   final Razorpay _razorpay = Razorpay();
   @override
@@ -1779,15 +1781,76 @@ class _CartPageState extends State<_CartPage> {
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
     _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+    _recoverPendingRazorpayPayment();
   }
   @override
   void dispose() { _razorpay.clear(); super.dispose(); }
+  Future<void> _markRazorpayOrderPaid(String orderId) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() {_paymentPending=false;_checkoutDone=true;});
+    await prefs.remove('workly_pending_razorpay_order');
+    await prefs.remove('workly_pending_razorpay_key');
+    if (orderId.isNotEmpty) await _autoBookDelivery(orderId);
+    _refresh();
+    _openPurchasedProduct();
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Payment Confirmed. Order Placed Successfully!'),
+    ));
+  }
+
+  Future<Map<String, dynamic>> _checkRazorpayPaymentStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final orderId = _activeRazorpayOrderId ?? prefs.getString('workly_pending_razorpay_order');
+    final paymentKey = _activeRazorpayPaymentKey ?? prefs.getString('workly_pending_razorpay_key');
+    if (orderId == null || paymentKey == null) {
+      return {'status':'checking','checking':true,'message':'Payment reference is unavailable. Do not pay again; check My Orders.'};
+    }
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return {'status':'checking','checking':true};
+    try {
+      final response = await http.post(
+        Uri.parse('$supabaseUrl/functions/v1/razorpay-payments/payment-status'),
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+          'apikey': supabasePublishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'order_id':orderId,'idempotency_key':paymentKey}),
+      );
+      final decoded = jsonDecode(response.body);
+      final payload = decoded is Map ? Map<String, dynamic>.from(decoded) : <String,dynamic>{};
+      if (payload['paid'] == true || payload['status'] == 'paid') {
+        await _markRazorpayOrderPaid(orderId);
+      } else if (payload['status'] == 'failed' && payload['can_retry'] == true) {
+        if (mounted) setState(() => _paymentPending=false);
+      } else {
+        if (mounted) setState(() => _paymentPending=true);
+      }
+      return payload;
+    } catch (_) {
+      if (mounted) setState(() => _paymentPending=true);
+      return {'status':'checking','checking':true,'message':'Network status is uncertain. Do not pay again.'};
+    }
+  }
+
+  Future<void> _recoverPendingRazorpayPayment() async {
+    final prefs = await SharedPreferences.getInstance();
+    final orderId = prefs.getString('workly_pending_razorpay_order');
+    final paymentKey = prefs.getString('workly_pending_razorpay_key');
+    if (orderId == null || paymentKey == null || !mounted) return;
+    _activeRazorpayOrderId = orderId;
+    _activeRazorpayPaymentKey = paymentKey;
+    setState(() => _paymentPending=true);
+    await _checkRazorpayPaymentStatus();
+  }
+
   Future<void> _handlePaymentSuccess(PaymentSuccessResponse response) async {
     if (!mounted) return;
     final session = Supabase.instance.client.auth.currentSession;
     if (session == null || response.paymentId == null || response.orderId == null || response.signature == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Payment received by gateway. Verification is pending; do not pay again.'),
+      await _checkRazorpayPaymentStatus();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Payment status is being checked. Do not pay again.'),
       ));
       _refresh();
       return;
@@ -1806,37 +1869,39 @@ class _CartPageState extends State<_CartPage> {
           'razorpay_signature': response.signature,
         }),
       );
-      final payload = jsonDecode(result.body) as Map<String, dynamic>;
-      if (!mounted) return;
+      final decoded = jsonDecode(result.body);
+      final payload = decoded is Map ? Map<String, dynamic>.from(decoded) : <String,dynamic>{};
       if (result.statusCode >= 200 && result.statusCode < 300 && payload['verified'] == true) {
-        setState(() {_paymentPending=false;_checkoutDone=true;});
-        final orderId = payload['order_id']?.toString();
-        if (orderId != null && orderId.isNotEmpty) await _autoBookDelivery(orderId);
-        _refresh();
-        _openPurchasedProduct();
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Order Placed Successfully!'),
-        ));
+        await _markRazorpayOrderPaid(payload['order_id']?.toString() ?? _activeRazorpayOrderId ?? '');
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(payload['error']?.toString() ?? 'Payment verification is pending. Do not pay again.'),
+        final status = await _checkRazorpayPaymentStatus();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(status['message']?.toString() ?? 'Payment verification is pending. Do not pay again.'),
         ));
       }
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Payment verification is pending. Do not pay again; your order will be reconciled.'),
-        ));
-      }
+      final status = await _checkRazorpayPaymentStatus();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(status['message']?.toString() ?? 'Payment verification is pending. Do not pay again.'),
+      ));
     }
     _refresh();
   }
-  void _handlePaymentError(PaymentFailureResponse response) {
+
+  Future<void> _handlePaymentError(PaymentFailureResponse response) async {
     if (!mounted) return;
-    setState(()=>_paymentPending=false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Payment not completed: ${response.message ?? 'Please retry from your orders.'}'),
-    ));
+    setState(() => _paymentPending=true);
+    final status = await _checkRazorpayPaymentStatus();
+    if (!mounted) return;
+    if (status['status'] == 'failed' && status['can_retry'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Razorpay confirmed the attempt failed. You can retry using the same order.'),
+      ));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(status['message']?.toString() ?? 'Payment status is being checked. Do not pay again.'),
+      ));
+    }
     _refresh();
   }
   void _handleExternalWallet(ExternalWalletResponse response) {
@@ -2544,51 +2609,82 @@ class _CartPageState extends State<_CartPage> {
   Future<void> _startRazorpayPayment(String orderId, String phone) async {
     final user = Supabase.instance.client.auth.currentUser;
     final session = Supabase.instance.client.auth.currentSession;
-    if (user == null || session == null) throw Exception('Sign in again before payment.');
-    final response = await http.post(
-      Uri.parse('$supabaseUrl/functions/v1/razorpay-payments/create-order'),
-      headers: {
-        'Authorization': 'Bearer ${session.accessToken}',
-        'apikey': supabasePublishableKey,
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'order_id': orderId}),
-    );
-    Map<String, dynamic> payload;
+    if (user == null || session == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign In Again Before Payment.')));
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final paymentKeyName = 'workly_razorpay_key_${orderId}';
+    final paymentKey = prefs.getString(paymentKeyName) ?? _newCheckoutIdempotencyKey();
+    await prefs.setString(paymentKeyName, paymentKey);
+    await prefs.setString('workly_pending_razorpay_order', orderId);
+    await prefs.setString('workly_pending_razorpay_key', paymentKey);
+    _activeRazorpayOrderId = orderId;
+    _activeRazorpayPaymentKey = paymentKey;
+    if (mounted) setState(() => _paymentPending=true);
+
     try {
+      final response = await http.post(
+        Uri.parse('$supabaseUrl/functions/v1/razorpay-payments/create-order'),
+        headers: {
+          'Authorization': 'Bearer ${session.accessToken}',
+          'apikey': supabasePublishableKey,
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'order_id': orderId, 'idempotency_key': paymentKey}),
+      );
       final decoded = jsonDecode(response.body);
-      if (decoded is! Map) throw const FormatException('Invalid payment response.');
-      payload = Map<String, dynamic>.from(decoded);
+      final payload = decoded is Map ? Map<String, dynamic>.from(decoded) : <String,dynamic>{};
+      if (response.statusCode == 202 || payload['checking'] == true) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(payload['message']?.toString() ?? 'Payment status is being checked. Do not pay again.'),
+        ));
+        await _checkRazorpayPaymentStatus();
+        return;
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode >= 500 || response.statusCode == 409) {
+          await _checkRazorpayPaymentStatus();
+        } else if (mounted) {
+          setState(() => _paymentPending=false);
+        }
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(payload['error']?.toString() ?? 'Could Not Start Online Payment.'),
+        ));
+        return;
+      }
+      final key = payload['key_id']?.toString() ?? '';
+      final gatewayOrderId = payload['razorpay_order_id']?.toString() ?? '';
+      final amount = (payload['amount'] as num?)?.toInt() ?? 0;
+      if (key.isEmpty || gatewayOrderId.isEmpty || amount <= 0) {
+        await _checkRazorpayPaymentStatus();
+        return;
+      }
+      try {
+        _razorpay.open({
+          'key': key,
+          'amount': amount,
+          'currency': payload['currency'] ?? 'INR',
+          'order_id': gatewayOrderId,
+          'name': 'Workly Mart',
+          'description': 'Workly Mart Order Payment',
+          'prefill': {'contact': phone, 'email': user.email ?? ''},
+          'notes': {'workly_order_id': orderId},
+          'theme': {'color': '#176B3A'},
+        });
+      } catch (_) {
+        await _checkRazorpayPaymentStatus();
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Checkout Could Not Open. Payment Status Is Being Checked; Do Not Pay Again.'),
+        ));
+      }
     } catch (_) {
-      throw Exception('Online Payment Service Returned An Invalid Response. Please Retry.');
-    }
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final detail = payload['details']?.toString();
-      throw Exception([
-        payload['error']?.toString() ?? 'Could Not Start Online Payment.',
-        if (detail != null && detail.isNotEmpty) detail,
-      ].join(' '));
-    }
-    final key = payload['key_id']?.toString() ?? '';
-    final gatewayOrderId = payload['razorpay_order_id']?.toString() ?? '';
-    final amount = (payload['amount'] as num?)?.toInt() ?? 0;
-    if (key.isEmpty || gatewayOrderId.isEmpty || amount <= 0) {
-      throw Exception('Online Payment Setup Is Incomplete. Please Contact Workly Mart Support.');
-    }
-    try {
-      _razorpay.open({
-        'key': key,
-        'amount': amount,
-        'currency': payload['currency'] ?? 'INR',
-        'order_id': gatewayOrderId,
-        'name': 'Workly Mart',
-        'description': 'Workly Mart Order Payment',
-        'prefill': {'contact': phone, 'email': user.email ?? ''},
-        'notes': {'workly_order_id': orderId},
-        'theme': {'color': '#176B3A'},
-      });
-    } catch (error) {
-      throw Exception('Razorpay Checkout Could Not Open: $error');
+      // A network timeout is ambiguous: the server may already have created the
+      // Razorpay order. Keep the same UUID and reconcile before allowing retry.
+      await _checkRazorpayPaymentStatus();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Network Response Was Lost. Payment Is Being Checked; Do Not Pay Again.'),
+      ));
     }
   }
   @override
