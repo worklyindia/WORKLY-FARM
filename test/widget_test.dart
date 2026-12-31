@@ -177,8 +177,13 @@ void main() {
     await tester.pump(const Duration(milliseconds:900));
     await tester.pump();
     await fullHold.up();
-    await tester.pumpAndSettle();
+    // The success state is a check icon; avoid pumpAndSettle while an async
+    // action may briefly display its indeterminate progress indicator.
+    await tester.pump(const Duration(milliseconds:50));
+    await tester.pump();
     expect(confirmations,1);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('Workly Mart home remains usable with larger text', (tester) async {
