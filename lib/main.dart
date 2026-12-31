@@ -613,7 +613,7 @@ class _ProductMediaGalleryState extends State<ProductMediaGallery>{
       PageView.builder(controller:controller,itemCount:total,onPageChanged:(v)=>setState(()=>page=v),itemBuilder:(context,index){
         if(index<widget.images.length){
           final image=_VelocityTilt(child:Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:Image.network(widget.images[index],fit:BoxFit.contain,width:double.infinity,errorBuilder:(_,__,___)=>Center(child:Text(widget.placeholder,style:const TextStyle(fontSize:72))))));
-          return index==0&&widget.heroTag!=null?Hero(tag:widget.heroTag!,flightShuttleBuilder:(_,animation,direction,fromContext,toContext)=>FadeTransition(opacity:animation,child:toContext.widget),child:image):image;
+          return index==0&&widget.heroTag!=null?Hero(tag:widget.heroTag!,createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),flightShuttleBuilder:(_,animation,direction,fromContext,toContext)=>FadeTransition(opacity:animation,child:toContext.widget),child:image):image;
         }
         return _ProductVideoPlayer(url:widget.videoUrl!);
       }),
@@ -1138,7 +1138,7 @@ class _MarketplaceProductCard extends StatelessWidget {
               child:product.imageUrl==null?Text(product.emoji,style:const TextStyle(fontSize:52)):
                 (product.id==null
                   ?Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52)))
-                  :Hero(tag:'workly-product-${product.id}',child:Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))))),
+                  :Hero(tag:'workly-product-${product.id}',createRectTween:(begin,end)=>MaterialRectArcTween(begin:begin,end:end),child:Image.network(product.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(product.emoji,style:const TextStyle(fontSize:52))))))),
             Positioned(top:3,right:3,child:_ProductFavoriteButton(product:product)),
           ])),
           Padding(padding:const EdgeInsets.fromLTRB(10,9,10,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
