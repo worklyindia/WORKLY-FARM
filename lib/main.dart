@@ -2768,7 +2768,8 @@ class _OrderDetailsPageState extends State<_OrderDetailsPage> {
     final parcelHandedOver=shipments.any((raw){
       if(raw is! Map)return false;
       final status=(raw['current_status']??'').toString().toLowerCase().replaceAll('_',' ').replaceAll('-',' ');
-      return status.contains('picked up')||status.contains('in transit')||status.contains('out for delivery')||status.contains('delivered');
+      return status.contains('picked up')||status.contains('out for pickup')||status.contains('in transit')||status.contains('out for delivery')||status.contains('delivered')
+          || ['picked_up','completed'].contains((raw['pickup_status']??'').toString().toLowerCase());
     });
     final returnSellers=<String, String>{};
     for(final raw in items) { if(raw is Map && raw['seller_id']!=null) { final seller=raw['seller_profiles'] is Map ? raw['seller_profiles'] as Map : <String,dynamic>{}; returnSellers[raw['seller_id'].toString()]=(seller['store_name']??'Seller').toString(); } }
