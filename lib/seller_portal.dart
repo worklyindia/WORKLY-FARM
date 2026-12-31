@@ -872,12 +872,17 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
   holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
-  final pendingRows=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('status,orders(status,order_items(seller_id,quantity,unit_price))').eq('seller_id',widget.sellerId).order('updated_at',ascending:false).limit(200));
+  final pendingRows=List<Map<String,dynamic>>.from(await db.from('seller_order_fulfillments').select('id,order_id,status,orders(id,status,order_items(seller_id,quantity,unit_price))').eq('seller_id',widget.sellerId).order('updated_at',ascending:false).limit(500));
   pendingOrderSales=0;pendingOrderCount=0;
+  final seenOrderIds=<String>{};
+  bool terminal(String value)=>value.contains('deliver')||value.contains('cancel')||value.contains('refund')||value.contains('return')||value.contains('fail');
   for(final row in pendingRows){
+    final orderId=(row['order_id']??'').toString();
+    if(orderId.isEmpty||!seenOrderIds.add(orderId))continue;
     final order=_walletMap(row['orders']);
-    final status=(order['status']??row['status']??'').toString().toLowerCase();
-    if(status.contains('deliver')||status.contains('cancel')||status.contains('refund')||status.contains('return')||status.contains('fail'))continue;
+    final orderStatus=(order['status']??'').toString().toLowerCase();
+    final fulfillmentStatus=(row['status']??'').toString().toLowerCase();
+    if(terminal(orderStatus)||terminal(fulfillmentStatus))continue;
     final lines=order['order_items'] is List?order['order_items'] as List:[];
     final total=lines.where((x)=>_walletMap(x)['seller_id']?.toString()==widget.sellerId).fold<num>(0,(sum,x){final line=_walletMap(x);return sum+((line['quantity'] as num?)??0)*((line['unit_price'] as num?)??0);});
     if(total>0){pendingOrderSales+=total;pendingOrderCount++;}
@@ -897,29 +902,26 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Withdrawal Failed: $e')));}finally{a.dispose();if(mounted)setState(()=>busy=false);}}
  @override Widget build(BuildContext context){
   final cs=Theme.of(context).colorScheme;
-  Widget balanceCard({required String title,required num amount,required String detail,required IconData icon,required Color accent,required String status,Widget? action}){
+  Widget balanceCard({required String title,required num amount,required IconData icon,required Color accent,required String status}){
    return Container(
-    padding:const EdgeInsets.all(17),
+    padding:const EdgeInsets.all(11),
+    constraints:const BoxConstraints(minHeight:126),
     decoration:BoxDecoration(
      color:cs.surface,
-     borderRadius:BorderRadius.circular(20),
+     borderRadius:BorderRadius.circular(16),
      border:Border.all(color:accent.withOpacity(.45),width:1.1),
-     boxShadow:[BoxShadow(color:accent.withOpacity(.07),blurRadius:18,offset:const Offset(0,7))],
+     boxShadow:[BoxShadow(color:accent.withOpacity(.06),blurRadius:12,offset:const Offset(0,4))],
     ),
-    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
      Row(children:[
-      Container(width:42,height:42,decoration:BoxDecoration(color:accent.withOpacity(.13),borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:accent)),
-      const SizedBox(width:11),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-       Text(title,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-       Text(status,style:TextStyle(fontSize:11,color:accent,fontWeight:FontWeight.w700)),
-      ])),
+      Container(width:30,height:30,decoration:BoxDecoration(color:accent.withOpacity(.13),borderRadius:BorderRadius.circular(9)),child:Icon(icon,color:accent,size:18)),
+      const SizedBox(width:7),
+      Expanded(child:Text(title,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w800,fontSize:12))),
      ]),
-     const SizedBox(height:15),
-     FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(amount),style:TextStyle(fontSize:27,fontWeight:FontWeight.w900,color:cs.onSurface))),
-     const SizedBox(height:7),
-     Text(detail,style:TextStyle(fontSize:12,color:cs.onSurfaceVariant,height:1.35)),
-     if(action!=null)...[const SizedBox(height:14),action],
+     const SizedBox(height:5),
+     Text(status,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,color:accent,fontWeight:FontWeight.w800)),
+     const SizedBox(height:9),
+     FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(money(amount),style:TextStyle(fontSize:23,fontWeight:FontWeight.w900,color:cs.onSurface))),
     ]),
    );
   }
@@ -959,18 +961,20 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
       ]),
      ),
      const SizedBox(height:14),
-     balanceCard(title:'Hold Balance',amount:holdBalance,detail:'Delivered order earnings currently in the settlement hold period. This amount is locked and cannot be withdrawn yet.',icon:Icons.lock_clock_rounded,accent:const Color(0xFFD69A32),status:'ON HOLD'),
-     const SizedBox(height:12),
-     balanceCard(title:'Pending Sales',amount:pendingOrderSales,detail:'Earnings from $pendingOrderCount active order(s) that have not reached delivery settlement. Not withdrawable.',icon:Icons.shopping_bag_outlined,accent:const Color(0xFF398BCB),status:'ORDER PROCESSING'),
+     Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:balanceCard(title:'Hold Balance',amount:holdBalance,icon:Icons.lock_clock_rounded,accent:const Color(0xFFD69A32),status:'ON HOLD')),
+      const SizedBox(width:10),
+      Expanded(child:balanceCard(title:'Pending Sales',amount:pendingOrderSales,icon:Icons.shopping_bag_outlined,accent:const Color(0xFF398BCB),status:'ORDER PROCESSING')),
+     ]),
      const SizedBox(height:20),
-     Row(children:[const Expanded(child:Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),OutlinedButton.icon(onPressed:busy?null:addBank,icon:const Icon(Icons.add,size:18),label:const Text('Add Bank'))]),
+     Row(children:[const Expanded(child:Text('Bank Accounts',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),IconButton.filledTonal(onPressed:busy?null:addBank,tooltip:'Add Bank Account',icon:const Icon(Icons.add))]),
      if(banks.isEmpty)const Padding(padding:EdgeInsets.only(top:8),child:Text('Add your bank account to request a withdrawal.')),
      for(final b in banks)Card(child:ListTile(leading:const Icon(Icons.account_balance),title:Text(b['bank_name'].toString()),subtitle:Text('${b['account_holder']} • ****${b['account_number'].toString().substring(b['account_number'].toString().length-4)}\nIFSC: ${b['ifsc_code']}'),isThreeLine:true)),
      if(holds.isNotEmpty)const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Hold & Settlement History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
      for(final h in holds)Card(child:ListTile(
       leading:Icon(h['status']=='released'?Icons.lock_open:h['status']=='refunded'?Icons.assignment_return:Icons.lock_clock,color:h['status']=='released'?Colors.green:h['status']=='refunded'?Colors.orange:Colors.amber),
       title:Text('Order #${h['order_id'].toString().substring(0,8)} • ${money(h['gross_sale'])}',style:const TextStyle(fontWeight:FontWeight.w800)),
-      subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nDelivery Charge: ${money(h['delivery_charge'])} (${h['delivery_payer']}) • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
+      subtitle:Text('Status: ${h['status'].toString().replaceAll('_',' ').toUpperCase()}\nSeller Delivery Share: ${money(h['delivery_charge'])} • Hold Deductions: ${money(h['hold_debits'])}\nDelivered: ${ist(h['delivered_at'])}\n${h['status']=='held'||h['status']=='refund_requested'?'Scheduled Release: ':'Release / Update: '}${ist(h['release_at']??h['updated_at'])}'),
       isThreeLine:true,
      )),
      if(transactions.isNotEmpty||withdrawals.isNotEmpty)const Padding(padding:EdgeInsets.only(top:20,bottom:8),child:Text('Wallet Transaction History',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),
