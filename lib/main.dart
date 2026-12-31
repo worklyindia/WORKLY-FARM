@@ -274,7 +274,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
           style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
       ])),
       const _WishlistHeaderButton(),
-      IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
+      IconButton(onPressed:()=>_openCartSheet(context),icon:const Icon(Icons.shopping_bag_outlined)),
       ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:InkWell(
       borderRadius:BorderRadius.circular(16),
@@ -736,7 +736,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         )),
         const SizedBox(width:10),
         Expanded(child:FilledButton(
-          onPressed:()async{await widget.onAdd();if(mounted)Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage()));},
+          onPressed:()async{await widget.onAdd();if(mounted)_openCartSheet(context);},
           style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD600),foregroundColor:const Color(0xFF202020),minimumSize:const Size(0,54),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
           child:Text('Buy at ₹${unitPrice.toStringAsFixed(0)}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900)),
         )),
@@ -832,7 +832,7 @@ class _SearchProductsPageState extends State<SearchProductsPage> with WidgetsBin
           prefixIcon:const Icon(Icons.search),
           suffixIcon:Row(mainAxisSize:MainAxisSize.min,children:[
             const _WishlistHeaderButton(),
-            IconButton(tooltip:'Cart',onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
+            IconButton(tooltip:'Cart',onPressed:()=>_openCartSheet(context),icon:const Icon(Icons.shopping_bag_outlined)),
           ]),
           filled:true,fillColor:colors.surface,
           contentPadding:const EdgeInsets.symmetric(vertical:13),
@@ -1327,7 +1327,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
         ]),
         actions: [
           IconButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _CartPage())),
+            onPressed: () => _openCartSheet(context),
             icon: const Icon(Icons.shopping_cart_outlined),
             tooltip: 'Cart',
           ),
@@ -1472,8 +1472,31 @@ class _CheckoutTotalRow extends StatelessWidget {
   );
 }
 
+Future<void> _openCartSheet(BuildContext context) async {
+  await showModalBottomSheet<void>(
+    context:context,
+    isScrollControlled:true,
+    useSafeArea:true,
+    backgroundColor:Colors.transparent,
+    barrierColor:Colors.black54,
+    builder:(sheetContext)=>DraggableScrollableSheet(
+      expand:false,
+      initialChildSize:0.94,
+      minChildSize:0.56,
+      maxChildSize:0.98,
+      snap:true,
+      snapSizes:const [0.56,0.94],
+      builder:(context,scrollController)=>ClipRRect(
+        borderRadius:const BorderRadius.vertical(top:Radius.circular(24)),
+        child:_CartPage(scrollController:scrollController),
+      ),
+    ),
+  );
+}
+
 class _CartPage extends StatefulWidget {
-  const _CartPage();
+  const _CartPage({this.scrollController});
+  final ScrollController? scrollController;
   @override
   State<_CartPage> createState() => _CartPageState();
 }
@@ -2232,6 +2255,7 @@ class _CartPageState extends State<_CartPage> {
         }
         return Column(children: [
           Expanded(child: ListView.separated(
+            controller:widget.scrollController,
             padding: const EdgeInsets.all(16), itemCount: rows.length,
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
