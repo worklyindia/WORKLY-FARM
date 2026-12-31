@@ -73,7 +73,7 @@ class _FaqPageState extends State<FaqPage> {
                   tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   title: Text(faq.question, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  children: [Align(alignment: Alignment.centerLeft, child: Text(faq.answer, style: const TextStyle(height: 1.5)))],
+                  children: [Align(alignment: AlignmentDirectional.centerStart, child: Text(faq.answer, style: const TextStyle(height: 1.5)))],
                 ),
               ),
           ],
