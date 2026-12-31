@@ -288,7 +288,7 @@ class _RevosHomePageState extends State<RevosHomePage> with SingleTickerProvider
   }
   Future<void> _auth()async{
     if(!supabaseConfigured){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase is not configured.')));return;}
-    await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,builder:(_)=>const _AuthSheet());
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,barrierColor:Colors.transparent,builder:(_)=>const _AuthSheet());
     if(mounted)setState((){});
   }
   Future<void> _add(FarmProduct p)async{
@@ -1464,6 +1464,7 @@ class _FarmHomePageState extends State<FarmHomePage> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      barrierColor: Colors.transparent,
       builder: (_) => const _AuthSheet(),
     );
     if (mounted) setState(() {});
@@ -2844,7 +2845,7 @@ Widget _orderSheetLine(BuildContext context,String label,String value,{bool bold
 Future<String?> _showOrderActionSheet(BuildContext context,{required String title,required String actionLabel,required double productPrice,required double deliveryCharge,required double refundCharge,required double refundAmount,required bool isRefund}) async {
  final reason=TextEditingController();
  try {
-  return await showModalBottomSheet<String>(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Theme.of(context).colorScheme.surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),builder:(ctx)=>DraggableScrollableSheet(expand:false,initialChildSize:0.72,minChildSize:0.48,maxChildSize:0.94,builder:(ctx,scroll)=>SingleChildScrollView(controller:scroll,padding:EdgeInsets.fromLTRB(20,12,20,20+MediaQuery.of(ctx).viewInsets.bottom),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  return await showModalBottomSheet<String>(context:context,isScrollControlled:true,useSafeArea:true,barrierColor:Colors.transparent,backgroundColor:Theme.of(context).colorScheme.surface,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),builder:(ctx)=>DraggableScrollableSheet(expand:false,initialChildSize:0.72,minChildSize:0.48,maxChildSize:0.94,builder:(ctx,scroll)=>SingleChildScrollView(controller:scroll,padding:EdgeInsets.fromLTRB(20,12,20,20+MediaQuery.of(ctx).viewInsets.bottom),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
   Center(child:Container(width:42,height:4,decoration:BoxDecoration(color:Theme.of(ctx).dividerColor,borderRadius:BorderRadius.circular(8)))),
   const SizedBox(height:18),Text(title,style:Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight:FontWeight.w900)),
   const SizedBox(height:8),Text(isRefund?'Refund charges use the actual reverse courier charge and Admin Shared Cost percentages. Final refund is confirmed after courier pickup.':'Review the cancellation amount before confirming.'),
