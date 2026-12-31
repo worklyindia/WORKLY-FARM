@@ -97,7 +97,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
             final mode=row['management_mode']=='workly_mart'?'workly_mart':'seller';
             return Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[
-                if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(width:58,height:58,child:Icon(Icons.image_not_supported)))),
+                if(images.isNotEmpty)SizedBox(width:58,child:WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} thumbnail',radius:WorklyRadius.control)),
                 const SizedBox(width:10),
                 Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text(row['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
