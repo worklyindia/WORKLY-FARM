@@ -90,7 +90,8 @@ Deno.serve(async(req:Request)=>{
         const providerId=String(providerOrder.id??"");
         if(!providerId)continue;
         const local=localByProviderId.get(providerId);
-        const worklyOrderId=String(providerOrder.notes?.workly_order_id??"");\n        const validWorklyOrderId=/^[0-9a-f-]{36}$/i.test(worklyOrderId)?worklyOrderId:null;
+        const worklyOrderId=String(providerOrder.notes?.workly_order_id??"");
+        const validWorklyOrderId=/^[0-9a-f-]{36}$/i.test(worklyOrderId)?worklyOrderId:null;
         if(!local){
           if(worklyOrderId||String(providerOrder.receipt??"").startsWith("wm_")){
             mismatches.push({
