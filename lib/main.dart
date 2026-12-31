@@ -1584,6 +1584,7 @@ Future<void> _openCartSheet(BuildContext context) async {
       maxChildSize:0.98,
       snap:true,
       snapSizes:const [0.56,0.94],
+      shouldCloseOnMinExtent:true,
       builder:(context,scrollController)=>ClipRRect(
         borderRadius:const BorderRadius.vertical(top:Radius.circular(24)),
         child:_CartPage(scrollController:scrollController),
