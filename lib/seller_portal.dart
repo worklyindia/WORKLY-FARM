@@ -845,7 +845,7 @@ class SellerWalletPage extends StatefulWidget {
 }
 class _SellerWalletPageState extends State<SellerWalletPage>{
  final db=Supabase.instance.client; bool loading=true,busy=false,_refreshing=false; String? error; Timer? _walletRefreshTimer;
- num balance=0,holdBalance=0,pendingOrderSales=0; int pendingOrderCount=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[],pendingHistory=[];
+ num balance=0,holdBalance=0,pendingOrderSales=0; int pendingOrderCount=0; List<Map<String,dynamic>> transactions=[],banks=[],withdrawals=[],holds=[],pendingHistory=[],pendingLedgerEvents=[];
  @override void initState(){super.initState();load();_walletRefreshTimer=Timer.periodic(const Duration(seconds:20),(_){if(mounted&&!loading&&!busy)load(showLoading:false);});}
  @override void dispose(){_walletRefreshTimer?.cancel();super.dispose();}
  String money(dynamic v)=>'₹${(v as num? ?? 0).toStringAsFixed(2)}';
@@ -855,6 +855,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     ...transactions.map((tx)=>{'kind':'transaction','row':tx,'time':DateTime.tryParse(tx['created_at']?.toString()??'')}),
     ...holds.map((h)=>{'kind':'hold','row':h,'time':DateTime.tryParse((h['updated_at']??h['delivered_at']??h['created_at'])?.toString()??'')}),
     ...pendingHistory.map((p)=>{'kind':'pending','row':p,'time':DateTime.tryParse((p['updated_at']??p['created_at'])?.toString()??'')}),
+    ...pendingLedgerEvents.map((p)=>{'kind':'pending_ledger','row':p,'time':DateTime.tryParse(p['created_at']?.toString()??'')}),
   ]..sort((a,b)=>((b['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)).compareTo((a['time'] as DateTime?)??DateTime.fromMillisecondsSinceEpoch(0)));
   if(entries.isEmpty)return [const Padding(padding:EdgeInsets.all(12),child:Text('No Wallet Activity Yet'))];
   return entries.map((entry){
@@ -872,6 +873,11 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
     if(entry['kind']=='pending'){
       return Card(child:ListTile(leading:const Icon(Icons.shopping_bag_outlined,color:Color(0xFF398BCB)),title:Text('Pending Sales • Order #${row['order_id'].toString().substring(0,8)}'),subtitle:Text('Order Processing • ${ist(row['updated_at']??row['created_at'])}'),trailing:Text(money(row['_seller_amount']),style:const TextStyle(color:Color(0xFF398BCB),fontWeight:FontWeight.w900))));
     }
+    if(entry['kind']=='pending_ledger'){
+      final credit=row['event_type']=='credit';
+      final orderId=(row['order_id']??'').toString();
+      return Card(child:ListTile(leading:Icon(credit?Icons.shopping_bag_outlined:Icons.remove_shopping_cart,color:credit?const Color(0xFF398BCB):Colors.red),title:Text(row['description']?.toString()??'Pending Sales Update'),subtitle:Text('Order #${orderId.length>8?orderId.substring(0,8):orderId} • ${ist(row['created_at'])}'),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?const Color(0xFF398BCB):Colors.red,fontWeight:FontWeight.w900))));
+    }
     final credit=row['transaction_type']=='credit';
     return Card(child:ListTile(leading:Icon(credit?Icons.south_west:Icons.north_east,color:credit?Colors.green:Colors.red),title:Text(row['description']?.toString()??'Available Balance Transaction'),subtitle:Text(ist(row['created_at'])),trailing:Text('${credit?'+':'−'}${money(row['amount'])}',style:TextStyle(color:credit?Colors.green:Colors.red,fontWeight:FontWeight.w900))));
   }).toList();
@@ -880,6 +886,7 @@ class _SellerWalletPageState extends State<SellerWalletPage>{
  Future<void> load({bool showLoading=true})async{if(_refreshing)return;_refreshing=true;if(mounted&&showLoading)setState(()=>loading=true);error=null;try{
   final w=await db.from('seller_wallets').select('balance,hold_balance').eq('seller_id',widget.sellerId).maybeSingle();balance=(w?['balance'] as num?)??0;holdBalance=(w?['hold_balance'] as num?)??0;
   transactions=w==null?[]:List<Map<String,dynamic>>.from(await db.from('seller_wallet_transactions').select('id,order_id,transaction_type,amount,description,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
+  pendingLedgerEvents=List<Map<String,dynamic>>.from(await db.from('seller_wallet_pending_sales_events').select('id,order_id,event_type,amount,description,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
   banks=List<Map<String,dynamic>>.from(await db.from('seller_wallet_bank_accounts').select('id,account_holder,bank_name,account_number,ifsc_code,created_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false));
   withdrawals=List<Map<String,dynamic>>.from(await db.from('seller_wallet_withdrawals').select('id,amount,status,utr_reference,admin_note,created_at,bank:seller_wallet_bank_accounts!seller_wallet_withdrawals_bank_account_id_fkey(account_holder,bank_name,account_number,ifsc_code)').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(50));
   holds=List<Map<String,dynamic>>.from(await db.from('seller_wallet_holds').select('id,order_id,gross_sale,delivery_charge,delivery_payer,hold_debits,status,delivered_at,release_at,created_at,updated_at').eq('seller_id',widget.sellerId).order('created_at',ascending:false).limit(100));
