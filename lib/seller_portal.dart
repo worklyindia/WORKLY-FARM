@@ -574,7 +574,7 @@ class _AdminSellerDetailPageState extends State<AdminSellerDetailPage>{
     name.dispose();price.dispose();stock.dispose();
   }
   Future<void> removeSeller()async{
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove seller for 30 days?'),content:const Text('The store's products will be hidden immediately. The seller cannot reapply for 30 days. Products linked to existing orders stay archived to protect order history.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove seller'))]));
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Remove seller for 30 days?'),content:const Text("The store’s products will be hidden immediately. The seller cannot reapply for 30 days. Products linked to existing orders stay archived to protect order history."),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Remove seller'))]));
     if(ok!=true)return;try{final until=await db.rpc('admin_remove_seller',params:{'p_seller_id':widget.seller['id']});if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removed. Reapply after ${until.toString()}')));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Seller removal failed: $e')));}
   }
   @override Widget build(BuildContext context){
