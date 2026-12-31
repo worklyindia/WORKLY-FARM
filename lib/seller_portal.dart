@@ -527,7 +527,10 @@ class AdminCategoryManagerPage extends StatefulWidget {
 }
 class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
   final db=Supabase.instance.client;
+  bool saving=false;
+  final Set<String> deletingCategories={};
   Future<void> edit({Map<String,dynamic>? category})async{
+    if(saving)return;
     final name=TextEditingController(text:category?['name']?.toString()??'');
     final slug=TextEditingController(text:category?['slug']?.toString()??'');
     final order=TextEditingController(text:category?['sort_order']?.toString()??'0');
@@ -545,24 +548,27 @@ class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
     )));
     if(ok!=true){name.dispose();slug.dispose();order.dispose();return;}
+    setState(()=>saving=true);
     try{
       var imageUrl=category?['image_url']?.toString();
       if(image!=null){final uid=db.auth.currentUser!.id;final path='$uid/category-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(image!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));imageUrl=db.storage.from('product-images').getPublicUrl(path);}
       final values={'name':name.text.trim(),'slug':slug.text.trim().isEmpty?name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'),'-').replaceAll(RegExp(r'^-|-$'),''):slug.text.trim(),'sort_order':int.tryParse(order.text)??0,'image_url':imageUrl,'is_active':true};
       if(category==null)await db.from('categories').insert(values);else await db.from('categories').update(values).eq('id',category['id']);
       widget.onChanged();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(category==null?'Category created.':'Category updated.')));
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Category save failed: $e')));}
+    finally{if(mounted)setState(()=>saving=false);}
     name.dispose();slug.dispose();order.dispose();
   }
   @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(14),children:[
-    Row(children:[const Expanded(child:Text('Marketplace categories',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),FilledButton.icon(onPressed:()=>edit(),icon:const Icon(Icons.add),label:const Text('Add'))]),
+    Row(children:[const Expanded(child:Text('Marketplace categories',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900))),FilledButton.icon(onPressed:saving?null:()=>edit(),icon:saving?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add),label:const Text('Add'))]),
     const SizedBox(height:10),
     ...widget.categories.map((c){final url=c['image_url']?.toString()??'';return Card(child:ListTile(
       leading:url.isNotEmpty?CircleAvatar(backgroundImage:NetworkImage(url)):const CircleAvatar(child:Icon(Icons.category)),
       title:Text(c['name'].toString()),subtitle:Text('Slug: ${c['slug']} • ${c['is_active']==true?'Active':'Hidden'}'),
       trailing:Wrap(children:[
-        IconButton(onPressed:()=>edit(category:c),icon:const Icon(Icons.edit_outlined)),
-        IconButton(onPressed:()async{final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete category?'),content:Text('Remove ${c['name']} from the marketplace categories?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok==true){try{await db.from('categories').delete().eq('id',c['id']);widget.onChanged();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}}},icon:Icon(Icons.delete_outline,color:Theme.of(context).colorScheme.error)),
+        IconButton(tooltip:'Edit category',onPressed:saving?null:()=>edit(category:c),icon:const Icon(Icons.edit_outlined)),
+        IconButton(tooltip:deletingCategories.contains(c['id'].toString())?'Deleting category':'Delete category',onPressed:deletingCategories.contains(c['id'].toString())?null:()async{final id=c['id'].toString();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Delete category?'),content:Text('Remove ${c['name']} from the marketplace categories?'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));if(ok==true&&!deletingCategories.contains(id)){setState(()=>deletingCategories.add(id));try{await db.from('categories').delete().eq('id',id);widget.onChanged();if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Category deleted.')));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Delete failed: $e')));}finally{if(mounted)setState(()=>deletingCategories.remove(id));}}},icon:deletingCategories.contains(c['id'].toString())?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(Icons.delete_outline,color:Theme.of(context).colorScheme.error)),
       ]),
     ));}),
   ]);
