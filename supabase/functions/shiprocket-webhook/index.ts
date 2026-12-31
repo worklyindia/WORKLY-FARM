@@ -121,6 +121,12 @@ Deno.serve(async(req:Request)=>{
   const deliveryCharge:number|null=null;
   const {error:updateError}=await db.from("shiprocket_shipments").update({current_status:status,current_status_id:statusId,raw_tracking:payload,etd:payload.etd&&!Number.isNaN(Date.parse(payload.etd))?new Date(payload.etd).toISOString():null,...(deliveryCharge===null?{}:{delivery_charge:deliveryCharge}),updated_at:new Date().toISOString()}).eq("id",shipment.id);if(updateError)throw updateError;
   const norm=status.toLowerCase();
+  const forwardHandoverConfirmed=/picked.?up|pickup completed|in transit|shipment collected/.test(norm)||norm==="shipped";
+  if(forwardHandoverConfirmed){
+   const {data:walletHold,error:walletHoldError}=await db.rpc("hold_seller_wallet_on_carrier_handover",{p_shipment_id:shipment.id});
+   if(walletHoldError)throw walletHoldError;
+   console.log("Seller sale moved to Hold Balance after carrier handover",walletHold);
+  }
   // Mirror carrier-confirmed shipment progress into the seller's read-only order view.
   const sellerFulfilmentStatus =
     ["delivered","delivery completed","successfully delivered"].includes(norm) ? "delivered" :
