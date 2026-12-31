@@ -560,7 +560,10 @@ Deno.serve(async(req)=>{
    if(failed.length>0&&failed.length===paymentsBody.items.length){
     return json({status:"failed",can_retry:true,order_id:orderId,message:"Razorpay confirms that all payment attempts failed. You can retry on this same order."});
    }
-   return json({status:"pending",can_retry:paymentsBody.items.length===0,order_id:orderId,message:"No successful payment is confirmed yet. Do not start a new payment order."});
+   if(paymentsBody.items.length===0&&providerOrder.status==="created"){
+    return json({status:"ready",can_retry:true,order_id:orderId,message:"No payment attempt has reached Razorpay. Retry using this same order; no new payment order will be created."});
+   }
+   return json({status:"pending",can_retry:false,order_id:orderId,message:"A payment attempt is still unresolved. Do not pay again."});
   }catch(_){
    await admin.rpc("mark_razorpay_payment_checking",{p_order_id:orderId,p_user_id:userData.user.id,p_idempotency_key:key});
    return json({status:"checking",checking:true,message:"Network status is uncertain. Do not pay again; Workly Mart will check again."},202);
