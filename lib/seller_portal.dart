@@ -242,6 +242,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     try{await db.storage.from(bucket).remove([path]);}catch(_){/* Keep the saved product intact if storage cleanup fails. */}
   }
   Future<void> save()async{
+    if(saving)return;
     final p=num.tryParse(price.text.trim()),d=num.tryParse(discount.text.trim()),q=num.tryParse(stock.text.trim());
     final sw=num.tryParse(shippingWeight.text.trim()),sl=num.tryParse(shippingLength.text.trim()),sb=num.tryParse(shippingBreadth.text.trim()),sh=num.tryParse(shippingHeight.text.trim());
     if(name.text.trim().isEmpty||p==null||p<=0||d==null||d<0||d>90||q==null||q<0||sw==null||sw<=0||sl==null||sl<=0||sb==null||sb<=0||sh==null||sh<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Check the product, price, stock and all four package measurements.')));return;}
