@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RevosSellerToolsPage extends StatefulWidget {
@@ -58,14 +59,14 @@ class _RevosSellerToolsPageState extends State<RevosSellerToolsPage> {
     final theme = Theme.of(context);
     if (loading) return Scaffold(appBar: AppBar(title: const Text('Seller Growth')), body: const Center(child: CircularProgressIndicator()));
     if (error != null) return Scaffold(appBar: AppBar(title: const Text('Seller Growth')), body: Center(child: Padding(
-      padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+      padding: const EdgeInsets.all(WorklySpace.x6), child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text(error!, textAlign: TextAlign.center), const SizedBox(height: 12),
         OutlinedButton(onPressed: () => load(), child: const Text('Retry')),
       ]),
     )));
     return Scaffold(
       appBar: AppBar(title: const Text('Seller Growth'), actions: [IconButton(onPressed: () => load(), icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(onRefresh: () => load(), child: ListView(padding: const EdgeInsets.all(16), children: [
+      body: RefreshIndicator(onRefresh: () => load(), child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         Text(seller?['store_name']?.toString() ?? 'Store sales', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
         SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: ranges.keys.map((range) => Padding(
