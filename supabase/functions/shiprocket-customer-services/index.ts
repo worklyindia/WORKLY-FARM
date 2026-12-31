@@ -149,6 +149,24 @@ Deno.serve(async (req: Request) => {
       if (!Number.isFinite(deliveredAt) || Date.now() > deliveredAt + 24 * 60 * 60 * 1000) {
         return json({ error: "The 24-hour return window has expired or delivery time is not verified." }, 409);
       }
+      const sellerFaultReasons = new Set([
+        "product damaged, but shipping box ok","both product and shipping box damaged",
+        "wrong item was sent","item defective or doesn't work","missing parts or accessories",
+        "inaccurate website description","item is damaged","received wrong item",
+        "parcel damaged on arrival","missing item or accessories","not as described",
+        "wrong item or wrong colour was sent","item defective, expired, spoilt or does not work",
+        "items or parts missing","status as delivered but order not received",
+        "product does not match description on website","defective or does not work",
+        "product damaged, but outer box ok","incorrect item delivered",
+        "product defective or doesn't work","product performance/quality is not up to my expectations",
+        "performance or quality not adequate","delivered late","item arrived too late",
+      ]);
+      const inferredReturnType = sellerFaultReasons.has(chosenReason.toLowerCase()) ? "seller_fault" : "customer_changed_mind";
+      const { data: priorReturn, error: priorReturnError } = await db.from("return_requests")
+        .select("id,status,return_type").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
+      if (priorReturnError) throw priorReturnError;
+      if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
+      const returnType = priorReturn?.return_type || inferredReturnType;
       const { data: existing, error: existingError } = await db.from("shiprocket_returns")
         .select("*").eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
       if (existingError) throw existingError;
@@ -209,7 +227,7 @@ Deno.serve(async (req: Request) => {
         estimated_delivery: x.etd || null,
       })).filter((x: any) => x.courier_company_id && Number.isFinite(x.rate) && x.rate >= 0);
       if (!options.length) return json({ error: "No reverse-pickup courier is serviceable for this PIN-code route." }, 422);
-      if (!selectedCourierId) return json({ quote_required: true, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
+      if (!selectedCourierId) return json({ quote_required: true, return_type: returnType, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
       const selected = options.find((x: any) => x.courier_company_id === selectedCourierId);
       const confirmedRate = Number(body.confirmed_return_rate);
       if (!selected || !Number.isFinite(confirmedRate) || Number(confirmedRate.toFixed(2)) !== Number(selected.rate.toFixed(2))) {
@@ -217,15 +235,11 @@ Deno.serve(async (req: Request) => {
       }
       // Create or reuse the order-level return record so the final reverse-delivery
       // webhook can trigger the Razorpay refund automatically.
-      const { data: priorReturn, error: priorReturnError } = await db.from("return_requests")
-        .select("id,status").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
-      if (priorReturnError) throw priorReturnError;
-      if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
       let returnRequestId = priorReturn?.id ?? null;
       if (!priorReturn) {
         const { data: insertedReturn, error: returnInsertError } = await db.from("return_requests").insert({
           order_id: orderId, customer_id: auth.user.id, reason: chosenReason,
-          description: "Reverse pickup booked through Delivery service.", status: "approved",
+          description: "Reverse pickup booked through Delivery service.", return_type: returnType, status: "approved",
         }).select("id").single();
         if (returnInsertError) throw returnInsertError;
         returnRequestId = insertedReturn.id;
