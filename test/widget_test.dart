@@ -127,12 +127,15 @@ void main() {
     await tester.pump(const Duration(milliseconds:16));
     final pressTransform = find.descendant(of: find.byType(WorklyPressable), matching: find.byType(Transform));
     expect(pressTransform, findsOneWidget);
-    final pressedScale=tester.widget<Transform>(pressTransform).transform.getMaxScaleOnAxis();
-    expect(pressedScale,lessThan(1));
+    final pressedMatrix=tester.widget<Transform>(pressTransform).transform;
+    // getMaxScaleOnAxis() includes the unchanged Z axis (scale 1), so inspect X/Y.
+    expect(pressedMatrix.entry(0,0),lessThan(1));
+    expect(pressedMatrix.entry(1,1),lessThan(1));
     await gesture.up();
     await tester.pumpAndSettle();
-    final releasedScale=tester.widget<Transform>(pressTransform).transform.getMaxScaleOnAxis();
-    expect(releasedScale,closeTo(1,0.001));
+    final releasedMatrix=tester.widget<Transform>(pressTransform).transform;
+    expect(releasedMatrix.entry(0,0),closeTo(1,0.001));
+    expect(releasedMatrix.entry(1,1),closeTo(1,0.001));
   });
 
   testWidgets('Reduced motion uses opacity instead of press scaling', (tester) async {
@@ -169,7 +172,9 @@ void main() {
     expect(confirmations,0);
 
     final fullHold=await tester.startGesture(tester.getCenter(find.text('Hold 1 Second • Delete Product')));
-    await tester.pump(const Duration(milliseconds:1100));
+    await tester.pump(const Duration(milliseconds:200));
+    expect(find.text('Keep Holding…'), findsOneWidget, reason: 'Pointer-down must start the hold progress state');
+    await tester.pump(const Duration(milliseconds:900));
     await tester.pump();
     await fullHold.up();
     await tester.pumpAndSettle();
