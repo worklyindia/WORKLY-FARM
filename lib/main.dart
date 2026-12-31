@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'workly_motion.dart';
 import 'hold_to_confirm_button.dart';
 import 'package:flutter/services.dart';
 import 'shiprocket_customer_services.dart';
@@ -582,9 +583,8 @@ class _VelocityTiltState extends State<_VelocityTilt> with TickerProviderStateMi
       if(mounted)setState((){tiltX=0;tiltY=0;});
       return;
     }
-    const spring=SpringDescription(mass:1,stiffness:420,damping:38);
-    _x.animateWith(SpringSimulation(spring,_x.value,0,lastVelocityX));
-    _y.animateWith(SpringSimulation(spring,_y.value,0,lastVelocityY));
+    _x.animateWith(SpringSimulation(WorklyMotion.fingerSpring,_x.value,0,lastVelocityX));
+    _y.animateWith(SpringSimulation(WorklyMotion.fingerSpring,_y.value,0,lastVelocityY));
     lastVelocityX=0;lastVelocityY=0;
   }
   @override void dispose(){_x.dispose();_y.dispose();super.dispose();}
@@ -1126,7 +1126,7 @@ class _MarketplaceProductCard extends StatelessWidget {
   final VoidCallback onTap;
   @override Widget build(BuildContext context){
     final colors=Theme.of(context).colorScheme;
-    return InkWell(
+    return WorklyPressable(child:InkWell(
       onTap:onTap,borderRadius:BorderRadius.circular(18),
       child:Container(clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(color:colors.surface,borderRadius:BorderRadius.circular(18),
@@ -1161,7 +1161,7 @@ class _MarketplaceProductCard extends StatelessWidget {
           ])),
         ]),
       ),
-    );
+    ));
   }
 }
 
