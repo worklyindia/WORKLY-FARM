@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:flutter/material.dart';
 import 'workly_theme.dart';
+import 'workly_image.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'revos_seller_tools.dart';
@@ -105,14 +106,14 @@ class _SellerPortalPageState extends State<SellerPortalPage> {
 class SellerProductsPage extends StatelessWidget {
   const SellerProductsPage({super.key,required this.products});
   final List<Map<String,dynamic>> products;
-  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My products'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerProductEditorPage())),icon:const Icon(Icons.add))]),body:products.isEmpty?const Center(child:Text('No products listed yet.')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:products.length,itemBuilder:(context,index){final p=products[index];final images=p['image_paths'] is List?p['image_paths'] as List:[];return Card(child:ListTile(leading:images.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.image_not_supported))):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • Stock ${p['available_quantity']}\n${p['status']}'),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductDetailPage(product:p)))));}));
+  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('My products'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerProductEditorPage())),icon:const Icon(Icons.add))]),body:products.isEmpty?const Center(child:Text('No products listed yet.')):ListView.builder(padding:const EdgeInsets.all(WorklySpace.x3),itemCount:products.length,itemBuilder:(context,index){final p=products[index];final images=p['image_paths'] is List?p['image_paths'] as List:[];return Card(child:ListTile(leading:images.isNotEmpty?SizedBox(width:58,child:WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} thumbnail',radius:WorklyRadius.control)):const CircleAvatar(child:Icon(Icons.inventory_2)),title:Text(p['name'].toString()),subtitle:Text('₹${p['price']} / ${p['unit']} • Stock ${p['available_quantity']}\n${p['status']}'),isThreeLine:true,trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductDetailPage(product:p)))));}));
 }
 
 class SellerProductDetailPage extends StatelessWidget {
   const SellerProductDetailPage({super.key,required this.product});
   final Map<String,dynamic> product;
   @override Widget build(BuildContext context){final images=product['image_paths'] is List?product['image_paths'] as List:[];return Scaffold(appBar:AppBar(title:const Text('Product details'),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:product))),icon:const Icon(Icons.edit_outlined))]),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
-    if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.card),child:Image.network(images.first.toString(),height:220,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:180,child:Icon(Icons.image_not_supported)))),
+    if(images.isNotEmpty)WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${product['name']??'Product'} main photo',radius:WorklyRadius.card),
     const SizedBox(height:14),Text(product['name'].toString(),style:Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight:FontWeight.w900)),
     Text('MRP  ₹${(product['price'] as num? ?? 0).toStringAsFixed(2)} / ${product['unit']}',style:Theme.of(context).textTheme.bodyMedium?.copyWith(decoration:TextDecoration.lineThrough)),
     Text('Selling Price  ₹${((product['price'] as num? ?? 0)*(1-((product['discount_percent'] as num? ?? 0)/100))).toStringAsFixed(2)}',style:Theme.of(context).textTheme.titleLarge?.copyWith(color:Theme.of(context).colorScheme.primary,fontWeight:FontWeight.w900)),
@@ -171,10 +172,10 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
   Future<XFile?> cropPhoto(XFile file)async{
     final cropped=await ImageCropper().cropImage(
       sourcePath:file.path,
-      aspectRatio:const CropAspectRatio(ratioX:1,ratioY:1),
+      aspectRatio:const CropAspectRatio(ratioX:4,ratioY:3),
       compressFormat:ImageCompressFormat.jpg,
       compressQuality:82,
-      maxWidth:1200,
+      maxWidth:1600,
       maxHeight:1200,
       uiSettings:[AndroidUiSettings(
         toolbarTitle:'Crop Product Photo',
@@ -185,7 +186,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
         backgroundColor:Theme.of(context).scaffoldBackgroundColor,
         activeControlsWidgetColor:Theme.of(context).colorScheme.primary,
         lockAspectRatio:true,
-        initAspectRatio:CropAspectRatioPreset.square,
+        initAspectRatio:CropAspectRatioPreset.ratio4x3,
       )],
     );
     return cropped==null?null:XFile(cropped.path);
@@ -196,7 +197,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     if(remaining<=0){_note('Maximum 5 product photos allowed. Remove a photo to add another.');return;}
     setState(()=>pickingMedia=true);
     try{
-      final files=await ImagePicker().pickMultiImage(imageQuality:82,maxWidth:1600,maxHeight:1600,requestFullMetadata:false);
+      final files=await ImagePicker().pickMultiImage(imageQuality:82,maxWidth:1600,maxHeight:1200,requestFullMetadata:false);
       if(files.isEmpty)return;
       for(final file in files.take(remaining)){final cropped=await cropPhoto(file);if(cropped!=null)photos.add(_SellerPhoto(file:cropped));}
       if(mounted)setState((){});
@@ -279,7 +280,7 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
     final photo=photos[index];
     return SizedBox(width:112,child:Column(mainAxisSize:MainAxisSize.min,children:[
       Stack(children:[
-        GestureDetector(onTap:()=>replacePhoto(index),child:ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:photo.url!=null?Image.network(photo.url!,width:112,height:104,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:112,height:104,color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image))):Image.file(File(photo.file!.path),width:112,height:104,fit:BoxFit.cover))),
+        GestureDetector(onTap:()=>replacePhoto(index),child:ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:photo.url!=null?Image.network(photo.url!,width:112,height:84,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:112,height:84,color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.broken_image))):Image.file(File(photo.file!.path),width:112,height:84,fit:BoxFit.cover))),
         Positioned(left:5,top:5,child:CircleAvatar(radius:13,backgroundColor:Colors.black87,child:Text('${index+1}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12)))),
         Positioned(right:0,top:0,child:IconButton(visualDensity:VisualDensity.compact,onPressed:()=>setState(()=>photos.removeAt(index)),icon:Icon(Icons.delete,color:Theme.of(context).colorScheme.error),style:IconButton.styleFrom(backgroundColor:Colors.black87))),
       ]),
