@@ -28,6 +28,9 @@ const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 bool get supabaseConfigured => supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
+// Tracks the live drag extent of the cart sheet so the page beneath follows the finger.
+final ValueNotifier<double> _cartSheetProgress = ValueNotifier<double>(0);
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (supabaseConfigured) {
@@ -1553,12 +1556,20 @@ class _CheckoutTotalRow extends StatelessWidget {
 }
 
 Widget _recedeUnderSheet(BuildContext context,Widget child) {
-  final animation=ModalRoute.of(context)?.secondaryAnimation;
-  if(animation==null)return child;
+  final routeAnimation=ModalRoute.of(context)?.secondaryAnimation;
+  final listenable=routeAnimation==null
+      ?_cartSheetProgress
+      :Listenable.merge([routeAnimation,_cartSheetProgress]);
   return AnimatedBuilder(
-    animation:animation,
+    animation:listenable,
     builder:(context,_) {
-      final progress=Curves.easeOutCubic.transform(animation.value.clamp(0.0,1.0).toDouble());
+      final routeProgress=Curves.easeOutCubic.transform(
+        (routeAnimation?.value??0).clamp(0.0,1.0).toDouble(),
+      );
+      // Sheet progress is deliberately linear: the background follows the user's drag.
+      final progress=routeProgress>_cartSheetProgress.value
+          ?routeProgress
+          :_cartSheetProgress.value;
       return Transform.scale(
         scale:1-0.08*progress,
         child:ClipRRect(
@@ -1571,26 +1582,44 @@ Widget _recedeUnderSheet(BuildContext context,Widget child) {
 }
 
 Future<void> _openCartSheet(BuildContext context) async {
-  await showModalBottomSheet<void>(
-    context:context,
-    isScrollControlled:true,
-    useSafeArea:true,
-    backgroundColor:Colors.transparent,
-    barrierColor:Colors.black54,
-    builder:(sheetContext)=>DraggableScrollableSheet(
-      expand:false,
-      initialChildSize:0.94,
-      minChildSize:0.56,
-      maxChildSize:0.98,
-      snap:true,
-      snapSizes:const [0.56,0.94],
-      shouldCloseOnMinExtent:true,
-      builder:(context,scrollController)=>ClipRRect(
-        borderRadius:const BorderRadius.vertical(top:Radius.circular(24)),
-        child:_CartPage(scrollController:scrollController),
+  final sheetController=DraggableScrollableController();
+  void syncSheetProgress() {
+    if(!sheetController.isAttached)return;
+    _cartSheetProgress.value=((sheetController.size-0.56)/(0.94-0.56))
+        .clamp(0.0,1.0).toDouble();
+  }
+  sheetController.addListener(syncSheetProgress);
+  _cartSheetProgress.value=0;
+  try {
+    await showModalBottomSheet<void>(
+      context:context,
+      isScrollControlled:true,
+      useSafeArea:true,
+      backgroundColor:Colors.transparent,
+      barrierColor:Colors.black54,
+      builder:(sheetContext)=>DraggableScrollableSheet(
+        controller:sheetController,
+        expand:false,
+        initialChildSize:0.94,
+        minChildSize:0.56,
+        maxChildSize:0.98,
+        snap:true,
+        snapSizes:const [0.56,0.94],
+        shouldCloseOnMinExtent:true,
+        builder:(context,scrollController) {
+          WidgetsBinding.instance.addPostFrameCallback((_)=>syncSheetProgress());
+          return ClipRRect(
+            borderRadius:const BorderRadius.vertical(top:Radius.circular(24)),
+            child:_CartPage(scrollController:scrollController),
+          );
+        },
       ),
-    ),
-  );
+    );
+  } finally {
+    sheetController.removeListener(syncSheetProgress);
+    sheetController.dispose();
+    _cartSheetProgress.value=0;
+  }
 }
 
 class _CartPage extends StatefulWidget {
