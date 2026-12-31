@@ -60,7 +60,7 @@ class _SellerLevelInlineCardState extends State<SellerLevelInlineCard> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.workspace_premium, color: Theme.of(context).colorScheme.tertiary, size: 16),
+          Icon(Icons.workspace_premium, color: Theme.of(context).colorScheme.tertiary, size: 16),
           const SizedBox(width: 5),
           Text('Seller Level', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(width: 5),
@@ -102,9 +102,9 @@ class _SellerPerformanceContent extends StatelessWidget {
     ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [
-        const Icon(Icons.storefront, size: 42, color: Color(0xFF65C995)),
+        Icon(Icons.storefront, size: 42, color: Theme.of(context).colorScheme.primary),
         const SizedBox(height: 10),
-        Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer,borderRadius:BorderRadius.circular(28),border:Border.all(color:Theme.of(context).colorScheme.primary,width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.storefront,color:Color(0xFFB7E7CB)),const SizedBox(width:8),Text(level,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Colors.white))])),
+        Container(padding:const EdgeInsets.symmetric(horizontal:22,vertical:12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.primaryContainer,borderRadius:BorderRadius.circular(28),border:Border.all(color:Theme.of(context).colorScheme.primary,width:1.5)),child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.storefront,color:Theme.of(context).colorScheme.onPrimaryContainer),const SizedBox(width:8),Text(level,style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:Theme.of(context).colorScheme.onPrimaryContainer))])),
         const SizedBox(height: 10),
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: progress, minHeight: 10)),
         const SizedBox(height: 8),
@@ -118,7 +118,7 @@ class _SellerPerformanceContent extends StatelessWidget {
       Builder(builder: (context) {
         final restricted = protection?['new_order_intake_restricted'] == true;
         final unavailable = protection == null;
-        final color = unavailable ? Theme.of(context).colorScheme.secondary : restricted ? Theme.of(context).colorScheme.error : WorklyColors.lightSuccess;
+        final color = unavailable ? Theme.of(context).colorScheme.secondary : restricted ? Theme.of(context).colorScheme.error : (Theme.of(context).brightness==Brightness.dark?WorklyColors.darkSuccess:WorklyColors.lightSuccess);
         final remaining = protection == null ? 0 : ((protection!['recovery_deliveries_required'] as num? ?? 5).toInt() - (protection!['successful_deliveries_after_last_event'] as num? ?? 0).toInt()).clamp(0, 5);
         final message = unavailable
             ? 'Protection Status Could Not Be Loaded. Refresh To Try Again.'
@@ -157,7 +157,7 @@ class _SellerPerformanceContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.star_outline, color: Color(0xFF65C995)),
+              Icon(Icons.star_outline, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 7),
               Text(_n(stats['review_count']) == 0 ? 'No Reviews' : '${_d(stats['average_rating']).toStringAsFixed(1)} / 5', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
               Text('Customer Rating', maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
