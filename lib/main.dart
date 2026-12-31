@@ -1649,16 +1649,17 @@ Widget _recedeUnderSheet(BuildContext context,Widget child) {
       final progress=routeProgress>_cartSheetProgress.value
           ?routeProgress
           :_cartSheetProgress.value;
-      if(MediaQuery.of(context).disableAnimations){
-        return Opacity(opacity:1-0.08*progress,child:child);
-      }
-      return Transform.scale(
-        scale:1-0.08*progress,
-        child:ClipRRect(
-          borderRadius:BorderRadius.circular(24*progress),
-          child:child,
-        ),
+      final receded=ClipRRect(
+        borderRadius:BorderRadius.circular(24*progress),
+        child:Stack(fit:StackFit.expand,children:[
+          child,
+          if(progress>0)Positioned.fill(child:IgnorePointer(
+            child:ColoredBox(color:Colors.black.withValues(alpha:0.18*progress)),
+          )),
+        ]),
       );
+      if(MediaQuery.of(context).disableAnimations)return receded;
+      return Transform.scale(scale:1-0.08*progress,child:receded);
     },
   );
 }
@@ -1678,7 +1679,7 @@ Future<void> _openCartSheet(BuildContext context) async {
       isScrollControlled:true,
       useSafeArea:true,
       backgroundColor:Colors.transparent,
-      barrierColor:Colors.black54,
+      barrierColor:Colors.transparent,
       builder:(sheetContext)=>DraggableScrollableSheet(
         controller:sheetController,
         expand:false,
