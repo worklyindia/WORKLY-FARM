@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'workly_icon.dart';
 import 'workly_theme.dart';
+import 'workly_image.dart';
 import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -103,7 +104,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                 Row(children: [Expanded(child: Text('Order #${_short(code)}', style: const TextStyle(fontWeight: FontWeight.w900))), _status(status)]),
                 const SizedBox(height: 10),
                 Row(children: [
-                  if (images.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(images.first.toString(), width: 68, height: 68, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 68, height: 68, child: Icon(Icons.image_not_supported))))
+                  if (images.isNotEmpty) SizedBox(width:68, child: WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'Product thumbnail',radius:WorklyRadius.control))
                   else const SizedBox(width: 68, height: 68, child: Icon(Icons.inventory_2_outlined)),
                   const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(p['name']?.toString() ?? 'Order Items', style: const TextStyle(fontWeight: FontWeight.w800)),
