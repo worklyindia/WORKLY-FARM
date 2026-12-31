@@ -114,7 +114,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
           TextField(controller: recipient, decoration: const InputDecoration(labelText: 'Recipient full name')),
           TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Delivery note (optional)')),
           const SizedBox(height: 12),
-          const Align(alignment: Alignment.centerLeft, child: Text('Recipient signature')),
+          const Align(alignment: AlignmentDirectional.centerStart, child: Text('Recipient signature')),
           Container(height: 150, decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
             child: Signature(controller: signature, backgroundColor: Colors.white)),
           TextButton(onPressed: signature.clear, child: const Text('Clear signature')),
@@ -228,7 +228,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
               ),
             ]),
             if (status == 'assigned' || status == 'picked_up' || status == 'out_for_delivery')
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
                 onPressed: () => toggleTracking(job),
                 icon: Icon(trackingAssignmentId == job['id'].toString() ? Icons.location_off : Icons.my_location),
                 label: Text(trackingAssignmentId == job['id'].toString() ? 'Stop live tracking' : 'Start live tracking'),
@@ -331,7 +331,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
               items: partners.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['full_name'].toString()))).toList(),
               onChanged: (v) => setState(() { if (v != null) selected[id] = v; }),
             ),
-            Align(alignment: Alignment.centerRight, child: FilledButton.tonal(onPressed: saving || partners.isEmpty ? null : () => assign(id), child: const Text('Save assignment'))),
+            Align(alignment: AlignmentDirectional.centerEnd, child: FilledButton.tonal(onPressed: saving || partners.isEmpty ? null : () => assign(id), child: const Text('Save assignment'))),
           ])));
         }),
         const SizedBox(height: 20),
