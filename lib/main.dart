@@ -1701,6 +1701,44 @@ Future<void> _openCartSheet(BuildContext context) async {
   }
 }
 
+class _CartLoadingSkeleton extends StatelessWidget {
+  const _CartLoadingSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    final colors=Theme.of(context).colorScheme;
+    return ListView(
+      padding:const EdgeInsets.all(16),
+      children:List.generate(3,(index)=>Container(
+        height:116,
+        margin:const EdgeInsets.only(bottom:12),
+        padding:const EdgeInsets.all(12),
+        decoration:BoxDecoration(
+          color:colors.surface,
+          borderRadius:BorderRadius.circular(16),
+          border:Border.all(color:Theme.of(context).dividerColor.withValues(alpha:.6)),
+        ),
+        child:Row(children:[
+          Container(width:88,height:88,decoration:BoxDecoration(
+            color:colors.surfaceContainerHighest,borderRadius:BorderRadius.circular(12),
+          )),
+          const SizedBox(width:12),
+          Expanded(child:Column(
+            crossAxisAlignment:CrossAxisAlignment.start,
+            mainAxisAlignment:MainAxisAlignment.center,
+            children:[
+              Container(width:150,height:12,decoration:BoxDecoration(color:colors.surfaceContainerHighest,borderRadius:BorderRadius.circular(8))),
+              const SizedBox(height:10),
+              Container(width:92,height:12,decoration:BoxDecoration(color:colors.surfaceContainerHighest,borderRadius:BorderRadius.circular(8))),
+              const SizedBox(height:12),
+              Container(width:74,height:26,decoration:BoxDecoration(color:colors.surfaceContainerHighest,borderRadius:BorderRadius.circular(8))),
+            ],
+          )),
+        ]),
+      )),
+    );
+  }
+}
+
 class _CartPage extends StatefulWidget {
   const _CartPage({this.scrollController});
   final ScrollController? scrollController;
@@ -2464,7 +2502,7 @@ class _CartPageState extends State<_CartPage> {
     }
     return Scaffold(appBar: AppBar(title: const Text('My Cart')),
       body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+        if (snap.connectionState == ConnectionState.waiting) return const _CartLoadingSkeleton();
         if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please Try Again Later.');
         final rows = snap.data ?? [];
         if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
