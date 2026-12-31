@@ -312,11 +312,11 @@ Deno.serve(async(req)=>{
   if(!isAdmin&&(returnId||(!orderRefundId&&!cancellationId)))return json({error:"Customer access is limited to their own refund request"},403);
   const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
   if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
-  let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
+  let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null,returnType="";
   if(returnId){
-   const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description").eq("id",returnId).maybeSingle();
+   const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description,return_type").eq("id",returnId).maybeSingle();
    if(rrError||!rr||!["picked_up","in_transit","received","refund_pending"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund is blocked until the courier confirms that the return parcel has been handed over"},409);
-   const returnType=String(input.return_type??rr.return_type??"").toLowerCase();
+   returnType=String(input.return_type??rr.return_type??"").toLowerCase();
    if(!["customer_changed_mind","seller_fault"].includes(returnType))return json({error:"Admin must select a valid return reason category"},422);
    const productBase=Number(input.amount);
    if(!Number.isFinite(productBase)||productBase<=0)return json({error:"Enter a valid product refund amount"},400);
@@ -351,7 +351,7 @@ Deno.serve(async(req)=>{
    if(rrError||!rr)return json({error:"Refund request not found"},404);
    if(!isAdmin&&rr.customer_id!==user.id)return json({error:"This refund request does not belong to you"},403);
    if(!["refund_pending","picked_up"].includes(String(rr.status||"").toLowerCase()))return json({error:"Refund request is not ready for courier-handover refund"},409);
-   const {data:ord,error:ordError}=await admin.from("orders").select("id,customer_id,status,subtotal,delivery_fee,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
+   const {data:ord,error:ordError}=await admin.from("orders").select("id,customer_id,status,total_amount,subtotal,delivery_fee,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
    if(ordError||!ord)return json({error:"Order details unavailable"},500);
    if(!isAdmin&&ord.customer_id!==user.id)return json({error:"This order does not belong to you"},403);
    const {data:forwardShipments,error:forwardError}=await admin.from("shiprocket_shipments").select("delivered_at").eq("order_id",rr.order_id).not("delivered_at","is",null).order("delivered_at",{ascending:false}).limit(1);
