@@ -468,7 +468,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     final user=Supabase.instance.client.auth.currentUser;
     if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to save favourites.')));return;}
     if(favoriteSaving)return;
-    final next=!favorite;setState(()=>{favorite=next;favoriteSaving=true;});
+    final next=!favorite;setState(() { favorite=next; favoriteSaving=true; });
     try{
       final q=Supabase.instance.client.from('product_favorites');
       if(next){await q.insert({'user_id':user.id,'product_id':widget.product.id});}
