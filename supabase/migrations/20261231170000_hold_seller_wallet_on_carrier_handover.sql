@@ -141,3 +141,28 @@ alter table public.return_requests
 alter table public.return_requests
   add constraint return_requests_status_check
   check (status = any (array['requested','approved','rejected','pickup_scheduled','picked_up','received','refund_pending','refunded','closed']::text[]));
+
+
+-- If the final outbound carrier invoice arrives after a refund has already
+-- finalized, reconcile the difference against Hold Balance (including negative).
+do $invoice_adjust$
+declare
+  definition text;
+  old_debit text := 'if v_hold.status=''released'' and v_hold.delivery_payer=''seller'' then';
+  new_debit text := 'if v_hold.status in (''released'',''refunded'') and v_hold.delivery_payer=''seller'' then';
+  old_balance_debit text := 'if found then update public.seller_wallets set balance=balance-v_delta,updated_at=now() where id=v_wallet.id; end if;';
+  new_balance_debit text := 'if found then if v_hold.status=''refunded'' then update public.seller_wallets set hold_balance=hold_balance-v_delta,updated_at=now() where id=v_wallet.id; else update public.seller_wallets set balance=balance-v_delta,updated_at=now() where id=v_wallet.id; end if; end if;';
+  old_balance_credit text := 'if found then update public.seller_wallets set balance=balance+abs(v_delta),updated_at=now() where id=v_wallet.id; end if;';
+  new_balance_credit text := 'if found then if v_hold.status=''refunded'' then update public.seller_wallets set hold_balance=hold_balance+abs(v_delta),updated_at=now() where id=v_wallet.id; else update public.seller_wallets set balance=balance+abs(v_delta),updated_at=now() where id=v_wallet.id; end if; end if;';
+begin
+  select pg_get_functiondef('public.settle_seller_wallet_for_shipment(uuid,numeric)'::regprocedure) into definition;
+  if position(old_debit in definition)=0 then
+    if position(new_debit in definition)=0 then raise exception 'Outbound invoice adjustment condition not found'; end if;
+  else
+    definition:=replace(definition,old_debit,new_debit);
+  end if;
+  if position(old_balance_debit in definition)>0 then definition:=replace(definition,old_balance_debit,new_balance_debit); end if;
+  if position(old_balance_credit in definition)>0 then definition:=replace(definition,old_balance_credit,new_balance_credit); end if;
+  execute definition;
+end;
+$invoice_adjust$;
