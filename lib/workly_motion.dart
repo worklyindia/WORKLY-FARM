@@ -35,6 +35,7 @@ class _WorklyPressableState extends State<WorklyPressable>
       AnimationController.unbounded(vsync: this)..value = 1;
   final Set<int> _activePointers = <int>{};
   bool _reducedPressed=false;
+  bool _pressed=false;
 
   void _setScale(double target) {
     if (!mounted) return;
@@ -44,9 +45,11 @@ class _WorklyPressableState extends State<WorklyPressable>
       final pressed=target<1;
       if(_reducedPressed!=pressed)setState(()=>_reducedPressed=pressed);
     } else {
-      if(_reducedPressed)setState(()=>_reducedPressed=false);
+      if(_reducedPressed || _pressed != (target < 1)) {
+        setState(() { _reducedPressed=false; _pressed=target < 1; });
+      }
       if (target < 1) {
-        // Press feedback is immediate; only the release is spring-settled.
+        // Rebuild the transform synchronously on pointer-down; release is spring-settled.
         _scale.value = target;
       } else {
         _scale.animateWith(
