@@ -56,6 +56,11 @@ drop policy if exists "Users upload own profile avatar" on storage.objects;
 drop policy if exists "Users update own profile avatar" on storage.objects;
 drop policy if exists "Admins upload category logos" on storage.objects;
 drop policy if exists "Sellers upload own product videos" on storage.objects;
+drop policy if exists "Assigned partners upload delivery proof files" on storage.objects;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('delivery-proofs', 'delivery-proofs', false, 8388608, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 8388608, allowed_mime_types = array['image/jpeg'];
 
 drop policy if exists "Users read own profile avatar" on storage.objects;
 create policy "Users read own profile avatar"
