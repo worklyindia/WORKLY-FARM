@@ -65,7 +65,7 @@ class HoldToConfirmButtonState extends State<HoldToConfirmButton> with SingleTic
         child:WorklyPressable(
           child:Listener(
             behavior:HitTestBehavior.opaque,
-            onPointerDown:(_)=>_start(),onPointerUp:(_)=>_cancel(),onPointerCancel:(_)=>_cancel,
+            onPointerDown:(_)=>_start(),onPointerUp:(_)=>_cancel(),onPointerCancel:(_)=>_cancel(),
             child:AnimatedBuilder(
               animation:_progress,
               builder:(context,child)=>Stack(
