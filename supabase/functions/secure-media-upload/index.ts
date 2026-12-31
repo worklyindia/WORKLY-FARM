@@ -58,7 +58,8 @@ Deno.serve(async (req) => {
     // Public product/category/seller images are served through this response so nosniff is guaranteed.
     if (req.method === "GET") {
       const path = new URL(req.url).searchParams.get("path") || "";
-      if (!/^[0-9a-fA-F-]{36}\\/[0-9a-fA-F-]{36}\\.jpg$/.test(path)) return json({ error: "Invalid media path." }, 400);
+      const parts = path.split("/");
+      if (parts.length !== 2 || !/^[0-9a-fA-F-]{36}$/.test(parts[0]) || !parts[1].endsWith(".jpg") || !/^[0-9a-fA-F-]{36}$/.test(parts[1].slice(0, -4))) return json({ error: "Invalid media path." }, 400);
       const { data: file, error } = await admin.storage.from("product-images").download(path);
       if (error || !file) return json({ error: "Photo not found." }, 404);
       return new Response(file, { status: 200, headers: {
