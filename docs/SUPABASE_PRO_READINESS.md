@@ -34,6 +34,17 @@ Status: preparation checklist; the existing project remains on its current plan.
 - The 1 crore seller / 10 crore customer target has not been load-tested. Current small live row counts cannot validate that capacity.
 - A previously observed failed ₹10 Razorpay refund remains a payment reconciliation item. Do not retry or alter it without confirming the payment and obtaining explicit authorization.
 
+
+## Latest database remediation — 2026-12-31
+
+- Added and verified 10 foreign-key indexes for `business_identity_settings.updated_by`, `cod_refund_payouts.reviewed_by`, `marketplace_trust_events.created_by/order_id`, `order_refund_requests.reviewed_by`, `refund_product_settings.updated_by`, `seller_fulfillment_charges.order_id`, `seller_wallet_withdrawals.bank_account_id`, `shared_delivery_cost_settings.updated_by`, and `shiprocket_return_shipments.seller_id`.
+- Restricted both internal tables `razorpay_orphan_payment_refunds` and `shiprocket_return_shipments` from `anon` and `authenticated`, and added explicit deny-all RLS policies for those client roles. Verified that `service_role` retains table access. The RLS-no-policy advisor findings cleared.
+- Authorization review: all 14 `admin_*` SECURITY DEFINER functions inspected include an admin-role guard. 16 customer/seller/delivery RPCs were inspected for authenticated-user scoping and fail-closed behavior. Unauthenticated SQL guard tests passed for all 14 admin RPCs and all 16 user-scoped RPC checks (including courier-handover fail-closed behavior). These tests did not mutate live business records.
+- Remaining SECURITY DEFINER advisor notices are not blindly revoked: 31 authenticated RPCs are required by the app and were individually reviewed for admin or current-user ownership checks. The public seller-badge RPC remains intentionally callable by anon and returns only public badge fields; its restricted public path was previously tested.
+- Current advisor state after remediation: no health lints; no RLS-enabled/no-policy findings; one intentional public seller-badge SECURITY DEFINER notice; 31 authenticated SECURITY DEFINER notices; leaked-password protection remains disabled; 55 unused-index notices. The 55 unused-index notices are not grounds for mass deletion, especially with the small live workload and newly added FK indexes.
+- Leaked-password protection is a Supabase Auth dashboard setting and was not changed by the available database connector. The project owner must enable it in Authentication → Settings → Password Security.
+- No plan upgrade, region migration, payment retry, or production load test was performed.
+
 ## Acceptance criteria after Pro activation
 
 - Project remains healthy and all app endpoints pass smoke tests.
