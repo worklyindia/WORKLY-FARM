@@ -41,10 +41,12 @@ class WorklyNetworkImage extends StatelessWidget {
           : 480.0;
       final cacheWidth = (logicalWidth * dpr)
           .round()
-          .clamp(1, maxCacheDimension);
+          .clamp(1, maxCacheDimension)
+          .toInt();
       final cacheHeight = (cacheWidth / safeRatio)
           .round()
-          .clamp(1, maxCacheDimension);
+          .clamp(1, maxCacheDimension)
+          .toInt();
       return AspectRatio(
         aspectRatio: safeRatio,
         child: ClipRRect(
@@ -107,7 +109,8 @@ class WorklyNetworkAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final pixels = (radius * 2 * MediaQuery.devicePixelRatioOf(context))
         .round()
-        .clamp(1, 512);
+        .clamp(1, 512)
+        .toInt();
     return ClipOval(
       child: SizedBox(
         width: radius * 2,
