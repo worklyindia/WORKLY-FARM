@@ -394,8 +394,8 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
 }
 
 class ProductMediaGallery extends StatefulWidget {
-  const ProductMediaGallery({super.key,required this.images,required this.videoUrl,required this.placeholder});
-  final List<String> images; final String? videoUrl; final String placeholder;
+  const ProductMediaGallery({super.key,required this.images,required this.videoUrl});
+  final List<String> images; final String? videoUrl;
   @override State<ProductMediaGallery> createState()=>_ProductMediaGalleryState();
 }
 class _ProductMediaGalleryState extends State<ProductMediaGallery>{
@@ -496,7 +496,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
       IconButton(onPressed:_toggleFavorite,icon:Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
     ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl,placeholder:p.emoji)),
+      AspectRatio(aspectRatio:1,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
       Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
         const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
