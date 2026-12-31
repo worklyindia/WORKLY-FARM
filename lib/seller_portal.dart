@@ -1030,7 +1030,7 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
  Future<void> reviewOrderRefund(Map<String,dynamic> r,String status)async{
   final note=TextEditingController();
   try{
-   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='approved'?'Approve And Refund Via Razorpay':'Reject Order Refund'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}'),Text('Customer: ${r['customer_id']}'),Text('Refund Amount: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Text('Reason: ${r['reason']}'),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note (Optional)'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='approved'?'Approve And Refund':'Reject'))]));
+   final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(status=='approved'?'Approve And Refund Via Razorpay':'Reject Order Refund'),content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Order #${r['order_id'].toString().substring(0,8)}'),Text('Customer: ${r['customer_id']}'),Text('Product Amount Before Reverse Charges: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),Text('Reason: ${r['reason']}'),TextField(controller:note,decoration:const InputDecoration(labelText:'Admin Note (Optional)'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(status=='approved'?'Approve And Refund':'Reject'))]));
    if(ok!=true)return;setState(()=>busy=true);
    await db.rpc('admin_review_order_refund',params:{'p_refund_id':r['id'],'p_status':status,'p_note':note.text.trim()});
    if(status=='approved'){
@@ -1058,7 +1058,7 @@ class _AdminCustomerRefundsPageState extends State<AdminCustomerRefundsPage>{
   if(orderRefunds.isEmpty)const Padding(padding:EdgeInsets.all(12),child:Text('No Order Refund Requests')),
   for(final r in orderRefunds)Card(child:ExpansionTile(
     title:Text('Order #${r['order_id'].toString().substring(0,8)}',style:const TextStyle(fontWeight:FontWeight.w900)),
-    subtitle:Text('Status: ${r['status']} • Refund: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),
+    subtitle:Text('Status: ${r['status']} • Product Amount: ₹${((r['requested_amount'] as num?)??0).toStringAsFixed(2)}'),
     children:[Padding(padding:const EdgeInsets.fromLTRB(14,0,14,10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('Customer: ${r['customer_id']}'),Text('Reason: ${r['reason']}'),
       if(r['admin_note']!=null)Text('Admin Note: ${r['admin_note']}'),
