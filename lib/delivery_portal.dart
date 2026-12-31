@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -194,7 +195,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
         OutlinedButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
       ]),
     )));
-    return Scaffold(appBar: AppBar(title: const Text('Delivery Partner'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+    return Scaffold(appBar: AppBar(title: const Text('Delivery Partner'), actions: [IconButton(onPressed: load, tooltip: 'Refresh', icon: const WorklyIcon(Icons.refresh))]),
       body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.delivery_dining)), title: Text(profile!['full_name'].toString()), subtitle: Text('Approved • ${profile!['service_area'] ?? 'Service area not set'}'))),
         const SizedBox(height: 14),
