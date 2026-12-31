@@ -73,26 +73,25 @@ class _WorklyPressableState extends State<WorklyPressable>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _scale,
-        child: widget.child,
-        builder: (context, child) {
-          final listener=Listener(
-            behavior:HitTestBehavior.opaque,
-            onPointerDown:_down,
-            onPointerUp:_up,
-            onPointerCancel:_up,
-            child:child,
-          );
-          if(MediaQuery.of(context).disableAnimations){
-            return AnimatedOpacity(
-              opacity:_reducedPressed ? 0.88 : 1.0,
-              duration:WorklyMotion.reducedMotionFade,
-              curve:Curves.easeOut,
-              child:listener,
-            );
-          }
-          return Transform.scale(scale:_scale.value,child:listener);
-        },
+  Widget build(BuildContext context) => Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _down,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: AnimatedBuilder(
+          animation: _scale,
+          child: widget.child,
+          builder: (context, child) {
+            if (MediaQuery.of(context).disableAnimations) {
+              return AnimatedOpacity(
+                opacity: _reducedPressed ? 0.88 : 1.0,
+                duration: WorklyMotion.reducedMotionFade,
+                curve: Curves.easeOut,
+                child: child,
+              );
+            }
+            return Transform.scale(scale: _scale.value, child: child);
+          },
+        ),
       );
 }
