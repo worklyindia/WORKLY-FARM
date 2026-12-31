@@ -943,8 +943,10 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
       return;
     }
     if(widget.product.id==null||saving)return;
-    final next=!favorite;
-    setState(()=>saving=true);
+    final previous=favorite;
+    final next=!previous;
+    // Optimistic UI: the heart responds before the network round-trip.
+    setState(()=>favorite=next);
     try{
       final db=Supabase.instance.client;
       if(next){
@@ -952,24 +954,39 @@ class _ProductFavoriteButtonState extends State<_ProductFavoriteButton> {
       }else{
         await db.from('product_favorites').delete().eq('user_id',user.id).eq('product_id',widget.product.id!);
       }
-      if(mounted){
-        setState(()=>favorite=next);
-        await _refreshWishlistCount();
-        widget.onChanged?.call();
-      }
+      await _refreshWishlistCount();
+      if(mounted)widget.onChanged?.call();
     }catch(e){
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Wishlist Update Failed: $e')));
-    }finally{if(mounted)setState(()=>saving=false);}
+      if(mounted){
+        setState(()=>favorite=previous);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Wishlist Update Failed. Please Try Again.')));
+      }
+    }
   }
   @override Widget build(BuildContext context)=>IconButton(
     tooltip:favorite?'Remove From Wishlist':'Add To Wishlist',
     visualDensity:VisualDensity.compact,
     padding:const EdgeInsets.all(5),
-    constraints:const BoxConstraints(minWidth:34,minHeight:34),
-    onPressed:loading||saving?null:_toggle,
-    icon:Icon(favorite?Icons.favorite:Icons.favorite_border,
-      size:23,color:favorite?Colors.red:Colors.white,
-      shadows:const [Shadow(color:Colors.black54,blurRadius:4,offset:Offset(0,1))]),
+    constraints:const BoxConstraints(minWidth:44,minHeight:44),
+    onPressed:loading?_toggle:_toggle,
+    icon:AnimatedScale(
+      scale:favorite?1.08:1.0,
+      duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:180),
+      curve:Curves.easeOutBack,
+      child:Stack(alignment:Alignment.center,children:[
+        Icon(Icons.favorite_border,size:23,color:Colors.white,
+          shadows:const [Shadow(color:Colors.black54,blurRadius:4,offset:Offset(0,1))]),
+        TweenAnimationBuilder<double>(
+          tween:Tween<double>(begin:0,end:favorite?1:0),
+          duration:Duration(milliseconds:MediaQuery.of(context).disableAnimations?90:220),
+          curve:Curves.easeOutCubic,
+          builder:(context,fill,_)=>ClipRect(
+            child:Align(alignment:Alignment.bottomCenter,heightFactor:fill,
+              child:const Icon(Icons.favorite,size:23,color:Colors.red)),
+          ),
+        ),
+      ]),
+    ),
   );
 }
 
