@@ -506,7 +506,7 @@ Deno.serve(async(req)=>{
     const recovered=Array.isArray(lookupBody.items)?lookupBody.items.find((item:any)=>item.receipt===receipt):null;
     if(recovered&&recovered.id&&Number(recovered.amount)===Number(order.payment_intent_amount_paise)&&recovered.currency==="INR"){
      providerOrderId=String(recovered.id);
-     const {data:txExisting}=await admin.from("payment_transactions").select("id,provider_order_id").eq("provider","razorpay").eq("order_id",orderId).maybeSingle();
+     const {data:txExisting}=await admin.from("payment_transactions").select("id,provider_order_id").eq("provider","razorpay").eq("order_id",orderId).in("status",["created","authorized","captured","partially_refunded","refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
      if(!txExisting){
       const {error:insertError}=await admin.from("payment_transactions").insert({
        order_id:orderId,customer_id:userData.user.id,provider:"razorpay",provider_order_id:providerOrderId,
