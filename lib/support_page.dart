@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -64,6 +66,7 @@ class _SupportPageState extends State<SupportPage> {
   }
 
   Future<void> _submit() async {
+    if(_sending)return;
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       setState(() => _error = 'Please Sign In To Submit A Complaint.');
@@ -110,14 +113,15 @@ class _SupportPageState extends State<SupportPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Help & Support')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(WorklySpace.x4),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         children: [
           Card(child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(WorklySpace.x4),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Customer Support', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
-              const Text('Submit A Complaint For Orders, Payments, Delivery, Returns, Refunds Or Account Privacy. Your Ticket And Replies Will Appear Below.'),
+              const Text('Contact support about orders, payments, delivery, returns, refunds or account privacy. Your ticket and replies appear below.'),
               const SizedBox(height: 12),
               const Text('We Aim To Acknowledge Consumer Complaints Within 48 Hours And Resolve Them Within One Month, As Required By Applicable E-Commerce Rules.'),
               const SizedBox(height: 8),
@@ -153,7 +157,7 @@ class _SupportPageState extends State<SupportPage> {
           const SizedBox(height: 24),
           Text('Your Support Requests', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
+          if (_loading) const Center(child: Padding(padding: EdgeInsets.all(WorklySpace.x5), child: CircularProgressIndicator())),
           if (!_loading && _requests.isEmpty) const Text('No Support Requests Yet.'),
           for (final r in _requests) Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -162,13 +166,13 @@ class _SupportPageState extends State<SupportPage> {
               subtitle: Text('${_status(r['status']?.toString() ?? 'open')} · ${_status(r['category']?.toString() ?? 'other')}'),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                Align(alignment: Alignment.centerLeft, child: Text(r['description']?.toString() ?? '')),
+                Align(alignment: AlignmentDirectional.centerStart, child: Text(r['description']?.toString() ?? '')),
                 if ((r['admin_response'] ?? '').toString().isNotEmpty) ...[
                   const Divider(),
-                  const Align(alignment: Alignment.centerLeft, child: Text('Workly Farm Response', style: TextStyle(fontWeight: FontWeight.w800))),
-                  Align(alignment: Alignment.centerLeft, child: Text(r['admin_response'].toString())),
+                  const Align(alignment: AlignmentDirectional.centerStart, child: Text('Workly Farm Response', style: TextStyle(fontWeight: FontWeight.w800))),
+                  Align(alignment: AlignmentDirectional.centerStart, child: Text(r['admin_response'].toString())),
                 ],
-                Align(alignment: Alignment.centerLeft, child: Text('Ticket: ${r['id']}\nCreated: ${r['created_at']}')),
+                Align(alignment: AlignmentDirectional.centerStart, child: Text('Ticket: ${r['id']}\nCreated: ${r['created_at']}')),
               ],
             ),
           ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
+import 'workly_spacing.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -31,6 +33,7 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
 
   double? number(TextEditingController c)=>double.tryParse(c.text.trim());
   Future<void> save()async{
+    if(saving)return;
     final c=number(customer),s=number(seller),w=number(platform);
     if(c==null||s==null||w==null||[c,s,w].any((v)=>v<0||v>100)){
       setState(()=>error='Enter Valid Percentages Between 0 And 100.');
@@ -66,11 +69,11 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
 
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Shared Cost Settings'),actions:[IconButton(onPressed:loading||saving?null:load,icon:const Icon(Icons.refresh))]),
-    body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+      Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         const Text('Delivery Cost Split',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),
-        const Text('Set How The Live Courier Charge Is Shared. The Total Must Equal 100%. Saved Values Apply To New Delivery Quotes And Shipments.'),
+        const Text('Set how delivery charges are shared. Percentages must total 100%. Changes apply to new quotes and shipments.'),
         const SizedBox(height:18),
         field('Customer Share',customer,'Added To Customer Checkout Total'),
         field('Seller Share',seller,'Deducted From Seller Settlement After Delivery'),
@@ -90,7 +93,7 @@ class _AdminSharedCostSettingsPageState extends State<AdminSharedCostSettingsPag
         )),
       ]))),
       const SizedBox(height:8),
-      const ListTile(leading:Icon(Icons.info_outline),title:Text('Existing Orders Are Protected'),subtitle:Text('Confirmed order delivery breakdowns remain unchanged. Updated percentages apply to new quotes after the setting is saved.')),
+      const ListTile(leading:Icon(Icons.info_outline),title:Text('Existing Orders Are Protected'),subtitle:Text('Confirmed order charges stay unchanged. New percentages apply to quotes created after you save.')),
     ]),
   );
 }

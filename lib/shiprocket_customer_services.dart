@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ShiprocketReversePickupButton extends StatefulWidget {
@@ -38,7 +39,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       ),
       actions: [
         TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check Pickup Options')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check pickup options')),
       ],
     )));
     if (chosen == null) return;
@@ -54,8 +55,8 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
           final current = options.firstWhere((x)=>x['courier_company_id'].toString()==selectedId);
           return AlertDialog(
             title: const Text('Reverse Pickup Charges'),
-            content: Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Text('Choose A Courier. The Return Pickup Charge Is Separate From The Original Free Delivery.'),
+            content: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Choose a courier. Return pickup charges are separate from the original delivery.'),
               const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Courier'),
@@ -65,10 +66,10 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
               ),
               const SizedBox(height:12),
               Text('Return Pickup Charge: ₹'+(current['rate'] as num).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900)),
-            ]),
+            ])),
             actions:[
               TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm Charge & Book')),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm charge and book pickup')),
             ],
           );
         }));

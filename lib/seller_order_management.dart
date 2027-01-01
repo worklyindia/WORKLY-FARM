@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'workly_icon.dart';
+import 'workly_theme.dart';
+import 'workly_image.dart';
+import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -79,12 +83,12 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
   }
 
   @override Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Orders & Refunds'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Text('Orders & Refunds'), actions: [IconButton(onPressed: load, tooltip: 'Refresh', icon: const WorklyIcon(Icons.refresh))]),
     body: loading ? const Center(child: CircularProgressIndicator())
-      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Could Not Load Order Details: $error')))
+      : error != null ? Center(child: Padding(padding: const EdgeInsets.all(WorklySpace.x5), child: Text('Could Not Load Order Details: $error')))
       : orders.isEmpty ? const Center(child: Text('No Orders Or Refund Activity Yet'))
       : RefreshIndicator(onRefresh: load, child: ListView.builder(
-          padding: const EdgeInsets.all(12), itemCount: orders.length, itemBuilder: (context, i) {
+          padding: const EdgeInsets.all(WorklySpace.x3), itemCount: orders.length, itemBuilder: (context, i) {
             final f = orders[i], o = _map(f['orders']), a = _map(o['delivery_address']), c = _map(o['customer']);
             final allItems = o['order_items'] is List ? o['order_items'] as List : [];
             final items = allItems.where((raw) => _map(raw)['seller_id']?.toString() == widget.sellerId).toList();
@@ -95,12 +99,12 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
             final status = orderStatus.toLowerCase().contains('cancel') ? 'Order Cancelled' : (f['status']?.toString() ?? 'Processing');
             final orderRefunds = refunds.where((r) => r['order_id']?.toString() == code).toList();
             final orderReturns = returns.where((r) => r['order_id']?.toString() == code).toList();
-            return Card(child: InkWell(borderRadius: BorderRadius.circular(12), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()),
+            return Card(child: InkWell(borderRadius: BorderRadius.circular(WorklyRadius.control), onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()),
               child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [Expanded(child: Text('Order #${_short(code)}', style: const TextStyle(fontWeight: FontWeight.w900))), _status(status)]),
                 const SizedBox(height: 10),
                 Row(children: [
-                  if (images.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(images.first.toString(), width: 68, height: 68, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 68, height: 68, child: Icon(Icons.image_not_supported))))
+                  if (images.isNotEmpty) SizedBox(width:68, child: WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'Product thumbnail',radius:WorklyRadius.control))
                   else const SizedBox(width: 68, height: 68, child: Icon(Icons.inventory_2_outlined)),
                   const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(p['name']?.toString() ?? 'Order Items', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -139,7 +143,7 @@ class _SellerOrderManagementPageState extends State<SellerOrderManagementPage> w
                     ]),
                   ),
                 ],
-                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
+                Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SellerOrderDetailsPage(fulfilment: f, sellerId: widget.sellerId))).then((_) => load()), icon: const Icon(Icons.open_in_new, size: 17), label: const Text('Full Details')))
               ]))));
           })),
   );
@@ -149,7 +153,7 @@ Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) 
 String _short(String v) => v.length > 8 ? v.substring(0, 8) : v;
 String _address(Map a) => [a['address_line1'] ?? a['address'] ?? a['line1'], a['address_line2'] ?? a['line2'], a['landmark'], a['city'], a['district'], a['state'], a['pincode'] ?? a['postal_code']].where((v) => v != null && v.toString().trim().isNotEmpty).join(', ');
 double _totalQty(List items) => items.fold<double>(0, (v, x) => v + ((_map(x)['quantity'] as num?)?.toDouble() ?? 0));
-Widget _status(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.green.withOpacity(.12), borderRadius: BorderRadius.circular(20)), child: Text(value.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)));
+Widget _status(String value) => Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5), decoration: BoxDecoration(color: Colors.green.withOpacity(.12), borderRadius: BorderRadius.circular(WorklyRadius.featured)), child: Text(value.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)));
 
 class SellerOrderDetailsPage extends StatefulWidget {
   const SellerOrderDetailsPage({super.key, required this.fulfilment, required this.sellerId});
@@ -270,8 +274,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final id = widget.fulfilment['order_id'].toString();
     final orderStatus = (o['status'] ?? widget.fulfilment['status'] ?? '').toString().trim().toLowerCase();
     final isCancelled = orderStatus == 'cancelled' || orderStatus == 'canceled' || orderStatus.contains('cancelled') || orderStatus.contains('canceled');
-    return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Scaffold(appBar: AppBar(title: const Text('Order Details')), body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
+      Card(elevation: WorklyElevation.flat, child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Order #${_short(id)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         Text('Order Date: ${o['created_at'] ?? '—'}'), Text('Order Status: ${isCancelled ? 'Order Cancelled' : (o['status'] ?? widget.fulfilment['status'] ?? 'Processing')}'),
         Text('Payment: ${o['payment_method'] ?? '—'} • ${o['payment_status'] ?? '—'}'),
@@ -356,8 +360,8 @@ class _SellerOrderedProduct extends StatelessWidget {
   @override Widget build(BuildContext context) {
     final p = _map(item['products']), imgs = p['image_paths'] is List ? p['image_paths'] as List : [];
     final qty = (item['quantity'] as num?) ?? 0, price = (item['unit_price'] as num?) ?? 0;
-    return Card(child: Padding(padding: const EdgeInsets.all(12), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (imgs.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(imgs.first.toString(), width: 82, height: 82, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 82, height: 82, child: Icon(Icons.image_not_supported))))
+    return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (imgs.isNotEmpty) SizedBox(width:82, child: WorklyNetworkImage(url:imgs.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'Product thumbnail',radius:WorklyRadius.control))
       else const SizedBox(width: 82, height: 82, child: Icon(Icons.inventory_2_outlined)),
       const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(p['name']?.toString() ?? 'Product', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -372,7 +376,7 @@ class _SellerOrderedProduct extends StatelessWidget {
 class _SellerRefundsTab extends StatelessWidget {
   const _SellerRefundsTab({required this.refunds, required this.returns, required this.onRefresh});
   final List<Map<String, dynamic>> refunds, returns; final Future<void> Function() onRefresh;
-  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: onRefresh, child: ListView(padding: const EdgeInsets.all(12), children: [
+  @override Widget build(BuildContext context) => RefreshIndicator(onRefresh: onRefresh, child: ListView(padding: const EdgeInsets.all(WorklySpace.x3), children: [
     const Text('Refund Requests', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
     if (refunds.isEmpty) const Padding(padding: EdgeInsets.all(14), child: Text('No Refund Requests Yet')),
     for (final r in refunds) Card(child: ExpansionTile(title: Text('Order #${_short(r['order_id'].toString())}'), subtitle: Text('₹${r['requested_amount']} • ${r['status'].toString().replaceAll('_', ' ').toUpperCase()}'), childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14), children: [

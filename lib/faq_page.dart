@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
+import 'workly_spacing.dart';
 import 'support_page.dart';
 
 class FaqPage extends StatefulWidget {
@@ -59,7 +61,7 @@ class _FaqPageState extends State<FaqPage> {
             ),
           ),
           const SizedBox(height: 16),
-          if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No Matching Questions Found. Try Another Search.'))),
+          if (filtered.isEmpty) const Padding(padding: EdgeInsets.all(WorklySpace.x6), child: Center(child: Text('No Matching Questions Found. Try Another Search.'))),
           for (final entry in groups.entries) ...[
             Padding(
               padding: const EdgeInsets.only(top: 12, bottom: 6),
@@ -73,7 +75,7 @@ class _FaqPageState extends State<FaqPage> {
                   tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   title: Text(faq.question, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  children: [Align(alignment: Alignment.centerLeft, child: Text(faq.answer, style: const TextStyle(height: 1.5)))],
+                  children: [Align(alignment: AlignmentDirectional.centerStart, child: Text(faq.answer, style: const TextStyle(height: 1.5)))],
                 ),
               ),
           ],
