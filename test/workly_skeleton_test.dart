@@ -4,22 +4,22 @@ import 'package:workly_farm/workly_skeleton.dart';
 
 void main() {
   testWidgets('Home product skeleton renders stable card placeholders', (tester) async {
-    await tester.view.setPhysicalSize(const Size(393, 852));
-    await tester.view.setDevicePixelRatio(1);
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Padding(
-            padding: EdgeInsets.all(18),
+            padding: const EdgeInsets.all(18),
             child: GridView.count(
               crossAxisCount: 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
               childAspectRatio: .62,
-              children: [
+              children: const [
                 WorklyProductSkeleton(index: 0),
                 WorklyProductSkeleton(index: 1),
               ],
