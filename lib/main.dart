@@ -281,7 +281,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
               ]),
             ),
           )),
-        ));
+        );
         }, childCount: showHomeSkeleton&&list.isEmpty?6:list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
