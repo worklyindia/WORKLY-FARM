@@ -1,13 +1,78 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
+const cors = { "Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-action, x-razorpay-signature, x-razorpay-event-id", "Access-Control-Allow-Methods":"POST, OPTIONS" };
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 function hex(b:ArrayBuffer){return [...new Uint8Array(b)].map(v=>v.toString(16).padStart(2,"0")).join("");}
 async function hmac(secret:string,value:string){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",k,new TextEncoder().encode(value)));}
 function equal(a:string,b:string){if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0;}
 const url=Deno.env.get("SUPABASE_URL")!, anon=Deno.env.get("SUPABASE_ANON_KEY")!, service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin=createClient(url,service,{auth:{persistSession:false}});
+
+type RazorpayAuditEntity = { [key: string]: any } | null;
+
+const RAZORPAY_AUDIT_CATEGORIES: Record<string, string[]> = {
+  payment: ["payment.authorized","payment.failed","payment.captured","payment.dispute.created","payment.dispute.won","payment.dispute.lost","payment.dispute.closed","payment.dispute.under_review","payment.dispute.action_required","payment.downtime.started","payment.downtime.updated","payment.downtime.resolved"],
+  order: ["order.paid","order.notification.delivered","order.notification.failed"],
+  invoice: ["invoice.paid","invoice.partially_paid","invoice.expired"],
+  subscription: ["subscription.authenticated","subscription.paused","subscription.resumed","subscription.activated","subscription.pending","subscription.halted","subscription.charged"],
+  settlement: ["settlement.processed"],
+  qr_code: ["qr_code.closed","qr_code.created","qr_code.credited"],
+  fund_account: ["fund_account.validation.completed","fund_account.validation.failed"],
+  refund: ["refund.speed_changed","refund.processed","refund.failed","refund.created"],
+  account: ["account.instantly_activated","account.activated_kyc_pending"],
+  payment_link: ["payment_link.paid","payment_link.partially_paid","payment_link.expired","payment_link.cancelled"],
+  engage: ["engage.rewards.disabled","engage.rewards.enabled","engage.rewards.denomination_disabled","engage.rewards.denomination_enabled","engage.rewards.denomination_updated","engage.rewards.discount_updated","engage.rewards.termsandconditions_updated","engage.rewards.instructions_updated","engage.inventory.low_stock","engage.balance.low_balance"],
+};
+
+function razorpayAuditCategory(type: string): string {
+  for (const [category, types] of Object.entries(RAZORPAY_AUDIT_CATEGORIES)) {
+    if (types.includes(type)) return category;
+  }
+  return type.split(".")[0] || "other";
+}
+
+async function recordRazorpayAuditEvent(event: any, eventId: string | null): Promise<void> {
+  try {
+    const type = String(event?.event || "unknown");
+    const payload = event?.payload ?? {};
+    const keys = ["payment","order","refund","dispute","invoice","subscription","settlement","qr_code","fund_account","payment_link","account","payment_downtime","transfer","virtual_account"];
+    let entityType: string | null = null;
+    let entity: RazorpayAuditEntity = null;
+    for (const key of keys) {
+      if (payload?.[key]?.entity) { entityType = key; entity = payload[key].entity; break; }
+    }
+    if (!entity) {
+      const first = Object.keys(payload)[0];
+      if (first) { entityType = first; entity = payload[first]?.entity ?? payload[first] ?? null; }
+    }
+    const amount = typeof entity?.amount === "number" ? entity.amount : null;
+    const { error } = await admin.from("razorpay_events").upsert({
+      event_id: eventId,
+      event_type: type,
+      category: razorpayAuditCategory(type),
+      account_id: event?.account_id ?? null,
+      entity_type: entityType,
+      entity_id: entity?.id ?? null,
+      amount_paise: amount,
+      currency: entity?.currency ?? null,
+      status: entity?.status ?? null,
+      contact: entity?.contact ?? entity?.customer_details?.contact ?? null,
+      email: entity?.email ?? entity?.customer_details?.email ?? null,
+      error_code: entity?.error_code ?? null,
+      error_description: entity?.error_description ?? entity?.error_reason ?? null,
+      notes: entity?.notes ?? null,
+      payload: event,
+      signature_verified: true,
+      event_created_at: event?.created_at ? new Date(event.created_at * 1000).toISOString() : null,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: "event_id", ignoreDuplicates: true });
+    if (error) console.error("Razorpay event audit write failed", error.message);
+  } catch (error) {
+    console.error("Razorpay event audit exception", error);
+  }
+}
+
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
@@ -17,10 +82,101 @@ Deno.serve(async(req)=>{
   const raw=await req.text(),sig=req.headers.get("x-razorpay-signature")??"";
   if(!equal(sig,await hmac(secret,raw)))return json({error:"Invalid webhook signature"},401);
   let event:any;try{event=JSON.parse(raw)}catch{return json({error:"Invalid JSON"},400)}
-  const p=event.payload?.payment?.entity,eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  const eventId=req.headers.get("x-razorpay-event-id")??event.id??null;
+  await recordRazorpayAuditEvent(event,eventId);
+  if(event.event==="refund.processed" || event.event==="refund.failed"){
+   const orphanRefund=event.payload?.refund?.entity;
+   if(orphanRefund?.id){
+    const {data:orphan,error:orphanLookupError}=await admin.from("razorpay_orphan_payment_refunds").select("id").eq("provider_refund_id",orphanRefund.id).maybeSingle();
+    if(orphanLookupError)return json({error:"Orphan refund lookup failed"},500);
+    if(orphan){
+     const orphanStatus=event.event==="refund.processed"?"processed":"failed";
+     const {error:orphanUpdateError}=await admin.from("razorpay_orphan_payment_refunds").update({status:orphanStatus,failure_message:orphanRefund.error_description??null,updated_at:new Date().toISOString()}).eq("id",orphan.id);
+     if(orphanUpdateError)return json({error:"Orphan refund status update failed"},500);
+     return json({received:true,orphan_refund:true,status:orphanStatus});
+    }
+   }
+   const refund=event.payload?.refund?.entity;
+   if(!refund?.id)return json({received:true,ignored:true});
+   const {data:record,error:lookupError}=await admin.from("refund_transactions").select("id,order_id,return_request_id,order_refund_request_id,cancellation_request_id,payment_transaction_id,amount").eq("provider_refund_id",refund.id).maybeSingle();
+   if(lookupError)return json({error:"Refund lookup failed"},500);
+   if(!record)return json({received:true,unmatched:true});
+   const status=event.event==="refund.processed"?"processed":"failed";
+   const {error:updateError}=await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
+   if(updateError)return json({error:"Refund record update failed"},500);
+   if(status==="processed"){
+    const {error:finalizeError}=await admin.rpc("finalize_razorpay_customer_refund",{p_refund_transaction_id:record.id});
+    if(finalizeError)return json({error:"Refund finalization failed"},500);
+    if(record.return_request_id){
+     const {error:returnError}=await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
+     if(returnError)return json({error:"Return status update failed"},500);
+    }
+    if(record.order_refund_request_id){
+     const {error:orderRefundError}=await admin.from("order_refund_requests").update({status:"paid",admin_note:"Razorpay refund processed",reviewed_at:new Date().toISOString()}).eq("id",record.order_refund_request_id);
+     if(orderRefundError)return json({error:"Order refund status update failed"},500);
+    }
+    if(record.cancellation_request_id){
+     const {error:cancelError}=await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund processed"}).eq("id",record.cancellation_request_id);
+     if(cancelError)return json({error:"Cancellation status update failed"},500);
+     const {error:orderCancelError}=await admin.from("orders").update({status:"cancelled",payment_status:"refunded"}).eq("id",record.order_id);
+     if(orderCancelError)return json({error:"Cancelled order update failed"},500);
+    }
+    if(record.payment_transaction_id){
+     const {data:paymentTx,error:paymentError}=await admin.from("payment_transactions").select("amount").eq("id",record.payment_transaction_id).maybeSingle();
+     if(paymentError)return json({error:"Payment lookup failed"},500);
+     if(paymentTx){
+      const {data:processedRows,error:refundSumError}=await admin.from("refund_transactions").select("amount").eq("payment_transaction_id",record.payment_transaction_id).eq("status","processed");
+      if(refundSumError)return json({error:"Refund total lookup failed"},500);
+      const refunded=(processedRows??[]).reduce((sum:number,row:any)=>sum+Number(row.amount),0);
+      const paymentStatus=refunded>=Number(paymentTx.amount)?"refunded":"partially_refunded";
+      const {error:paymentUpdateError}=await admin.from("payment_transactions").update({status:paymentStatus,updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
+      if(paymentUpdateError)return json({error:"Payment refund status update failed"},500);
+     }
+    }
+   }
+   return json({received:true});
+  }
+  const p=event.payload?.payment?.entity;
   if(!p?.order_id||!p?.id)return json({received:true,ignored:true});
   const {data:tx,error}=await admin.from("payment_transactions").select("id,order_id,amount").eq("provider_order_id",p.order_id).maybeSingle();
-  if(error)return json({error:"Payment lookup failed"},500);if(!tx)return json({received:true,unmatched:true});
+  if(error)return json({error:"Payment lookup failed"},500);
+  if(!tx){
+   // Only auto-refund a captured payment that explicitly identifies a Workly order
+   // and whose order row is confirmed absent. Existing orders are reconciled, never refunded.
+   if(event.event!=="payment.captured")return json({received:true,unmatched:true});
+   const hintedOrder=String(p.notes?.workly_order_id??p.receipt??"");
+   if(!/^[0-9a-f-]{36}$/i.test(hintedOrder))return json({received:true,unmatched:true,needs_review:true});
+   const {data:existingOrder,error:orderLookupError}=await admin.from("orders").select("id").eq("id",hintedOrder).maybeSingle();
+   if(orderLookupError)return json({error:"Order reconciliation lookup failed"},500);
+   if(existingOrder)return json({received:true,unmatched:true,order_exists:true,needs_reconciliation:true});
+   if(!Number.isSafeInteger(Number(p.amount))||Number(p.amount)<=0||p.currency!=="INR")return json({error:"Invalid captured amount or currency"},400);
+   const kid=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
+   if(!kid||!keySecret)return json({error:"Razorpay credentials not configured"},503);
+   const amount=Number(p.amount)/100;
+   const {error:insertError}=await admin.from("razorpay_orphan_payment_refunds").insert({
+    provider_order_id:p.order_id,provider_payment_id:p.id,workly_order_id:hintedOrder,amount,currency:"INR",status:"pending",webhook_event_id:eventId
+   });
+   if(insertError){
+    const {data:prior,error:priorError}=await admin.from("razorpay_orphan_payment_refunds").select("id,status,provider_refund_id").eq("provider_payment_id",p.id).maybeSingle();
+    if(priorError||!prior)return json({error:"Could not record orphan payment safely"},500);
+    if(prior.provider_refund_id||prior.status==="processed"||prior.status==="refund_pending")return json({received:true,refund_id:prior.provider_refund_id,status:prior.status,duplicate:true});
+   }
+   const {data:orphan,error:orphanError}=await admin.from("razorpay_orphan_payment_refunds").select("id,status,provider_refund_id").eq("provider_payment_id",p.id).single();
+   if(orphanError||!orphan)return json({error:"Orphan payment record unavailable"},500);
+   if(orphan.provider_refund_id)return json({received:true,refund_id:orphan.provider_refund_id,status:orphan.status,duplicate:true});
+   const refundResponse=await fetch(`https://api.razorpay.com/v1/payments/${p.id}/refund`,{
+    method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+keySecret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":orphan.id},
+    body:JSON.stringify({amount:Number(p.amount),notes:{reason:"Workly order was not created",workly_order_id:hintedOrder}})
+   });
+   const refundBody=await refundResponse.json();
+   if(!refundResponse.ok||!refundBody.id){
+    await admin.from("razorpay_orphan_payment_refunds").update({status:"failed",failure_message:refundBody.error?.description??"Razorpay refund initiation failed",updated_at:new Date().toISOString()}).eq("id",orphan.id);
+    return json({error:"Automatic orphan-payment refund failed; recorded for reconciliation"},502);
+   }
+   const {error:saveRefundError}=await admin.from("razorpay_orphan_payment_refunds").update({status:"refund_pending",provider_refund_id:refundBody.id,updated_at:new Date().toISOString()}).eq("id",orphan.id);
+   if(saveRefundError)return json({error:"Refund created but ledger update failed; reconciliation required"},500);
+   return json({received:true,automatic_refund:true,refund_id:refundBody.id,status:refundBody.status??"pending"});
+  }
   if(Number(p.amount)!==Math.round(Number(tx.amount)*100)||p.currency!=="INR")return json({error:"Amount/currency mismatch"},400);
   if(event.event==="payment.captured"){
    const {error:e}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"captured",signature_verified:true,webhook_event_id:eventId,captured_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",tx.id);
@@ -28,54 +184,163 @@ Deno.serve(async(req)=>{
    const {error:oe}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id);
    if(oe)return json({error:"Order payment update failed"},500);
   }else if(event.event==="payment.failed"){
-   await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
-  }
-  if(event.event==="refund.processed" || event.event==="refund.failed"){
-   const refund=event.payload?.refund?.entity;
-   if(refund?.id){
-    const {data:record}=await admin.from("refund_transactions").select("id,return_request_id,payment_transaction_id").eq("provider_refund_id",refund.id).maybeSingle();
-    if(record){
-     const status=event.event==="refund.processed"?"processed":"failed";
-     await admin.from("refund_transactions").update({status,updated_at:new Date().toISOString(),failure_message:refund.error_description??null}).eq("id",record.id);
-     if(status==="processed"){
-      await admin.from("return_requests").update({status:"refunded",updated_at:new Date().toISOString()}).eq("id",record.return_request_id);
-      if(record.payment_transaction_id){
-       const {data:paymentTx}=await admin.from("payment_transactions").select("amount").eq("id",record.payment_transaction_id).maybeSingle();
-       if(paymentTx) await admin.from("payment_transactions").update({status:Number(refund.amount)>=Math.round(Number(paymentTx.amount)*100)?"refunded":"partially_refunded",updated_at:new Date().toISOString()}).eq("id",record.payment_transaction_id);
-      }
-     }
-    }
-   }
-   return json({received:true});
+   const {error:fe}=await admin.from("payment_transactions").update({provider_payment_id:p.id,status:"failed",signature_verified:true,webhook_event_id:eventId,failure_code:p.error_code??null,failure_message:p.error_description??null,updated_at:new Date().toISOString()}).eq("id",tx.id);
+   if(fe)return json({error:"Payment failure update failed"},500);
   }
   return json({received:true});
  }
- if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund"){
+ const actionBody=await req.clone().json().catch(()=>({}));
+ if(actionBody?.action==="owner-wallet-balance"){
+  const authorization=req.headers.get("Authorization")??"";
+  if(!authorization.startsWith("Bearer "))return json({error:"Sign in required"},401);
+  const caller=createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
+  const {data:userData,error:userError}=await caller.auth.getUser();
+  if(userError||!userData.user)return json({error:"Invalid session"},401);
+  const {data:profile,error:profileError}=await admin.from("profiles").select("role").eq("id",userData.user.id).maybeSingle();
+  if(profileError||profile?.role!=="admin")return json({error:"Admin access required"},403);
+  const captured=new Map<string,number>(),refunds=new Map<string,number>(),settlements=new Map<string,number>(),disputes=new Map<string,number>();
+  for(let offset=0;;offset+=1000){
+   const {data,error}=await admin.from("razorpay_events").select("id,event_id,event_type,entity_id,amount_paise,payload").in("event_type",["payment.captured","refund.created","refund.processed","settlement.processed","payment.dispute.created","payment.dispute.lost","payment.dispute.won","payment.dispute.closed"]).order("created_at",{ascending:true}).range(offset,offset+999);
+   if(error)return json({error:"Could not calculate Razorpay wallet balance"},500);
+   for(const row of data??[]){
+    const payload=row.payload?.payload??row.payload??{};
+    if(row.event_type==="payment.captured"){
+     const entity=payload?.payment?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     captured.set(id,Math.max(captured.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+    }else if(row.event_type.startsWith("refund.")){
+     const entity=payload?.refund?.entity;if(entity?.status==="failed")continue;
+     const id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     if(row.event_type==="refund.failed"||entity?.status==="failed")refunds.delete(id);
+     else refunds.set(id,Number(row.amount_paise??entity?.amount??0));
+    }else if(row.event_type.startsWith("payment.dispute.")){
+     const entity=payload?.dispute?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     const amount=Number(row.amount_paise??entity?.amount??0);
+     disputes.set(id,(row.event_type==="payment.dispute.won"||row.event_type==="payment.dispute.closed")?-amount:amount);
+    }else{
+     const entity=payload?.settlement?.entity,id=String(entity?.id||row.entity_id||row.event_id||row.id);
+     settlements.set(id,Math.max(settlements.get(id)||0,Number(row.amount_paise??entity?.amount??0)));
+    }
+   }
+   if((data?.length||0)<1000)break;
+  }
+  const sum=(m:Map<string,number>)=>Array.from(m.values()).reduce((a,b)=>a+b,0);
+  const capturedPaise=sum(captured),refundedPaise=sum(refunds),settledPaise=sum(settlements),disputedPaise=sum(disputes);
+  return json({balance_paise:capturedPaise-refundedPaise-settledPaise-disputedPaise,captured_paise:capturedPaise,refunded_paise:refundedPaise,settled_paise:settledPaise,disputed_paise:disputedPaise,currency:"INR"});
+ }
+ if(path.endsWith("/create-refund") || new URL(req.url).searchParams.get("action")==="create-refund" || req.headers.get("x-action")==="create-refund" || actionBody?.action==="create-refund"){
   const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
   if(!token||token===auth)return json({error:"Authentication required"},401);
-  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
-  const {data:user,error:userError}=await client.auth.getUser(token);
-  if(userError||!user.user)return json({error:"Invalid session"},401);
-  const {data:profile}=await admin.from("profiles").select("role").eq("id",user.user.id).maybeSingle();
-  if(profile?.role!=="admin")return json({error:"Admin access required"},403);
+  const isInternalService=token===service;
+  let user:any=null;
+  let isAdmin=isInternalService;
+  if(!isInternalService){
+   const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+   const {data:userData,error:userError}=await client.auth.getUser(token);
+   if(userError||!userData.user)return json({error:"Invalid session"},401);
+   user=userData.user;
+   const {data:profile}=await admin.from("profiles").select("role").eq("id",user.id).maybeSingle();
+   isAdmin=profile?.role==="admin";
+  }
   let input:any;try{input=await req.json()}catch{return json({error:"Invalid JSON"},400)}
-  const returnId=String(input.return_request_id??""),amount=Number(input.amount);
-  if(!/^[0-9a-f-]{36}$/i.test(returnId)||!Number.isFinite(amount)||amount<=0)return json({error:"Valid return_request_id and amount required"},400);
-  const {data:rr}=await admin.from("return_requests").select("id,order_id,status").eq("id",returnId).maybeSingle();
-  if(!rr||!["approved","received","refund_pending"].includes(rr.status))return json({error:"Return must be approved before refund"},409);
-  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",rr.order_id).eq("status","captured").order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const returnId=String(input.return_request_id??""),orderRefundId=String(input.order_refund_request_id??""),cancellationId=String(input.cancellation_request_id??"");
+  const targetCount=[returnId,orderRefundId,cancellationId].filter(v=>v.length>0).length;
+  if(targetCount!==1)return json({error:"Provide exactly one refund request ID"},400);
+  if(!isAdmin&&(returnId||(!orderRefundId&&!cancellationId)))return json({error:"Customer access is limited to their own refund request"},403);
+  const validId=(v:string)=>/^[0-9a-f-]{36}$/i.test(v);
+  if(![returnId,orderRefundId,cancellationId].filter(Boolean).every(validId))return json({error:"Invalid request ID"},400);
+  let orderId="",amount=0,productAmount=0,deliveryRefundAmount=0,reversePickupDeduction=0,refundPolicySnapshot:any=null,returnRequestId:string|null=null,orderRequestId:string|null=null,cancelRequestId:string|null=null;
+  if(returnId){
+   const {data:rr,error:rrError}=await admin.from("return_requests").select("id,order_id,status,reason,description").eq("id",returnId).maybeSingle();
+   if(rrError||!rr||rr.status!=="received")return json({error:"Refund is blocked until reverse pickup is delivered back and receipt is verified"},409);
+   const returnType=String(input.return_type??rr.return_type??"").toLowerCase();
+   if(!["customer_changed_mind","seller_fault"].includes(returnType))return json({error:"Admin must select a valid return reason category"},422);
+   const productBase=Number(input.amount);
+   if(!Number.isFinite(productBase)||productBase<=0)return json({error:"Enter a valid product refund amount"},400);
+   const {data:settings,error:settingsError}=await admin.from("refund_product_settings").select("*").eq("id",1).single();
+   if(settingsError||!settings||settings.is_enabled!==true)return json({error:"Refund Product rules are unavailable or disabled"},503);
+   const {data:order,error:orderError}=await admin.from("orders").select("id,total_amount,subtotal,delivery_fee,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
+   if(orderError||!order)return json({error:"Order details unavailable for refund calculation"},500);
+   const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("return_request_id",returnId).not("reverse_charge","is",null);
+   if(reverseError)return json({error:"Could not verify reverse pickup charge"},500);
+   const verifiedRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&Number(x.reverse_charge)>=0);
+   const actualReverseCharge=verifiedRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
+   const reverseChargeIsVerified=verifiedRows.length>0;
+   const deliveryFee=Math.max(0,Number(order.delivery_fee??0));
+   const refundDelivery=returnType==="seller_fault"
+     ? settings.refund_original_delivery_on_seller_fault===true
+     : settings.refund_original_delivery_on_customer_change_mind===true;
+   deliveryRefundAmount=refundDelivery?deliveryFee:0;
+   const {data:sharedCost,error:sharedCostError}=await admin.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled,updated_at").eq("id",1).single();
+   if(sharedCostError||!sharedCost||sharedCost.is_enabled!==true)return json({error:"Shared Cost Settings are unavailable or disabled"},503);
+   if(reverseChargeIsVerified)
+     reversePickupDeduction=Math.round(actualReverseCharge*Number(sharedCost.customer_percent)/100*100)/100;
+   const sellerReverseShare=Math.round(actualReverseCharge*Number(sharedCost.seller_percent)/100*100)/100;
+   const worklyReverseShare=Math.round(actualReverseCharge*Number(sharedCost.workly_mart_percent)/100*100)/100;
+   amount=Math.max(0,Math.round((productBase+deliveryRefundAmount-reversePickupDeduction)*100)/100);
+   if(amount<=0)return json({error:"Calculated refund is zero or negative; review the verified reverse charge and Shared Cost Settings"},409);
+   productAmount=productBase;
+   refundPolicySnapshot={return_type:returnType,product_amount:productAmount,delivery_refund_amount:deliveryRefundAmount,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:reverseChargeIsVerified,reverse_pickup_deduction:reversePickupDeduction,reverse_pickup_customer_share:reversePickupDeduction,reverse_pickup_seller_share:sellerReverseShare,reverse_pickup_workly_mart_share:worklyReverseShare,refund_charge_split:{customer_percent:Number(sharedCost.customer_percent),seller_percent:Number(sharedCost.seller_percent),workly_mart_percent:Number(sharedCost.workly_mart_percent)},shared_cost_settings_updated_at:sharedCost.updated_at,settings_id:settings.id,settings_updated_at:settings.updated_at};
+   orderId=rr.order_id;returnRequestId=rr.id;
+  }else if(orderRefundId){
+   const {data:rr,error:rrError}=await admin.from("order_refund_requests").select("id,order_id,customer_id,status,requested_amount").eq("id",orderRefundId).maybeSingle();
+   if(rrError||!rr)return json({error:"Refund request not found"},404);
+   if(!isAdmin&&rr.customer_id!==user.id)return json({error:"This refund request does not belong to you"},403);
+   if(rr.status!=="refund_pending")return json({error:"Refund request is not ready for payment"},409);
+   if(!isAdmin){
+    const {data:ord}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status").eq("id",rr.order_id).maybeSingle();
+    const {data:shipments}=await admin.from("shiprocket_shipments").select("delivered_at").eq("order_id",rr.order_id).not("delivered_at","is",null).order("delivered_at",{ascending:false}).limit(1);
+    const deliveredAt=shipments?.[0]?.delivered_at?new Date(shipments[0].delivered_at).getTime():0;
+    if(!ord||ord.customer_id!==user.id||ord.status!=="delivered"||ord.payment_method!=="razorpay"||!["paid","captured","completed","success"].includes(String(ord.payment_status).toLowerCase())||!deliveredAt||Date.now()>deliveredAt+24*60*60*1000)
+      return json({error:"Automatic refund is available only for your Razorpay-paid delivered order within 24 hours"},409);
+   }
+   orderId=rr.order_id;orderRequestId=rr.id;amount=Number(rr.requested_amount);
+  }else{
+   const {data:cr,error:crError}=await admin.from("customer_order_cancellation_requests").select("id,order_id,customer_id,status").eq("id",cancellationId).maybeSingle();
+   if(crError||!cr||cr.status!=="approved")return json({error:"Cancellation request is not ready for refund"},409);
+   orderId=cr.order_id;cancelRequestId=cr.id;
+   const {data:o,error:oError}=await admin.from("orders").select("id,customer_id,status,payment_method,payment_status,total_amount,subtotal,delivery_fee").eq("id",orderId).maybeSingle();
+   if(oError||!o)return json({error:"Cancelled order not found"},404);
+   if(!isAdmin&&(o.customer_id!==user.id||o.status!=="cancelled"))return json({error:"This cancellation does not belong to you or is not cancelled"},403);
+   if(String(o.payment_method||"").toLowerCase()!=="razorpay"||!["paid","captured","completed","success"].includes(String(o.payment_status||"").toLowerCase()))return json({error:"Only captured Razorpay payments can be refunded. COD orders do not require a payment refund."},409);
+   const {data:reverseRows,error:reverseError}=await admin.from("shiprocket_return_shipments").select("reverse_charge,charge_source,charge_invoice_ref").eq("order_id",orderId).not("reverse_charge","is",null);
+   if(reverseError)return json({error:"Could not verify actual reverse pickup charge"},500);
+   const verifiedReverseRows=(reverseRows??[]).filter((x:any)=>x.charge_source==="shiprocket_invoice_verified"&&Number(x.reverse_charge)>=0);
+   const actualReverseCharge=verifiedReverseRows.reduce((sum:number,x:any)=>sum+Number(x.reverse_charge),0);
+   const productBase=Math.max(0,Number(o.subtotal??0));
+   const deliveryRefundAmount=0;
+   const reversePickupDeduction=actualReverseCharge;
+   amount=Math.max(0,Math.round((productBase-reversePickupDeduction)*100)/100);
+   if(amount<=0)return json({error:"Calculated refund is zero or negative. Please review the verified reverse pickup invoice."},409);
+   productAmount=productBase;
+   refundPolicySnapshot={refund_type:"customer_cancellation",product_amount:productAmount,delivery_refund_amount:0,reverse_pickup_actual_charge:actualReverseCharge,reverse_pickup_verified:verifiedReverseRows.length>0,reverse_pickup_deduction:reversePickupDeduction,delivery_fee_refunded:false,calculation:"product subtotal minus verified actual reverse pickup charge"};
+  }
+  if(!Number.isFinite(amount)||amount<=0)return json({error:"Valid refund amount required"},400);
+  const {data:tx}=await admin.from("payment_transactions").select("id,amount,provider_payment_id,status").eq("order_id",orderId).in("status",["captured","partially_refunded"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
   if(!tx?.provider_payment_id)return json({error:"No captured Razorpay payment found"},409);
+  const requestColumn=returnRequestId?"return_request_id":orderRequestId?"order_refund_request_id":"cancellation_request_id";
+  const requestValue=returnRequestId??orderRequestId??cancelRequestId;
+  const {data:existingRefund,error:existingError}=await admin.from("refund_transactions").select("id,amount,status,provider_refund_id").eq(requestColumn,requestValue).in("status",["pending","processed"]).maybeSingle();
+  if(existingError)return json({error:"Existing refund lookup failed"},500);
+  if(existingRefund?.status==="processed")return json({refund_id:existingRefund.provider_refund_id,status:"processed",already_processed:true});
+  if(existingRefund?.provider_refund_id)return json({refund_id:existingRefund.provider_refund_id,status:"pending",already_started:true});
   const {data:prior}=await admin.from("refund_transactions").select("amount,status").eq("payment_transaction_id",tx.id).in("status",["pending","processed"]);
   const already=(prior??[]).reduce((sum:any,row:any)=>sum+Number(row.amount),0);
-  if(amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
+  if(!existingRefund&&amount+already>Number(tx.amount))return json({error:"Refund exceeds remaining captured amount"},400);
+  if(existingRefund&&Number(existingRefund.amount)!==amount)return json({error:"An existing refund request has a different amount; admin reconciliation required"},409);
   const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
   if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
-  const {data:refundRow,error:insertError}=await admin.from("refund_transactions").insert({
-   return_request_id:returnId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending"
-  }).select("id").single();
-  if(insertError)return json({error:"Could not create refund record"},500);
+  let refundRow=existingRefund;
+  if(!refundRow){
+   const {data:inserted,error:insertError}=await admin.from("refund_transactions").insert({
+    order_id:orderId,return_request_id:returnRequestId,order_refund_request_id:orderRequestId,cancellation_request_id:cancelRequestId,payment_transaction_id:tx.id,provider:"razorpay",amount,status:"pending",
+    product_amount:(returnRequestId||cancelRequestId)?productAmount:null,delivery_refund_amount:(returnRequestId||cancelRequestId)?deliveryRefundAmount:null,
+    reverse_pickup_deduction:(returnRequestId||cancelRequestId)?reversePickupDeduction:null,policy_snapshot:(returnRequestId||cancelRequestId)?refundPolicySnapshot:null
+   }).select("id,amount,status,provider_refund_id").single();
+   if(insertError)return json({error:"Could not create refund record"},500);
+   refundRow=inserted;
+  }
   const response=await fetch(`https://api.razorpay.com/v1/payments/${tx.provider_payment_id}/refund`,{
-   method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},
+   method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json","X-Razorpay-Idempotency-Key":refundRow.id},
    body:JSON.stringify({amount:Math.round(amount*100),notes:{workly_return_request_id:returnId}})
   });
   const gateway=await response.json();
@@ -84,8 +349,45 @@ Deno.serve(async(req)=>{
    return json({error:"Razorpay refund failed"},502);
   }
   await admin.from("refund_transactions").update({provider_refund_id:gateway.id,updated_at:new Date().toISOString()}).eq("id",refundRow.id);
-  await admin.from("return_requests").update({status:"refund_pending",updated_at:new Date().toISOString()}).eq("id",returnId);
-  return json({refund_id:gateway.id,status:gateway.status??"pending"});
+  if(returnRequestId)await admin.from("return_requests").update({status:"refund_pending",refund_product_amount:productAmount,refund_delivery_amount:deliveryRefundAmount,reverse_pickup_deduction:reversePickupDeduction,refund_final_amount:amount,refund_policy_snapshot:refundPolicySnapshot,return_type:returnType,updated_at:new Date().toISOString()}).eq("id",returnRequestId);
+  if(orderRequestId)await admin.from("order_refund_requests").update({status:"refund_pending",admin_note:"Razorpay refund initiated",reviewed_at:new Date().toISOString()}).eq("id",orderRequestId);
+  if(cancelRequestId)await admin.from("customer_order_cancellation_requests").update({admin_note:"Razorpay refund initiated. Product subtotal less verified actual reverse pickup charge; original delivery fee is not refunded."}).eq("id",cancelRequestId);
+  return json({refund_id:gateway.id,status:gateway.status??"pending",refund_amount:amount,product_amount:(returnRequestId||cancelRequestId)?productAmount:null,delivery_refund_amount:(returnRequestId||cancelRequestId)?deliveryRefundAmount:null,reverse_pickup_deduction:(returnRequestId||cancelRequestId)?reversePickupDeduction:null});
+ }
+ if(path.endsWith("/verify-payment") || new URL(req.url).searchParams.get("action")==="verify-payment"){
+  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
+  if(!token||token===auth)return json({error:"Authentication required"},401);
+  const client=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false}});
+  const {data:u,error:ue}=await client.auth.getUser(token);
+  if(ue||!u.user)return json({error:"Invalid session"},401);
+  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+  const orderId=String(body.razorpay_order_id??""),paymentId=String(body.razorpay_payment_id??""),signature=String(body.razorpay_signature??"");
+  if(!orderId||!paymentId||!signature)return json({error:"Payment verification fields are required"},422);
+  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");
+  if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
+  const expected=await hmac(secret,orderId+"|"+paymentId);
+  if(!equal(signature,expected))return json({error:"Invalid Razorpay payment signature"},401);
+  const {data:tx,error:txError}=await admin.from("payment_transactions")
+    .select("id,order_id,customer_id,provider_order_id,amount,currency,status")
+    .eq("provider","razorpay").eq("provider_order_id",orderId).maybeSingle();
+  if(txError)return json({error:"Payment intent lookup failed"},500);
+  if(!tx||tx.customer_id!==u.user.id)return json({error:"Payment intent not found for this customer"},404);
+  const gatewayResponse=await fetch("https://api.razorpay.com/v1/payments/"+encodeURIComponent(paymentId),{
+    headers:{Authorization:"Basic "+btoa(kid+":"+secret)}
+  });
+  const payment=await gatewayResponse.json();
+  if(!gatewayResponse.ok||!payment.id)return json({error:"Could not verify payment with Razorpay"},502);
+  if(payment.order_id!==orderId||payment.currency!=="INR"||Number(payment.amount)!==Math.round(Number(tx.amount)*100))
+    return json({error:"Payment order, amount, or currency mismatch"},409);
+  if(payment.status!=="captured")return json({verified:false,status:payment.status??"pending",message:"Payment is not captured yet"},409);
+  const now=new Date().toISOString();
+  const {error:updateError}=await admin.from("payment_transactions").update({
+    provider_payment_id:paymentId,status:"captured",signature_verified:true,captured_at:payment.created_at?new Date(Number(payment.created_at)*1000).toISOString():now,updated_at:now
+  }).eq("id",tx.id);
+  if(updateError)return json({error:"Payment record update failed"},500);
+  const {error:orderError}=await admin.from("orders").update({payment_method:"razorpay",payment_status:"paid"}).eq("id",tx.order_id).eq("customer_id",u.user.id);
+  if(orderError)return json({error:"Order payment update failed"},500);
+  return json({verified:true,status:"captured",order_id:tx.order_id,payment_id:paymentId});
  }
  if(!path.endsWith("/create-order") && new URL(req.url).searchParams.get("action")!=="create-order")return json({error:"Unknown route"},404);
  const auth=req.headers.get("authorization")??"",token=auth.replace(/^Bearer\s+/i,"");
@@ -99,6 +401,8 @@ Deno.serve(async(req)=>{
  if(o.status==="cancelled"||o.payment_status==="paid")return json({error:"Order cannot be paid"},409);
  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
  const orderTotal=Number(o.total_amount??(Number(o.subtotal)+Number(o.delivery_fee??0)));const amount=Math.round(orderTotal*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
+ const {data:existing}=await admin.from("payment_transactions").select("provider_order_id,amount,currency").eq("order_id",o.id).eq("provider","razorpay").eq("status","created").order("created_at",{ascending:false}).limit(1).maybeSingle();
+ if(existing?.provider_order_id)return json({key_id:kid,razorpay_order_id:existing.provider_order_id,amount:Math.round(Number(existing.amount)*100),currency:existing.currency??"INR",order_id:o.id,reused:true});
  const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},body:JSON.stringify({amount,currency:"INR",receipt:o.id,notes:{workly_order_id:o.id}})});
  const gateway=await response.json();if(!response.ok||!gateway.id)return json({error:"Razorpay order creation failed",details:gateway.error?.description??"Gateway error"},502);
  const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:orderTotal,currency:"INR",status:"created"});
