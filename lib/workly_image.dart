@@ -108,6 +108,7 @@ class WorklyNetworkAvatar extends StatelessWidget {
         .clamp(1, 512)
         .toInt();
     return SizedBox(
+      key: const ValueKey('workly-network-avatar'),
       width: diameter,
       height: diameter,
       child: ClipOval(
