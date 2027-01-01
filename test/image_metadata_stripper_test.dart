@@ -14,7 +14,9 @@ void main() {
     expect(result.extension, 'jpg');
     expect(result.contentType, 'image/jpeg');
     expect(cleaned, isNotNull);
-    expect(cleaned!.exif.imageIfd.make, isNull);
+    expect(cleaned!.width, 8);
+    expect(cleaned.height, 8);
+    expect(cleaned.exif.imageIfd.make, isNull);
     expect(cleaned.iccProfile, isNull);
     expect(cleaned.textData, isNull);
   });
