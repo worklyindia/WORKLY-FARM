@@ -2,7 +2,7 @@ name: Flutter checks and Android APK # validates Workly Mart Android, legal page
 
 on:
   push:
-    branches: [main, automatic-trust-protection]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
