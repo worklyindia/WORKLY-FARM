@@ -42,6 +42,9 @@ void main() {
     );
 
     expect(find.byType(ClipOval), findsOneWidget);
-    expect(tester.getSize(find.byType(ClipOval)), const Size(40, 40));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('workly-network-avatar'))),
+      const Size(40, 40),
+    );
   });
 }
