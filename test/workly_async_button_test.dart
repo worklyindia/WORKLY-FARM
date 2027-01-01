@@ -61,6 +61,7 @@ void main() {
   });
 
   testWidgets('respects reduced-motion preference for pending transition', (tester) async {
+    final completer = Completer<void>();
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -70,12 +71,18 @@ void main() {
         body: WorklyAsyncButton(
           label: 'Save',
           pendingLabel: 'Saving...',
-          onPressed: () async {},
+          onPressed: () => completer.future,
         ),
       ),
     ));
+
     await tester.tap(find.text('Save'));
     await tester.pump();
     expect(find.text('Saving...'), findsOneWidget);
+    expect(tester.widget<AnimatedSwitcher>(find.byType(AnimatedSwitcher)).duration, Duration.zero);
+
+    completer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
   });
 }
