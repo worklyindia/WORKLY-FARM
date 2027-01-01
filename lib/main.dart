@@ -463,7 +463,8 @@ class ProductDetailsPage extends StatefulWidget {
   @override State<ProductDetailsPage> createState()=>_ProductDetailsPageState();
 }
 class _ProductDetailsPageState extends State<ProductDetailsPage>{
-  bool favorite=false,loading=true,saving=false,favoriteSaving=false,canReview=false;
+  bool favorite=false,loading=true,saving=false,favoriteSaving=false,canReview=false,sellerFollowed=false,followBusy=false;
+  int sellerFollowers=0;
   List<Map<String,dynamic>> reviews=[];
   List<Map<String,dynamic>> productOrders=[];
   int rating=5;
@@ -476,9 +477,17 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       final rows=await Supabase.instance.client.from('product_reviews').select('id,rating,review_text,created_at').eq('product_id',widget.product.id!).order('created_at',ascending:false);
       final user=Supabase.instance.client.auth.currentUser;
       var isFav=false;
+      var isSellerFollowed=false;
+      var followerCount=0;
       if(user!=null){
         final fav=await Supabase.instance.client.from('product_favorites').select('product_id').eq('user_id',user.id).eq('product_id',widget.product.id!).maybeSingle();
         isFav=fav!=null;
+        if(widget.product.sellerId!=null){
+          try{
+            final follow=await Supabase.instance.client.from('seller_follows').select('seller_id').eq('follower_id',user.id).eq('seller_id',widget.product.sellerId!).maybeSingle();
+            isSellerFollowed=follow!=null;
+          }catch(_){ }
+        }
         final customerOrders=await Supabase.instance.client.from('orders')
           .select('id,status,created_at,delivery_assignments(id,status,proof_note,delivery_partner_profiles(full_name,phone))')
           .eq('customer_id',user.id).order('created_at',ascending:false);
@@ -492,7 +501,10 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             .where((order)=>purchasedIds.contains(order['id'].toString())));
         }
       }
-      if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;loading=false;});
+      if(widget.product.sellerId!=null){
+        try{final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':widget.product.sellerId});followerCount=(count as num).toInt();}catch(_){ }
+      }
+      if(mounted)setState((){reviews=List<Map<String,dynamic>>.from(rows);favorite=isFav;sellerFollowed=isSellerFollowed;sellerFollowers=followerCount;loading=false;});
     }catch(e){if(mounted)setState(()=>loading=false);}
   }
   Future<void> _toggleFavorite()async{
@@ -506,6 +518,23 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
       else{await q.delete().eq('user_id',user.id).eq('product_id',widget.product.id!);}
     }catch(e){if(mounted){setState(()=>favorite=!next);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update favourites: $e')));}}
     finally{if(mounted)setState(()=>favoriteSaving=false);}
+  }
+  Future<void> _toggleSellerFollow()async{
+    final user=Supabase.instance.client.auth.currentUser;
+    final sellerId=widget.product.sellerId;
+    if(user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in to follow this seller.')));return;}
+    if(sellerId==null||followBusy)return;
+    final next=!sellerFollowed;
+    setState(()=>followBusy=true);
+    try{
+      final follows=Supabase.instance.client.from('seller_follows');
+      if(next){await follows.insert({'follower_id':user.id,'seller_id':sellerId});}
+      else{await follows.delete().eq('follower_id',user.id).eq('seller_id',sellerId);}
+      final count=await Supabase.instance.client.rpc('get_seller_follower_count',params:{'p_seller_id':sellerId});
+      if(mounted)setState(()=>sellerFollowers=(count as num).toInt());
+      if(mounted)setState(()=>sellerFollowed=next);
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update seller follow: $e')));}
+    finally{if(mounted)setState(()=>followBusy=false);}
   }
   Future<void> _submitReview()async{
     if(saving)return;
@@ -551,7 +580,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             Text(p.sellerName??'Verified seller',style:const TextStyle(fontWeight:FontWeight.w800)),
             if(p.sellerDistrict!=null)Text(p.sellerDistrict!,style:Theme.of(context).textTheme.bodySmall),
           ])),
+          if(p.sellerId!=null)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow')),
         ])),
+        if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:44,top:2),child:Text('$sellerFollowers followers',style:Theme.of(context).textTheme.bodySmall)),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
           const Text('Order tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
