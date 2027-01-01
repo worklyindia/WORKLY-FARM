@@ -50,7 +50,7 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false,showHomeSkeleton=false;Timer? _homeSkeletonTimer;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;String category='All',query='';bool loading=false,showHomeSkeleton=false,_homeSkeletonWasShown=false;Timer? _homeSkeletonTimer;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   final Set<String> addingProducts={};
   @override void initState(){
     super.initState();
@@ -59,7 +59,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
   Future<void> _load()async{
     if(!mounted)return;
     _homeSkeletonTimer?.cancel();
-    setState(() { loading=true; showHomeSkeleton=false; loadError=null; });
+    setState(() { loading=true; showHomeSkeleton=false; _homeSkeletonWasShown=false; loadError=null; });
     final prefs=await SharedPreferences.getInstance();
     // Render the last real server snapshot immediately when offline or while refreshing.
     final cachedProducts=prefs.getString('workly_mart_products_v1');
@@ -74,7 +74,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
       setState((){});
       if(products.isEmpty){
         _homeSkeletonTimer=Timer(const Duration(milliseconds:200),(){
-          if(mounted&&loading&&products.isEmpty)setState(()=>showHomeSkeleton=true);
+          if(mounted&&loading&&products.isEmpty)setState(() { showHomeSkeleton=true; _homeSkeletonWasShown=true; });
         });
       }
     }
@@ -224,17 +224,14 @@ class _RevosHomePageState extends State<RevosHomePage>{
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((ctx, i) {
+          // Skeleton slots are built before products exist; never index the empty list.
+          if(showHomeSkeleton&&list.isEmpty)return WorklyProductSkeleton(index:i);
           final p = list[i];
-          final isSkeleton=showHomeSkeleton&&list.isEmpty;
-          if(isSkeleton)return AnimatedSwitcher(
-            duration:const Duration(milliseconds:200),
-            child:KeyedSubtree(key:ValueKey('home-skeleton-$i'),child:WorklyProductSkeleton(index:i)),
-          );
           return AnimatedSwitcher(
             duration:const Duration(milliseconds:200),
             child:KeyedSubtree(
               key:ValueKey('home-product-${p.id??p.name}'),
-              child:InkWell(
+              child:WorklyHandoff(index:i,enabled:_homeSkeletonWasShown,child:InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
             )),
@@ -283,7 +280,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 ),
               ]),
             ),
-          )),
+          ))),
         );
         }, childCount: showHomeSkeleton&&list.isEmpty?6:list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
