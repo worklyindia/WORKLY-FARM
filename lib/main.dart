@@ -227,7 +227,6 @@ class _RevosHomePageState extends State<RevosHomePage>{
             duration:const Duration(milliseconds:200),
             child:KeyedSubtree(key:ValueKey('home-skeleton-$i'),child:WorklyProductSkeleton(index:i)),
           );
-          final p = list[i];
           return AnimatedSwitcher(
             duration:const Duration(milliseconds:200),
             child:KeyedSubtree(
