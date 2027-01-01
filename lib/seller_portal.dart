@@ -3,6 +3,7 @@ import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'image_metadata_stripper.dart';
 import 'package:flutter/material.dart';
 import 'workly_theme.dart';
 import 'workly_image.dart';
@@ -258,8 +259,9 @@ class _SellerProductEditorPageState extends State<SellerProductEditorPage>{
       for(final photo in photos){
         if(photo.url!=null){images.add(photo.url!);continue;}
         final file=photo.file!;
-        final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}_${images.length}.jpg';
-        await db.storage.from('product-images').upload(path,File(file.path),fileOptions:const FileOptions(contentType:'image/jpeg'));
+        final cleanImage=sanitizeImageForUpload(await File(file.path).readAsBytes(),quality:82);
+        final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}_${images.length}.${cleanImage.extension}';
+        await db.storage.from('product-images').uploadBinary(path,cleanImage.bytes,fileOptions:FileOptions(contentType:cleanImage.contentType));
         images.add(db.storage.from('product-images').getPublicUrl(path));
       }
       String? videoUrl=removeVideo?null:oldVideoUrl;
@@ -336,8 +338,8 @@ class _SellerStoreSettingsPageState extends State<SellerStoreSettingsPage>{
   XFile? logo; bool saving=false; String deliveryPayer='seller';
   @override void initState(){super.initState();deliveryPayer=widget.seller['delivery_charge_payer']=='customer'?'customer':'seller';}
   @override void dispose(){for(final c in [store,owner,state,district,address,pickupName,pickupPhone,pickupEmail,pickupLine1,pickupLine2,pickupLandmark,pickupCity,pickupDistrict,pickupState,pickupPin]){c.dispose();}super.dispose();}
-  Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200);if(f!=null&&mounted)setState(()=>logo=f);}
-  Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(logo!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));return db.storage.from('product-images').getPublicUrl(path);}
+  Future<void> pickLogo()async{final f=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1200,requestFullMetadata:false);if(f!=null&&mounted)setState(()=>logo=f);}
+  Future<String?> uploadLogo()async{if(logo==null)return widget.seller['logo_url']?.toString();final user=db.auth.currentUser!;final cleanImage=sanitizeImageForUpload(await File(logo!.path).readAsBytes(),quality:86);final path='${user.id}/seller-logo-${DateTime.now().microsecondsSinceEpoch}.${cleanImage.extension}';await db.storage.from('product-images').uploadBinary(path,cleanImage.bytes,fileOptions:FileOptions(contentType:cleanImage.contentType));return db.storage.from('product-images').getPublicUrl(path);}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Store & Pickup Settings')),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
     const Text('Store Logo',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
     Center(child:Column(children:[CircleAvatar(radius:48,backgroundImage:logo!=null?FileImage(File(logo!.path)):((widget.seller['logo_url']?.toString().isNotEmpty??false)?NetworkImage(widget.seller['logo_url'].toString()) as ImageProvider:null),child:logo==null&&(widget.seller['logo_url']==null)?const Icon(Icons.storefront,size:38):null),const SizedBox(height:8),OutlinedButton.icon(onPressed:pickLogo,icon:const Icon(Icons.upload_outlined),label:Text(logo==null?'Upload Store Logo':'Change Store Logo'))])),
@@ -550,7 +552,7 @@ class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
         TextField(controller:slug,decoration:const InputDecoration(labelText:'Slug')),
         TextField(controller:order,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Sort order')),
         const SizedBox(height:10),
-        OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200);if(x!=null)setDialog(()=>image=x);},icon:const Icon(Icons.upload),label:Text(image==null?'Upload category logo':'Change category logo')),
+        OutlinedButton.icon(onPressed:()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,requestFullMetadata:false);if(x!=null)setDialog(()=>image=x);},icon:const Icon(Icons.upload),label:Text(image==null?'Upload category logo':'Change category logo')),
         if(image!=null)Image.file(File(image!.path),height:80),
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))],
@@ -559,7 +561,7 @@ class _AdminCategoryManagerPageState extends State<AdminCategoryManagerPage>{
     setState(()=>saving=true);
     try{
       var imageUrl=category?['image_url']?.toString();
-      if(image!=null){final uid=db.auth.currentUser!.id;final path='$uid/category-${DateTime.now().microsecondsSinceEpoch}.jpg';await db.storage.from('product-images').upload(path,File(image!.path),fileOptions:const FileOptions(contentType:'image/jpeg'));imageUrl=db.storage.from('product-images').getPublicUrl(path);}
+      if(image!=null){final uid=db.auth.currentUser!.id;final cleanImage=sanitizeImageForUpload(await File(image!.path).readAsBytes(),quality:85);final path='$uid/category-${DateTime.now().microsecondsSinceEpoch}.${cleanImage.extension}';await db.storage.from('product-images').uploadBinary(path,cleanImage.bytes,fileOptions:FileOptions(contentType:cleanImage.contentType));imageUrl=db.storage.from('product-images').getPublicUrl(path);}
       final values={'name':name.text.trim(),'slug':slug.text.trim().isEmpty?name.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'),'-').replaceAll(RegExp(r'^-|-$'),''):slug.text.trim(),'sort_order':int.tryParse(order.text)??0,'image_url':imageUrl,'is_active':true};
       if(category==null)await db.from('categories').insert(values);else await db.from('categories').update(values).eq('id',category['id']);
       widget.onChanged();
