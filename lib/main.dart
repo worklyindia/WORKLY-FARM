@@ -14,6 +14,7 @@ import 'seller_portal.dart';
 import 'customer_levels.dart';
 import 'workly_theme.dart';
 import 'workly_image.dart';
+import 'workly_skeleton.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -46,7 +47,7 @@ class RevosHomePage extends StatefulWidget {
   @override State<RevosHomePage> createState()=>_RevosHomePageState();
 }
 class _RevosHomePageState extends State<RevosHomePage>{
-  int tab=0;String category='All',query='';bool loading=false;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
+  int tab=0;String category='All',query='';bool loading=false,showHomeSkeleton=false;Timer? _homeSkeletonTimer;String? loadError;List<FarmProduct> products=[];List<Map<String,dynamic>> categoryRows=[];
   final Set<String> addingProducts={};
   @override void initState(){
     super.initState();
@@ -54,7 +55,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
   }
   Future<void> _load()async{
     if(!mounted)return;
-    setState(() { loading=true; loadError=null; });
+    _homeSkeletonTimer?.cancel();
+    setState(() { loading=true; showHomeSkeleton=false; loadError=null; });
     final prefs=await SharedPreferences.getInstance();
     // Render the last real server snapshot immediately when offline or while refreshing.
     final cachedProducts=prefs.getString('workly_mart_products_v1');
@@ -65,8 +67,15 @@ class _RevosHomePageState extends State<RevosHomePage>{
     if(cachedCategories!=null){
       try{categoryRows=List<Map<String,dynamic>>.from((jsonDecode(cachedCategories) as List).map((e)=>Map<String,dynamic>.from(e)));}catch(_){ }
     }
-    if(mounted)setState((){});
-    if(!supabaseConfigured){if(mounted)setState(() { loading=false; loadError='The live product catalogue is not connected.'; });return;}
+    if(mounted){
+      setState((){});
+      if(products.isEmpty){
+        _homeSkeletonTimer=Timer(const Duration(milliseconds:200),(){
+          if(mounted&&loading&&products.isEmpty)setState(()=>showHomeSkeleton=true);
+        });
+      }
+    }
+    if(!supabaseConfigured){_homeSkeletonTimer?.cancel();if(mounted)setState(() { loading=false; showHomeSkeleton=false; loadError='The live product catalogue is not connected.'; });return;}
     try{
       final db=Supabase.instance.client;
       final rows=await db.from('products').select('id,seller_id,name,description,price,unit,available_quantity,image_paths,video_url,discount_percent,categories(name),seller_profiles(store_name,district,logo_url)').eq('status','active').gt('available_quantity',0).order('created_at',ascending:false);
@@ -75,11 +84,12 @@ class _RevosHomePageState extends State<RevosHomePage>{
       final freshCategories=List<Map<String,dynamic>>.from(cats);
       await prefs.setString('workly_mart_products_v1',jsonEncode(freshProducts.map((p)=>p.toCacheMap()).toList()));
       await prefs.setString('workly_mart_categories_v1',jsonEncode(freshCategories));
-      if(mounted)setState(() { products=freshProducts; categoryRows=freshCategories; loadError=null; });
+      _homeSkeletonTimer?.cancel();
+      if(mounted)setState(() { products=freshProducts; categoryRows=freshCategories; showHomeSkeleton=false; loadError=null; });
     }catch(_){
       // Keep the last real server snapshot; never substitute demo/fake listings.
       if(mounted)setState(()=>loadError='Could not refresh the catalogue. Showing saved products when available.');
-    }finally{if(mounted)setState(()=>loading=false);}
+    }finally{_homeSkeletonTimer?.cancel();if(mounted)setState(() { loading=false; showHomeSkeleton=false; });}
   }
   Future<void> _auth()async{
     if(!supabaseConfigured){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase is not configured.')));return;}
@@ -212,7 +222,16 @@ class _RevosHomePageState extends State<RevosHomePage>{
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((ctx, i) {
           final p = list[i];
-          return InkWell(
+          final isSkeleton=showHomeSkeleton&&list.isEmpty;
+          if(isSkeleton)return AnimatedSwitcher(
+            duration:const Duration(milliseconds:200),
+            child:KeyedSubtree(key:ValueKey('home-skeleton-$i'),child:WorklyProductSkeleton(index:i)),
+          );
+          return AnimatedSwitcher(
+            duration:const Duration(milliseconds:200),
+            child:KeyedSubtree(
+              key:ValueKey('home-product-${p.id??p.name}'),
+              child:InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
             )),
@@ -261,15 +280,17 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 ),
               ]),
             ),
-          );
-        }, childCount: list.length),
+          )),
+        );
+        }, childCount: showHomeSkeleton&&list.isEmpty?6:list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
         ),
       ),
     ),
-    SliverToBoxAdapter(child:list.isEmpty?Padding(padding:const EdgeInsets.all(30),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(loadError!=null?Icons.cloud_off_outlined:Icons.inventory_2_outlined,size:38,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(height:10),Text(loadError!=null?'Catalogue unavailable':query.trim().isNotEmpty?'No products match your search':'No products available right now',style:const TextStyle(fontWeight:FontWeight.w800)),if(loadError!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(loadError!,textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),if(loadError!=null)TextButton.icon(onPressed:loading?null:_load,icon:const Icon(Icons.refresh),label:const Text('Try again'))]))):const SizedBox.shrink()),
+    SliverToBoxAdapter(child:list.isEmpty&&!showHomeSkeleton?Padding(padding:const EdgeInsets.all(30),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(loadError!=null?Icons.cloud_off_outlined:Icons.inventory_2_outlined,size:38,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(height:10),Text(loadError!=null?'Catalogue unavailable':query.trim().isNotEmpty?'No products match your search':'No products available right now',style:const TextStyle(fontWeight:FontWeight.w800)),if(loadError!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(loadError!,textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),if(loadError!=null)TextButton.icon(onPressed:loading?null:_load,icon:const Icon(Icons.refresh),label:const Text('Try again'))]))):const SizedBox.shrink()),
   ]));
+  @override void dispose(){_homeSkeletonTimer?.cancel();super.dispose();}
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
     appBar:AppBar(title:const Text('Categories',style:TextStyle(fontWeight:FontWeight.w900))),
