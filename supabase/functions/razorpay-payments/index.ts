@@ -94,14 +94,14 @@ Deno.serve(async(req)=>{
  const {data:u,error:ue}=await client.auth.getUser(token);if(ue||!u.user)return json({error:"Invalid session"},401);
  let body:any;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const orderId=String(body.order_id??"");if(!/^[0-9a-f-]{36}$/i.test(orderId))return json({error:"Invalid order_id"},400);
- const {data:o,error:oe}=await admin.from("orders").select("id,customer_id,subtotal,status,payment_status").eq("id",orderId).maybeSingle();
+ const {data:o,error:oe}=await admin.from("orders").select("id,customer_id,subtotal,delivery_fee,total_amount,status,payment_status").eq("id",orderId).maybeSingle();
  if(oe||!o||o.customer_id!==u.user.id)return json({error:"Order not found"},404);
  if(o.status==="cancelled"||o.payment_status==="paid")return json({error:"Order cannot be paid"},409);
  const kid=Deno.env.get("RAZORPAY_KEY_ID"),secret=Deno.env.get("RAZORPAY_KEY_SECRET");if(!kid||!secret)return json({error:"Razorpay credentials not configured"},503);
- const amount=Math.round(Number(o.subtotal)*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
+ const orderTotal=Number(o.total_amount??(Number(o.subtotal)+Number(o.delivery_fee??0)));const amount=Math.round(orderTotal*100);if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"Invalid amount"},400);
  const response=await fetch("https://api.razorpay.com/v1/orders",{method:"POST",headers:{Authorization:`Basic ${btoa(kid+":"+secret)}`,"Content-Type":"application/json"},body:JSON.stringify({amount,currency:"INR",receipt:o.id,notes:{workly_order_id:o.id}})});
  const gateway=await response.json();if(!response.ok||!gateway.id)return json({error:"Razorpay order creation failed",details:gateway.error?.description??"Gateway error"},502);
- const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:o.subtotal,currency:"INR",status:"created"});
+ const {error:ie}=await admin.from("payment_transactions").insert({order_id:o.id,customer_id:u.user.id,provider:"razorpay",provider_order_id:gateway.id,amount:orderTotal,currency:"INR",status:"created"});
  if(ie)return json({error:"Could not store payment intent"},500);
  return json({key_id:kid,razorpay_order_id:gateway.id,amount,currency:"INR",order_id:o.id});
 });

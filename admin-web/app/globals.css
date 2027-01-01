@@ -3,3 +3,12 @@
 .brand{display:flex;align-items:center;gap:12px}.brand img{flex:none}
 .section-head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px}.section-head h2{margin:0}.section-head p{margin:6px 0;color:#637368}.seller-record{display:flex;align-items:center;gap:12px;min-width:0}.seller-record>div{min-width:0}.seller-logo{width:48px;height:48px;object-fit:contain;border-radius:50%;background:#edf4ec;border:1px solid #dce8dc;flex:none}.seller-logo.placeholder{display:grid;place-items:center}.product-thumb{width:58px;height:58px;object-fit:cover;border-radius:10px;flex:none}.editor{display:grid;gap:12px;margin-top:18px}.editor h3{margin:0}.editor label{display:grid;gap:8px}.modal-backdrop{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:18px;z-index:50}.modal{width:min(760px,100%);max-height:90vh;overflow:auto}.modal h3{margin-top:22px}:root[data-theme="dark"] .section-head p{color:#aab9ad}:root[data-theme="dark"] .seller-logo{background:#26352a;border-color:#45594a}
 @media(max-width:600px){.section-head{align-items:flex-start;flex-direction:column}.seller-record{align-items:flex-start}.seller-logo{width:42px;height:42px}.modal{max-height:94vh}}
+
+/* Keep the admin tabs flush to the content edges on narrow screens. */
+nav{width:100%;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0;margin-left:0;margin-right:0}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;white-space:nowrap}
+@media(max-width:600px){
+  .wrap nav{width:calc(100% + 32px);margin-left:-16px;margin-right:-16px;padding:0 16px 4px;gap:7px}
+  .wrap nav button{padding:10px 13px}
+}
