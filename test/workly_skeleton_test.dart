@@ -30,7 +30,30 @@ void main() {
     );
 
     expect(find.byType(WorklyProductSkeleton), findsNWidgets(2));
-    await tester.pump(const Duration(milliseconds: 250));
     expect(tester.getSize(find.byType(WorklyProductSkeleton).first).height, greaterThan(100));
+  });
+
+  testWidgets('handoff staggers cards and skips animation when disabled', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          WorklyHandoff(index: 0, enabled: true, child: Text('First')),
+          WorklyHandoff(index: 1, enabled: true, child: Text('Second')),
+        ]),
+      ),
+    ));
+    final opacity = find.byType(AnimatedOpacity);
+    expect(opacity, findsNWidgets(2));
+    expect(tester.widget<AnimatedOpacity>(opacity.at(1)).opacity, 0);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.widget<AnimatedOpacity>(opacity.at(1)).opacity, 1);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: WorklyHandoff(index: 0, enabled: false, child: Text('Immediate')),
+      ),
+    ));
+    expect(find.byType(AnimatedOpacity), findsNothing);
+    expect(find.text('Immediate'), findsOneWidget);
   });
 }
