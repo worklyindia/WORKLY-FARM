@@ -3,7 +3,7 @@ run-name: Workly Mart Build - ${{ github.ref_name }}
 
 on:
   push:
-    branches: [main, automatic-trust-protection]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
