@@ -89,7 +89,7 @@ class _RevosHomePageState extends State<RevosHomePage>{
     }catch(_){
       // Keep the last real server snapshot; never substitute demo/fake listings.
       if(mounted)setState(()=>loadError='Could not refresh the catalogue. Showing saved products when available.');
-    }finally{_homeSkeletonTimer?.cancel();if(mounted)setState(()=>{loading=false;showHomeSkeleton=false;});}
+    }finally{_homeSkeletonTimer?.cancel();if(mounted)setState(() { loading=false; showHomeSkeleton=false; });}
   }
   Future<void> _auth()async{
     if(!supabaseConfigured){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase is not configured.')));return;}
