@@ -36,3 +36,15 @@ Not yet production-ready. Complete payment UI + sandbox/live gateway verificatio
 ## Customer Wallet And Refund Workflow
 
 Customers can view wallet balances and transaction history, add a bank account, and request withdrawals. Withdrawal requests are reviewed by an admin; the admin records a UTR after completing the bank transfer. Approved order cancellations and eligible return refunds are credited to the customer's wallet. Seller wallets remain separate.
+
+## Mobile navigation and admin moderation
+- The bottom navigation always displays all four labels: Home, Categories, Orders, and More. The selected destination remains highlighted; the other labels stay visible.
+- Admin Moderation retains its horizontal tab bar directly below the page header: All, Applications, Approved, Rejected, Removed, Products, Categories, Auth Users, Refunds, Razorpay Events, and Shiprocket Events.
+- Shared Cost Settings remains a separate admin destination and is not merged into the moderation tabs.
+
+## Verified GitHub Actions build
+- Workflow: **Flutter checks and Android APK**
+- Run: [#1020](https://github.com/worklyindia/Workly-Mart/actions/runs/52817590960)
+- Commit tested: `c59ed7be3fca3648e74889176eefaf5712f20c9c` (README update)
+- Result: **completed successfully**. Flutter checks and Android APK workflow passed for that commit.
+- Subsequent UI navigation-label update: `ef09e5bbb839148de4a3597157c88592f77a80f6`. This later commit still requires its own CI run; the #1020 success does not verify this later change.
