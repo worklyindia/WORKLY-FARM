@@ -16,6 +16,8 @@ import 'customer_levels.dart';
 import 'workly_theme.dart';
 import 'workly_image.dart';
 import 'workly_skeleton.dart';
+import 'admin_product_management_page.dart' show AdminProductManagementPage;
+import 'admin_shared_cost_settings.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
@@ -2056,7 +2058,7 @@ class _AccountPage extends StatelessWidget {
     final user=supabaseConfigured?Supabase.instance.client.auth.currentUser:null;
     if(user==null)return Scaffold(appBar:AppBar(title:const Text('More')),body:Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x6),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:36)),const SizedBox(height:12),
-      const Text('Welcome to WORKLY FARM',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
+      const Text('Welcome to Workly Mart',style:TextStyle(fontSize:18,fontWeight:FontWeight.w800)),
       const SizedBox(height:8),const Text('Sign in to view your profile, orders and seller tools.',textAlign:TextAlign.start),
       const SizedBox(height:18),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:onSignIn,icon:const Icon(Icons.login),label:const Text('Sign in / Register'))),
     ]))));
@@ -2078,7 +2080,7 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
   @override Widget build(BuildContext context){
     final name=(profile?['full_name']??widget.user.userMetadata?['full_name']??'').toString();
     final avatar=(profile?['avatar_url']??widget.user.userMetadata?['avatar_url']??widget.user.userMetadata?['picture'])?.toString();
-    final isOwner=widget.user.email?.toLowerCase()=='gohilvishal7600@gmail.com'&&profile?['role']=='admin';
+    final isAdmin=profile?['role']=='admin';
     return Scaffold(appBar:AppBar(title:const Text('More')),body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
       Card(child:Padding(padding:const EdgeInsets.all(WorklySpace.x4),child:Row(children:[
         CircleAvatar(radius:29,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:30):null),
@@ -2094,8 +2096,10 @@ class _MoreAccountHubState extends State<_MoreAccountHub>{
       _option(Icons.receipt_long_outlined,'My orders',widget.onOrdersTap),
       _option(Icons.verified_user_outlined,'Account Protection',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const CustomerTrustPage()))),
       _option(Icons.storefront_outlined,'Sell on Workly Mart',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SellerPortalPage()))),
-      if(isOwner)...[
+      if(isAdmin)...[
         _option(Icons.admin_panel_settings_outlined,'Admin moderation',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const FarmAdminPage()))),
+        _option(Icons.inventory_2_outlined,'Product Management',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminProductManagementPage()))),
+        _option(Icons.calculate_outlined,'Shared Cost Settings',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage()))),
         _option(Icons.account_balance_outlined,'Wallet Withdrawals',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerWalletWithdrawalsPage()))),
         _option(Icons.currency_rupee,'Return Refunds',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminCustomerRefundsPage()))),
         _option(Icons.cancel_schedule_send_outlined,'Order Cancellations',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminOrderCancellationsPage()))),
