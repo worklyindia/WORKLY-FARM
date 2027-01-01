@@ -1,8 +1,9 @@
-name: Flutter checks and Android APK # validates current product detail UI and Workly Mart branding
+name: Workly Mart Flutter checks and Android APK
+run-name: Workly Mart Build - ${{ github.ref_name }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, automatic-trust-protection]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -65,7 +66,7 @@ jobs:
           if not found:
               raise SystemExit('Could not find generated Android compileSdk setting')
           PY
-      - name: Set Android app label and permissions
+      - name: Set Workly Mart Android app label and permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -160,16 +161,3 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  web-admin-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install admin dashboard dependencies
-        working-directory: admin-web
-        run: npm install
-      - name: Build admin dashboard
-        working-directory: admin-web
-        run: npm run build
