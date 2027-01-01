@@ -221,9 +221,17 @@ class _RevosHomePageState extends State<RevosHomePage>{
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate((ctx, i) {
-          if(showHomeSkeleton&&list.isEmpty)return WorklyProductSkeleton(index:i);
+          final isSkeleton=showHomeSkeleton&&list.isEmpty;
+          if(isSkeleton)return AnimatedSwitcher(
+            duration:const Duration(milliseconds:200),
+            child:KeyedSubtree(key:ValueKey('home-skeleton-$i'),child:WorklyProductSkeleton(index:i)),
+          );
           final p = list[i];
-          return InkWell(
+          return AnimatedSwitcher(
+            duration:const Duration(milliseconds:200),
+            child:KeyedSubtree(
+              key:ValueKey('home-product-${p.id??p.name}'),
+              child:InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
             )),
@@ -272,7 +280,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
                 ),
               ]),
             ),
-          );
+          )),
+        ));
         }, childCount: showHomeSkeleton&&list.isEmpty?6:list.length),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
