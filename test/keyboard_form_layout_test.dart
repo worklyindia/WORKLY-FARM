@@ -44,12 +44,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.ensureVisible(find.byKey(const ValueKey('field-8')));
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('field-8')),
+        180,
+        scrollable: scrollable,
+      );
       await tester.tap(find.byKey(const ValueKey('field-8')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.ensureVisible(find.text('Save'));
+      await tester.scrollUntilVisible(
+        find.text('Save'),
+        180,
+        scrollable: scrollable,
+      );
       await tester.pumpAndSettle();
       expect(tester.getRect(find.text('Save')).bottom, lessThanOrEqualTo(size.height - 240));
       expect(tester.takeException(), isNull);
