@@ -139,7 +139,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             echo "Android release build attempt ${attempt}/4"
-            if flutter build apk --release \
+            if flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
               --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
               --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
               exit 0
