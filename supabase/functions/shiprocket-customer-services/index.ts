@@ -42,10 +42,6 @@ Deno.serve(async (req: Request) => {
     const { data: auth, error: authError } = await caller.auth.getUser();
     if (authError || !auth.user) return json({ error: "Invalid session" }, 401);
     const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const {data:limitRows,error:limitError}=await db.rpc("consume_api_rate_limit",{p_subject_id:auth.user.id,p_scope:"shiprocket-customer-services",p_limit:12,p_window_seconds:60});
-    if(limitError){console.error("rate limit check failed",limitError);return json({error:"Request protection temporarily unavailable. Please retry shortly."},503);}
-    const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
-    if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
     const body = await req.json();
     const action = clean(body.action);
     const token = await shiprocketToken();
@@ -140,66 +136,11 @@ Deno.serve(async (req: Request) => {
       const chosenReason = allowedReasons.find(x => x.toLowerCase() === reason.toLowerCase());
       if (!chosenReason) return json({ error: "Select a valid Shiprocket return reason." }, 422);
       const { data: order, error: orderError } = await db.from("orders")
-        .select("id,customer_id,status,subtotal,delivery_fee,delivery_address,payment_method,created_at")
+        .select("id,customer_id,status,delivery_address,payment_method,created_at")
         .eq("id", orderId).eq("customer_id", auth.user.id).maybeSingle();
       if (orderError) throw orderError;
       if (!order) return json({ error: "Order not found for this customer." }, 404);
       if (String(order.status).toLowerCase() !== "delivered") return json({ error: "Reverse pickup is available only after the order is delivered." }, 409);
-      const { data: deliveredShipments, error: deliveredLookupError } = await db.from("shiprocket_shipments")
-        .select("delivered_at").eq("order_id", orderId).not("delivered_at", "is", null)
-        .order("delivered_at", { ascending: false }).limit(1);
-      if (deliveredLookupError) throw deliveredLookupError;
-      const deliveredAt = deliveredShipments?.[0]?.delivered_at ? Date.parse(String(deliveredShipments[0].delivered_at)) : NaN;
-      if (!Number.isFinite(deliveredAt) || Date.now() > deliveredAt + 24 * 60 * 60 * 1000) {
-        return json({ error: "The 24-hour return window has expired or delivery time is not verified." }, 409);
-      }
-      const sellerFaultReasons = new Set([
-        "product damaged, but shipping box ok","both product and shipping box damaged",
-        "wrong item was sent","item defective or doesn't work","missing parts or accessories",
-        "inaccurate website description","item is damaged","received wrong item",
-        "parcel damaged on arrival","missing item or accessories","not as described",
-        "wrong item or wrong colour was sent","item defective, expired, spoilt or does not work",
-        "items or parts missing","status as delivered but order not received",
-        "product does not match description on website","defective or does not work",
-        "product damaged, but outer box ok","incorrect item delivered",
-        "product defective or doesn't work","product performance/quality is not up to my expectations",
-        "performance or quality not adequate","delivered late","item arrived too late",
-      ]);
-      const inferredReturnType = sellerFaultReasons.has(chosenReason.toLowerCase()) ? "seller_fault" : "customer_changed_mind";
-      const { data: priorReturn, error: priorReturnError } = await db.from("return_requests")
-        .select("id,status,return_type").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
-      if (priorReturnError) throw priorReturnError;
-      if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
-      const returnType = priorReturn?.return_type || inferredReturnType;
-      const { data: sharedCost, error: sharedCostError } = await db.from("shared_delivery_cost_settings")
-        .select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
-      const { data: refundSettings, error: refundSettingsError } = await db.from("refund_product_settings")
-        .select("is_enabled,refund_original_delivery_on_seller_fault,refund_original_delivery_on_customer_change_mind").eq("id",1).single();
-      if (sharedCostError || !sharedCost?.is_enabled || refundSettingsError || !refundSettings?.is_enabled) {
-        return json({ error: "Admin Refund / Shared Cost Settings Are Unavailable." }, 503);
-      }
-      if (Math.abs(Number(sharedCost.customer_percent)+Number(sharedCost.seller_percent)+Number(sharedCost.workly_mart_percent)-100)>0.001) {
-        return json({ error: "Admin Shared Cost Percentages Must Total Exactly 100%." }, 503);
-      }
-      const { data: priorReverseRows, error: priorReverseError } = await db.from("shiprocket_return_shipments")
-        .select("seller_id,reverse_charge").eq("order_id",orderId).not("reverse_charge","is",null);
-      if (priorReverseError) throw priorReverseError;
-      const existingReverseCharge = (priorReverseRows || [])
-        .filter((x:any)=>x.seller_id!==sellerId)
-        .reduce((sum:number,x:any)=>sum+Math.max(0,Number(x.reverse_charge)||0),0);
-      const refundOriginalDelivery = returnType === "seller_fault"
-        ? refundSettings.refund_original_delivery_on_seller_fault === true
-        : refundSettings.refund_original_delivery_on_customer_change_mind === true;
-      const refundPreview = {
-        product_amount: Number(order.subtotal || 0),
-        original_delivery_fee: Number(order.delivery_fee || 0),
-        existing_reverse_charge: Number(existingReverseCharge.toFixed(2)),
-        customer_percent: Number(sharedCost.customer_percent),
-        seller_percent: Number(sharedCost.seller_percent),
-        workly_mart_percent: Number(sharedCost.workly_mart_percent),
-        refund_original_delivery: refundOriginalDelivery,
-        return_type: returnType,
-      };
       const { data: existing, error: existingError } = await db.from("shiprocket_returns")
         .select("*").eq("order_id", orderId).eq("seller_id", sellerId).maybeSingle();
       if (existingError) throw existingError;
@@ -260,7 +201,7 @@ Deno.serve(async (req: Request) => {
         estimated_delivery: x.etd || null,
       })).filter((x: any) => x.courier_company_id && Number.isFinite(x.rate) && x.rate >= 0);
       if (!options.length) return json({ error: "No reverse-pickup courier is serviceable for this PIN-code route." }, 422);
-      if (!selectedCourierId) return json({ quote_required: true, return_type: returnType, refund_preview: refundPreview, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
+      if (!selectedCourierId) return json({ quote_required: true, return_couriers: options, message: "Select a courier and confirm its displayed return charge before booking pickup." });
       const selected = options.find((x: any) => x.courier_company_id === selectedCourierId);
       const confirmedRate = Number(body.confirmed_return_rate);
       if (!selected || !Number.isFinite(confirmedRate) || Number(confirmedRate.toFixed(2)) !== Number(selected.rate.toFixed(2))) {
@@ -268,11 +209,15 @@ Deno.serve(async (req: Request) => {
       }
       // Create or reuse the order-level return record so the final reverse-delivery
       // webhook can trigger the Razorpay refund automatically.
+      const { data: priorReturn, error: priorReturnError } = await db.from("return_requests")
+        .select("id,status").eq("order_id", orderId).eq("customer_id", auth.user.id).maybeSingle();
+      if (priorReturnError) throw priorReturnError;
+      if (priorReturn?.status === "refunded") return json({ error: "This order has already been refunded." }, 409);
       let returnRequestId = priorReturn?.id ?? null;
       if (!priorReturn) {
         const { data: insertedReturn, error: returnInsertError } = await db.from("return_requests").insert({
           order_id: orderId, customer_id: auth.user.id, reason: chosenReason,
-          description: "Reverse pickup booked through Delivery service.", return_type: returnType, status: "approved",
+          description: "Reverse pickup booked through Delivery service.", status: "approved",
         }).select("id").single();
         if (returnInsertError) throw returnInsertError;
         returnRequestId = insertedReturn.id;

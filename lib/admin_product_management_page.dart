@@ -1,6 +1,35 @@
 import 'package:flutter/material.dart';
+import 'workly_icon.dart';
+import 'workly_spacing.dart';
+import 'workly_image.dart';
+import 'workly_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'seller_portal.dart' as seller;
+import 'seller_portal.dart';
+import 'admin_shared_cost_settings.dart';
+
+class FarmAdminPage extends StatelessWidget {
+  const FarmAdminPage({super.key});
+  @override
+  Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Admin Moderation')),
+    body:ListView(padding:const EdgeInsets.all(WorklySpace.x4),children:[
+      Card(child:ListTile(
+        leading:const Icon(Icons.inventory_2_outlined),
+        title:const Text('Product Management'),
+        subtitle:const Text('Manage Seller Managed And Workly Mart Managed Products'),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminProductManagementPage())),
+      )),
+      Card(child:ListTile(
+        leading:const Icon(Icons.calculate_outlined),
+        title:const Text('Shared Cost Settings'),
+        subtitle:const Text('Manage Delivery Cost Allocation'),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const AdminSharedCostSettingsPage())),
+      )),
+    ]),
+  );
+}
 
 class AdminProductManagementPage extends StatefulWidget {
   const AdminProductManagementPage({super.key});
@@ -13,6 +42,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
   bool loading=true;
   String filter='all';
   String? error;
+  final Set<String> updatingModes={};
 
   Future<void> createProduct() async {
     try {
@@ -26,7 +56,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,selected),child:const Text('Continue'))],
       )));
       if(chosen==null||!mounted)return;
-      await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>seller.SellerProductEditorPage(adminManaged:true,sellerId:chosen)));
+      await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(adminManaged:true,sellerId:chosen)));
       await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could Not Start Product Creation: $e')));}
   }
@@ -46,18 +76,22 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
     if(mounted)setState(()=>loading=false);
   }
   Future<void> setMode(Map<String,dynamic> row,String mode)async{
+    final id=row['id'].toString();
+    if(updatingModes.contains(id))return;
+    setState(()=>updatingModes.add(id));
     try{
-      await db.from('products').update({'management_mode':mode}).eq('id',row['id']);
-      await load();
+      await db.from('products').update({'management_mode':mode}).eq('id',id);
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product Management Updated.')));
+      await load();
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Update Failed: $e')));}
+    finally{if(mounted)setState(()=>updatingModes.remove(id));}
   }
   @override Widget build(BuildContext context){
     final visible=rows.where((r)=>filter=='all'||r['management_mode']==filter).toList();
     return Scaffold(
-      appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:createProduct,icon:const Icon(Icons.add_box_outlined),tooltip:'Create Workly Mart Product'),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Could Not Load Products: $error'))):Column(children:[
-        Padding(padding:const EdgeInsets.all(12),child:DropdownButtonFormField<String>(
+      appBar:AppBar(title:const Text('Product Management'),actions:[IconButton(onPressed:createProduct,icon:const Icon(Icons.add_box_outlined),tooltip:'Create Workly Mart Product'),IconButton(onPressed:load,tooltip:'Refresh',icon:const WorklyIcon(Icons.refresh))]),
+      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(WorklySpace.x5),child:Text('Could Not Load Products: $error'))):Column(children:[
+        Padding(padding:const EdgeInsets.all(WorklySpace.x3),child:DropdownButtonFormField<String>(
           value:filter,decoration:const InputDecoration(labelText:'Management Filter',border:OutlineInputBorder()),
           items:const [DropdownMenuItem(value:'all',child:Text('All Products')),DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
           onChanged:(v)=>setState(()=>filter=v??'all'),
@@ -70,7 +104,7 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
             final mode=row['management_mode']=='workly_mart'?'workly_mart':'seller';
             return Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(children:[
-                if(images.isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(images.first.toString(),width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(width:58,height:58,child:Icon(Icons.image_not_supported)))),
+                if(images.isNotEmpty)SizedBox(width:58,child:WorklyNetworkImage(url:images.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${row['name']??'Product'} thumbnail',radius:WorklyRadius.control)),
                 const SizedBox(width:10),
                 Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                   Text(row['name']?.toString()??'Product',style:const TextStyle(fontWeight:FontWeight.w800)),
@@ -83,10 +117,10 @@ class _AdminProductManagementPageState extends State<AdminProductManagementPage>
               DropdownButtonFormField<String>(
                 value:mode,decoration:const InputDecoration(labelText:'Product Management',border:OutlineInputBorder(),isDense:true),
                 items:const [DropdownMenuItem(value:'seller',child:Text('Seller Managed')),DropdownMenuItem(value:'workly_mart',child:Text('Workly Mart Managed'))],
-                onChanged:(v){if(v!=null&&v!=mode)setMode(row,v);},
+                onChanged:updatingModes.contains(row['id'].toString())?null:(v){if(v!=null&&v!=mode)setMode(row,v);},
               ),
-              Align(alignment:Alignment.centerRight,child:TextButton.icon(
-                onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>seller.SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
+              Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+                onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SellerProductEditorPage(product:row,adminManaged:true))).then((_)=>load()),
                 icon:const Icon(Icons.edit_outlined),label:const Text('Edit Product'),
               )),
             ])));

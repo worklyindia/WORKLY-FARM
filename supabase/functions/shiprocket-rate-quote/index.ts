@@ -42,10 +42,6 @@ Deno.serve(async(req:Request)=>{
   if(!/^\d{6}$/.test(pin))return json({error:"Enter a valid 6-digit delivery PIN code."},422);
   if(!["cod","razorpay"].includes(payment))return json({error:"Unsupported payment method."},422);
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:limitRows,error:limitError}=await db.rpc("consume_api_rate_limit",{p_subject_id:who.user.id,p_scope:"shiprocket-rate-quote",p_limit:8,p_window_seconds:60});
-  if(limitError){console.error("rate limit check failed",limitError);return json({error:"Rate limit protection temporarily unavailable. Please retry shortly."},503);}
-  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
-  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many delivery quote requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
   const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
   if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
   const customerPercent=Number(costSettings.customer_percent),sellerPercent=Number(costSettings.seller_percent),worklyMartPercent=Number(costSettings.workly_mart_percent);

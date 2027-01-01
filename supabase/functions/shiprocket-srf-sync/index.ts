@@ -51,10 +51,6 @@ Deno.serve(async (req: Request) => {
     const adminDb = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: profile, error: profileError } = await adminDb.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
     if (profileError || profile?.role !== "admin") return json({ error: "Administrator access required." }, 403);
-    const {data:limitRows,error:limitError}=await db.rpc("consume_api_rate_limit",{p_subject_id:authData.user.id,p_scope:"shiprocket-srf-sync",p_limit:5,p_window_seconds:60});
-    if(limitError){console.error("rate limit check failed",limitError);return json({error:"Request protection temporarily unavailable. Please retry shortly."},503);}
-    const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
-    if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
 
     const token = await shiprocketToken();
     const call = async (path: string) => {

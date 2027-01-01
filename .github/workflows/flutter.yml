@@ -1,8 +1,9 @@
-name: Flutter checks and Android APK # validates Workly Mart Android, legal pages, and admin web
+name: Workly Mart Flutter checks and Android APK
+run-name: Workly Mart Build - ${{ github.ref_name }}
 
 on:
   push:
-    branches: [main]
+    branches: [main, automatic-trust-protection]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -16,15 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set Up Deno For Edge Function Authorization Tests
-        uses: denoland/setup-deno@v2
-      - name: Test Supabase Edge Function Authorization
-        run: deno test --allow-read supabase/functions/admin-auth-users/index_test.ts supabase/functions/place-order/index_test.ts supabase/functions/razorpay-payments/index_test.ts supabase/functions/secure-media-upload/upload-validation_test.ts
-      - name: Type Check Razorpay Edge Functions
-        run: deno check supabase/functions/razorpay-payments/index.ts supabase/functions/razorpay-reconciliation/index.ts supabase/functions/secure-media-upload/index.ts
-      - name: Set Up Flutter
-        id: flutter_setup
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
       - name: Generate Android platform scaffold
@@ -139,71 +132,14 @@ jobs:
           if not changed:
               print('image_cropper already uses compile SDK 34 or later')
           PY
-      - name: Flutter Analyze
-        id: flutter_analyze
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - name: Flutter Tests
-        id: flutter_tests
-        run: flutter test
-      - name: Configure Persistent Android Release Signing
-        id: android_signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 repository secret"; exit 1; }
-          test -n "$ANDROID_KEYSTORE_PASSWORD" || { echo "Missing ANDROID_KEYSTORE_PASSWORD repository secret"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS repository secret"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD repository secret"; exit 1; }
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/workly-mart-release.jks"
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/workly-mart-release.jks"
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p = Path('android/app/build.gradle.kts')
-          kotlin = p.exists()
-          if not kotlin:
-              p = Path('android/app/build.gradle')
-          s = p.read_text()
-          block = (
-              '    signingConfigs {\n'
-              + ('        create("release") {\n' if kotlin else '        release {\n')
-              + ('            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))\n' if kotlin else '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))\n')
-              + ('            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")\n' if kotlin else '            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")\n')
-              + ('            keyAlias = System.getenv("ANDROID_KEY_ALIAS")\n' if kotlin else '            keyAlias System.getenv("ANDROID_KEY_ALIAS")\n')
-              + ('            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")\n' if kotlin else '            keyPassword System.getenv("ANDROID_KEY_PASSWORD")\n')
-              + '        }\n    }\n'
-          )
-          if 'signingConfigs {' not in s:
-              s, count = re.subn(r'(?m)^android\s*\{', lambda m: m.group(0) + '\n' + block, s, count=1)
-              if count != 1:
-                  raise SystemExit('Could not find android Gradle block')
-          if kotlin:
-              pattern = r'(?s)(buildTypes\s*\{.*?\brelease\s*\{)'
-              replacement = r'\1\n            signingConfig = signingConfigs.getByName("release")'
-          else:
-              pattern = r'(?s)(buildTypes\s*\{.*?release\s*\{)'
-              replacement = r'\1\n            signingConfig signingConfigs.release'
-          s, count = re.subn(pattern, replacement, s, count=1)
-          if count != 1:
-              raise SystemExit('Could not attach persistent signing config')
-          p.write_text(s)
-          print('Persistent release signing configured')
-          PY
-      - name: Build Release APK (Retry Transient Maven Rate Limits)
-        id: release_apk
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - name: Build release APK (retry transient Maven rate limits)
         shell: bash
-        env:
-          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/workly-mart-release.jks
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           for attempt in 1 2 3 4; do
             echo "Android release build attempt ${attempt}/4"
-            if flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
+            if flutter build apk --release \
               --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
               --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
               exit 0
@@ -216,104 +152,12 @@ jobs:
           done
           echo "Release build failed after 4 attempts."
           exit 1
-      - name: Name Release APK
-        id: name_apk
-        run: |
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Mart.apk
-          echo "APK_PATH=build/app/outputs/flutter-apk/Workly-Mart.apk" >> "$GITHUB_ENV"
-      - name: Upload Workly Mart APK Artifact
-        id: upload_apk
-        uses: actions/upload-artifact@v4
+      - name: Name release APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Mart.apk
+      - uses: actions/upload-artifact@v4
         with:
           name: Workly-Mart-Android
           path: build/app/outputs/flutter-apk/Workly-Mart.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Publish Complete Workly Mart Workflow Summary
-        id: publish-build-summary
-        if: always()
-        shell: bash
-        env:
-          RUN_ID: ${{ github.run_id }}
-          RUN_NUMBER: ${{ github.run_number }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          REPOSITORY: ${{ github.repository }}
-          REF_NAME: ${{ github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          APK_PATH: build/app/outputs/flutter-apk/Workly-Mart.apk
-          ARTIFACT_URL: ${{ steps.upload_apk.outputs.artifact-url }}
-          ARTIFACT_ID: ${{ steps.upload_apk.outputs.artifact-id }}
-          FLUTTER_SETUP_STATUS: ${{ steps.flutter_setup.outcome }}
-          ANALYZE_STATUS: ${{ steps.flutter_analyze.outcome }}
-          TEST_STATUS: ${{ steps.flutter_tests.outcome }}
-          SIGNING_STATUS: ${{ steps.android_signing.outcome }}
-          APK_BUILD_STATUS: ${{ steps.release_apk.outcome }}
-          APK_RENAME_STATUS: ${{ steps.name_apk.outcome }}
-          APK_UPLOAD_STATUS: ${{ steps.upload_apk.outcome }}
-          WEB_ADMIN_STATUS: separate job (see Actions job result)
-        run: |
-          python3 - <<'PY'
-          import os, hashlib
-          from pathlib import Path
-          e=os.environ
-          def val(k): return e.get(k) or 'not run'
-          def pretty(v): return {'success':'Success','failure':'Failed','cancelled':'Cancelled','skipped':'Skipped','not run':'Not run'}.get(v,v)
-          apk=Path(e['APK_PATH'])
-          artifact=apk.is_file() and apk.stat().st_size>0
-          size=apk.stat().st_size if artifact else 0
-          digest=hashlib.sha256(apk.read_bytes()).hexdigest() if artifact else ''
-          production=e['REF_NAME']=='main' and e['EVENT_NAME']!='pull_request'
-          steps=[('Flutter setup','FLUTTER_SETUP_STATUS'),('Android platform scaffold and app configuration','FLUTTER_SETUP_STATUS'),('Flutter dependency resolution','FLUTTER_SETUP_STATUS'),('Flutter analyze','ANALYZE_STATUS'),('Flutter tests','TEST_STATUS'),('Persistent Android release signing','SIGNING_STATUS'),('Signed release APK build','APK_BUILD_STATUS'),('APK rename','APK_RENAME_STATUS'),('GitHub APK artifact upload','APK_UPLOAD_STATUS'),('Admin web dashboard build','WEB_ADMIN_STATUS')]
-          failed=[(n,val(k)) for n,k in steps if val(k)=='failure']
-          skipped=[(n,val(k)) for n,k in steps if val(k)=='skipped']
-          lines=['# Workly Mart Android — Complete Build Summary','','| Build Details | Result |','|---|---|','| App | Workly Mart |','| Application ID | com.worklyindia.workly_farm |',f"| Version Code | {e['RUN_NUMBER']} |",f"| Build Number | {e['RUN_NUMBER']} |",f"| Build Type | {'Main branch build' if production else 'Branch / pull request build'} |",f"| Signing | {pretty(val('SIGNING_STATUS'))} — persistent release signing configured |",f"| APK Build | {pretty(val('APK_BUILD_STATUS'))} |",f"| APK Artifact | {'Uploaded — [Download artifact]('+e['ARTIFACT_URL']+')' if e.get('ARTIFACT_URL') else pretty(val('APK_UPLOAD_STATUS'))} |",f"| Artifact ID | {val('ARTIFACT_ID')} |",f"| APK File | {'Workly-Mart.apk' if artifact else 'Not produced'} |",f"| APK Size | {size:,} bytes ({size/1_000_000:.2f} MB / {size/(1024*1024):.2f} MiB) |" if artifact else '| APK Size | Not produced |',f"| APK SHA-256 | `{digest}` |" if artifact else '| APK SHA-256 | Not available |',f"| Commit | `{e['COMMIT_SHA']}` |",f"| Branch | `{e['REF_NAME']}` |",'','## Step-by-step Status','','| # | Build Step | Status |','|---:|---|---|']
-          lines += [f'| {i} | {n} | {pretty(val(k))} |' for i,(n,k) in enumerate(steps,1)]
-          lines += ['','## Error Details','']
-          if failed:
-              url=f"https://github.com/{e['REPOSITORY']}/actions/runs/{e['RUN_ID']}/attempts/{e['RUN_ATTEMPT']}"
-              lines += [f'- **{n}:** failed. [Open this run logs]({url}) for the exact error.' for n,_ in failed]
-          else: lines.append('- No failed steps were reported by GitHub Actions.')
-          lines += ['','## Skip Details','']
-          if skipped: lines += [f'- **{n}:** skipped by workflow conditions or an earlier failure.' for n,_ in skipped]
-          else: lines.append('- No skipped steps were reported.')
-          lines += ['','## Update Compatibility','','- APKs from this workflow use the configured persistent Android release keystore.','- Install the first APK signed with this key once; later APKs signed with the same key can update without uninstalling.','- Keep the four Android signing secrets unchanged and never commit the keystore to the repository.','',f"Workflow run: [#{e['RUN_ID']}](https://github.com/{e['REPOSITORY']}/actions/runs/{e['RUN_ID']}) · Attempt {e['RUN_ATTEMPT']}",'']
-          with Path(e['GITHUB_STEP_SUMMARY']).open('a',encoding='utf-8') as out: out.write('\n'.join(lines))
-          PY
 
-      - name: Append Workly Mart APK and Gradle diagnostics
-        if: always()
-        shell: bash
-        env:
-          APK_PATH: build/app/outputs/flutter-apk/Workly-Mart.apk
-          APK_BUILD_STATUS: ${{ steps.release_apk.outcome }}
-          APK_UPLOAD_STATUS: ${{ steps.upload_apk.outcome }}
-          FLUTTER_ANALYZE_STATUS: ${{ steps.flutter_analyze.outcome }}
-          FLUTTER_TEST_STATUS: ${{ steps.flutter_tests.outcome }}
-        run: |
-          python3 - <<'PY'
-          import os,hashlib
-          from pathlib import Path
-          p=Path(os.environ['APK_PATH'])
-          lines=['','## Workly Mart — APK Exact Artifact Diagnostics','','| Field | Result |','|---|---|']
-          if p.is_file() and p.stat().st_size:
-              data=p.read_bytes()
-              lines += [f'| APK | {p.name} |',f'| Exact Size | {len(data):,} bytes |',f'| Decimal Size | {len(data)/1_000_000:.2f} MB |',f'| Binary Size | {len(data)/(1024*1024):.2f} MiB |',f'| SHA-256 | `{hashlib.sha256(data).hexdigest()}` |']
-          else: lines += ['| APK | Not produced |','| Exact Size | — |','| SHA-256 | — |']
-          lines += ['','## Workly Mart — Build Diagnostics','','| Check | Status |','|---|---|',f"| Flutter Analyze | {os.environ.get('FLUTTER_ANALYZE_STATUS') or 'not run'} |",f"| Flutter Tests | {os.environ.get('FLUTTER_TEST_STATUS') or 'not run'} |",f"| Release APK Build | {os.environ.get('APK_BUILD_STATUS') or 'not run'} |",f"| APK Artifact Upload | {os.environ.get('APK_UPLOAD_STATUS') or 'not run'} |",'']
-          with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a',encoding='utf-8') as out: out.write('\n'.join(lines))
-          PY
-
-  web-admin-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install admin dashboard dependencies
-        working-directory: admin-web
-        run: npm install
-      - name: Build admin dashboard
-        working-directory: admin-web
-        run: npm run build

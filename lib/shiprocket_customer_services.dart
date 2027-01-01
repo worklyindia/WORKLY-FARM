@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ShiprocketReversePickupButton extends StatefulWidget {
@@ -30,7 +31,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
   Future<void> start() async {
     String reason = 'Changed my mind';
     final chosen = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx,setDialogState) => AlertDialog(
-      title: const Text('Request Refund & Product Return'),
+      title: const Text('Request Product Return'),
       content: DropdownButtonFormField<String>(
         value: reason, isExpanded: true, decoration: const InputDecoration(labelText: 'Return Reason'),
         items: reasons.map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),
@@ -38,7 +39,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       ),
       actions: [
         TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check Pickup Options')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,reason),child:const Text('Check pickup options')),
       ],
     )));
     if (chosen == null) return;
@@ -49,52 +50,26 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       final options = (quote['return_couriers'] as List? ?? []).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList();
       if (quote['quote_required'] == true) {
         if (options.isEmpty) throw Exception('No reverse-pickup courier is available.');
-        final preview = quote['refund_preview'] is Map
-            ? Map<String,dynamic>.from(quote['refund_preview'] as Map)
-            : throw Exception('Refund Preview Is Unavailable. Refresh The Courier Quote.');
-        final productPrice = (preview['product_amount'] as num?)?.toDouble() ?? 0;
-        final originalDelivery = (preview['original_delivery_fee'] as num?)?.toDouble() ?? 0;
-        final existingReverseCharge = (preview['existing_reverse_charge'] as num?)?.toDouble() ?? 0;
-        final customerPct = (preview['customer_percent'] as num?)?.toDouble() ?? 0;
-        final sellerPct = (preview['seller_percent'] as num?)?.toDouble() ?? 0;
-        final worklyPct = (preview['workly_mart_percent'] as num?)?.toDouble() ?? 0;
-        final refundOriginalDelivery = preview['refund_original_delivery'] == true;
-        String money(num value) => '₹'+value.toStringAsFixed(2);
         String selectedId = options.first['courier_company_id'].toString();
         final selected = await showDialog<Map<String,dynamic>>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx,setDialogState) {
           final current = options.firstWhere((x)=>x['courier_company_id'].toString()==selectedId);
-          final reverseTotal = existingReverseCharge + (current['rate'] as num).toDouble();
-          final customerShare = (reverseTotal*customerPct/100*100).roundToDouble()/100;
-          final sellerShare = (reverseTotal*sellerPct/100*100).roundToDouble()/100;
-          final worklyShare = (reverseTotal*worklyPct/100*100).roundToDouble()/100;
-          final deliveryRefund = refundOriginalDelivery ? originalDelivery : 0.0;
-          final customerRefund = (productPrice+deliveryRefund-customerShare).clamp(0,double.infinity).toDouble();
           return AlertDialog(
-            title: const Text('Refund & Reverse Pickup Charges'),
+            title: const Text('Reverse Pickup Charges'),
             content: SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Text('Select A Courier. Customer Refund Is Calculated Using Admin Shared Cost Settings And Confirmed Reverse Courier Charges.'),
+              const Text('Choose a courier. Return pickup charges are separate from the original delivery.'),
               const SizedBox(height:12),
               DropdownButtonFormField<String>(
                 value:selectedId,isExpanded:true,decoration:const InputDecoration(labelText:'Courier'),
                 items:options.map((x)=>DropdownMenuItem(value:x['courier_company_id'].toString(),
-                  child:Text(x['courier_name'].toString()+' • '+money(x['rate'] as num),overflow:TextOverflow.ellipsis))).toList(),
+                  child:Text(x['courier_name'].toString()+' • ₹'+(x['rate'] as num).toStringAsFixed(2),overflow:TextOverflow.ellipsis))).toList(),
                 onChanged:(v)=>setDialogState(()=>selectedId=v??selectedId),
               ),
-              const SizedBox(height:14),
-              Text('Product Price: '+money(productPrice)),
-              Text('Reverse Delivery Charge: '+money(reverseTotal)),
-              Text('Customer Share ('+customerPct.toStringAsFixed(0)+'%): − '+money(customerShare)),
-              Text('Seller Share ('+sellerPct.toStringAsFixed(0)+'%): '+money(sellerShare)),
-              Text('Workly Mart Share ('+worklyPct.toStringAsFixed(0)+'%): '+money(worklyShare)),
-              if(deliveryRefund>0)Text('Original Delivery Refund: + '+money(deliveryRefund)),
-              const Divider(height:22),
-              Text('Estimated Customer Refund: '+money(customerRefund),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16)),
-              const SizedBox(height:8),
-              const Text('Final Razorpay Refund Is Sent Only After Reverse Courier Pickup Is Confirmed. For Multiple Sellers, The Estimate Updates As Each Courier Is Selected.',style:TextStyle(fontSize:12)),
+              const SizedBox(height:12),
+              Text('Return Pickup Charge: ₹'+(current['rate'] as num).toStringAsFixed(2),style:const TextStyle(fontWeight:FontWeight.w900)),
             ])),
             actions:[
               TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm Charge & Book')),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,current),child:const Text('Confirm charge and book pickup')),
             ],
           );
         }));
@@ -104,7 +79,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       } else if (quote['return'] is Map) {
         created = Map<String,dynamic>.from(quote['return'] as Map);
       }
-      if (mounted) { setState(()=>error=null); note('Reverse Pickup Created. Refund Will Be Processed After Courier Pickup. AWB: '+(created?['awb_code']?.toString() ?? 'Pending')); }
+      if (mounted) { setState(()=>error=null); note('Reverse Pickup Created. AWB: '+(created?['awb_code']?.toString() ?? 'Pending')); }
     } catch (e) {
       if (mounted) setState(()=>error=e.toString());
       note('Return Request Failed: '+e.toString());
@@ -124,7 +99,7 @@ class _ShiprocketReversePickupButtonState extends State<ShiprocketReversePickupB
       OutlinedButton.icon(
         onPressed:loading?null:start,
         icon:loading?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.assignment_return_outlined),
-        label:Text(loading?'Checking Pickup...':'Request Refund • '+widget.sellerName),
+        label:Text(loading?'Checking Pickup...':'Request Return • '+widget.sellerName),
       ),
       if(error!=null)Text(error!,style:TextStyle(color:Theme.of(context).colorScheme.error,fontSize:12)),
     ]);

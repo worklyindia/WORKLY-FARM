@@ -11,10 +11,6 @@ Deno.serve(async(req:Request)=>{
   const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:profile,error:profileError}=await db.from("profiles").select("role").eq("id",auth.user.id).maybeSingle();
   if(profileError)throw profileError;if(profile?.role!=="admin")return json({error:"Admin access required"},403);
-  const {data:limitRows,error:limitError}=await db.rpc("consume_api_rate_limit",{p_subject_id:auth.user.id,p_scope:"shiprocket-webhook-retry",p_limit:5,p_window_seconds:60});
-  if(limitError){console.error("rate limit check failed",limitError);return json({error:"Request protection temporarily unavailable. Please retry shortly."},503);}
-  const limitRow=Array.isArray(limitRows)?limitRows[0]:limitRows;
-  if(!limitRow?.allowed)return new Response(JSON.stringify({error:"Too many requests. Please wait before trying again.",retry_after_seconds:limitRow?.retry_after_seconds??60}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":String(limitRow?.retry_after_seconds??60)}});
   const body=await req.json(),eventId=String(body.event_id||"").trim();if(!eventId)return json({error:"event_id is required"},422);
   const {data:event,error:eventError}=await db.from("shiprocket_webhook_events").select("id,event_status,payload,retry_count").eq("id",eventId).maybeSingle();
   if(eventError)throw eventError;if(!event)return json({error:"Webhook event not found"},404);

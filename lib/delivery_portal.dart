@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'workly_icon.dart';
+import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
-import 'secure_media_upload.dart';
+import 'image_metadata_stripper.dart';
 import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'workly_theme.dart';
 
 class DeliveryPartnerPage extends StatefulWidget {
   const DeliveryPartnerPage({super.key});
@@ -52,6 +55,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   }
 
   Future<void> apply() async {
+    if(saving)return;
     if (name.text.trim().isEmpty || !RegExp(r'^[6-9][0-9]{9}$').hasMatch(phone.text.trim())) {
       note('Enter your full name and valid 10-digit mobile number.'); return;
     }
@@ -102,7 +106,10 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   }
 
   Future<void> captureDeliveryProof(Map<String, dynamic> job) async {
-    final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82);
+    if(saving)return;
+    setState(()=>saving=true);
+    try {
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82, requestFullMetadata: false);
     if (photo == null) return;
     final recipient = TextEditingController();
     final noteController = TextEditingController();
@@ -115,7 +122,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
           TextField(controller: recipient, decoration: const InputDecoration(labelText: 'Recipient full name')),
           TextField(controller: noteController, decoration: const InputDecoration(labelText: 'Delivery note (optional)')),
           const SizedBox(height: 12),
-          const Align(alignment: Alignment.centerLeft, child: Text('Recipient signature')),
+          const Align(alignment: AlignmentDirectional.centerStart, child: Text('Recipient signature')),
           Container(height: 150, decoration: BoxDecoration(border: Border.all(color: Colors.black26), borderRadius: BorderRadius.circular(8)),
             child: Signature(controller: signature, backgroundColor: Colors.white)),
           TextButton(onPressed: signature.clear, child: const Text('Clear signature')),
@@ -130,11 +137,13 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       final signatureBytes = await signature.toPngBytes();
       if (signatureBytes == null) { note('Could not capture signature.'); return; }
       final assignmentId = job['id'].toString();
-      final photoUpload = await SecureMediaUpload.uploadXFile(photo, purpose: 'delivery-proof', assignmentId: assignmentId);
-      final signatureUpload = await SecureMediaUpload.uploadBytes(signatureBytes, purpose: 'delivery-proof', assignmentId: assignmentId);
-      final photoPath = photoUpload['path']?.toString();
-      final signaturePath = signatureUpload['path']?.toString();
-      if (photoPath == null || signaturePath == null) throw Exception('Secure proof upload did not return saved file paths.');
+      final cleanPhoto = sanitizeImageForUpload(await photo.readAsBytes(), quality: 82);
+      final photoPath = '$assignmentId/delivery-${DateTime.now().millisecondsSinceEpoch}.${cleanPhoto.extension}';
+      final signaturePath = '$assignmentId/signature-${DateTime.now().millisecondsSinceEpoch}.png';
+      await db.storage.from('delivery-proofs').uploadBinary(photoPath, cleanPhoto.bytes,
+        fileOptions: FileOptions(contentType: cleanPhoto.contentType));
+      await db.storage.from('delivery-proofs').uploadBinary(signaturePath, signatureBytes,
+        fileOptions: const FileOptions(contentType: 'image/png'));
       await db.from('delivery_proofs').insert({
         'assignment_id': assignmentId, 'order_id': job['order_id'],
         'partner_id': profile!['id'], 'recipient_name': recipient.text.trim(),
@@ -145,9 +154,11 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       await load();
     } catch (e) { note('Proof upload failed: $e'); }
     finally { recipient.dispose(); noteController.dispose(); signature.dispose(); }
+    } finally { if(mounted)setState(()=>saving=false); }
   }
 
   Future<void> updateJob(String id, String status) async {
+    if(saving)return;
     setState(() => saving = true);
     try {
       await db.rpc('update_delivery_assignment', params: {
@@ -164,8 +175,8 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
   Widget build(BuildContext context) {
     if (db.auth.currentUser == null) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: Text('Sign in first to apply.')));
     if (loading) return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: const Center(child: CircularProgressIndicator()));
-    if (profile == null) return Scaffold(appBar: AppBar(title: const Text('Join as delivery partner')), body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('Deliver with Workly Farm', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+    if (profile == null) return Scaffold(appBar: AppBar(title: const Text('Join as delivery partner')), body: ListView(padding: const EdgeInsets.all(WorklySpace.x4), keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+      const Text('Deliver with Workly Mart', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
       const Text('Submit your details. Admin approval is required before you can receive orders.'),
       const SizedBox(height: 16),
       TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name', border: OutlineInputBorder())),
@@ -183,8 +194,8 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       FilledButton(onPressed: saving ? null : apply, child: Text(saving ? 'Submitting...' : 'Submit application')),
     ]));
     if (profile!['verification_status'] != 'approved') return Scaffold(appBar: AppBar(title: const Text('Delivery Partner')), body: Center(child: Padding(
-      padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.hourglass_top, size: 52, color: Colors.orange),
+      padding: const EdgeInsets.all(WorklySpace.x6), child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.hourglass_top, size: 52, color: Theme.of(context).colorScheme.tertiary),
         const SizedBox(height: 12),
         Text(profile!['verification_status'] == 'rejected' ? 'Application rejected' : 'Approval pending', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
@@ -192,8 +203,8 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
         OutlinedButton.icon(onPressed: load, icon: const Icon(Icons.refresh), label: const Text('Refresh status')),
       ]),
     )));
-    return Scaffold(appBar: AppBar(title: const Text('Delivery Partner'), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+    return Scaffold(appBar: AppBar(title: const Text('Delivery Partner'), actions: [IconButton(onPressed: load, tooltip: 'Refresh', icon: const WorklyIcon(Icons.refresh))]),
+      body: RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.delivery_dining)), title: Text(profile!['full_name'].toString()), subtitle: Text('Approved • ${profile!['service_area'] ?? 'Service area not set'}'))),
         const SizedBox(height: 14),
         const Text('My deliveries', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
@@ -228,7 +239,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
               ),
             ]),
             if (status == 'assigned' || status == 'picked_up' || status == 'out_for_delivery')
-              Align(alignment: Alignment.centerRight, child: TextButton.icon(
+              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
                 onPressed: () => toggleTracking(job),
                 icon: Icon(trackingAssignmentId == job['id'].toString() ? Icons.location_off : Icons.my_location),
                 label: Text(trackingAssignmentId == job['id'].toString() ? 'Stop live tracking' : 'Start live tracking'),
@@ -294,15 +305,15 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
     if (loading) return widget.embedded
         ? const SizedBox(height:180,child:Center(child:CircularProgressIndicator()))
         : Scaffold(appBar: AppBar(title: const Text('Dispatch management')), body: const Center(child: CircularProgressIndicator()));
-    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+    final content = RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(WorklySpace.x4), children: [
         const Text('Delivery partner applications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
         if (pending.isEmpty) const ListTile(title: Text('No pending applications')),
         ...pending.map((p) => Card(child: ListTile(
           title: Text(p['full_name'].toString()),
           subtitle: Text('${p['phone']} • ${p['vehicle_type']} • ${p['service_area'] ?? ''}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'approved'), icon: const Icon(Icons.check_circle, color: Colors.green)),
-            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'rejected'), icon: const Icon(Icons.cancel, color: Colors.red)),
+            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'approved'), icon: Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary)),
+            IconButton(onPressed: saving ? null : () => review(p['id'].toString(), 'rejected'), icon: Icon(Icons.cancel, color: Theme.of(context).colorScheme.error)),
           ]),
         ))),
         const SizedBox(height: 20),
@@ -320,7 +331,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
               if (partner['full_name'] == ((assigned['delivery_partner_profiles'] as Map?)?['full_name'])) { assignedPartnerId = partner['id'].toString(); break; }
             }
           }
-          return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          return Card(child: Padding(padding: const EdgeInsets.all(WorklySpace.x3), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Order #${id.substring(0, 8)} • ₹${o['subtotal']}', style: const TextStyle(fontWeight: FontWeight.w900)),
             Text('${address['name'] ?? 'Customer'} • ${address['district'] ?? ''}, ${address['state'] ?? ''}'),
             if (assigned != null) Text('Current: ${(assigned['delivery_partner_profiles'] as Map?)?['full_name'] ?? 'Partner'} • ${assigned['status']}'),
@@ -331,7 +342,7 @@ class _FarmDispatchAdminPageState extends State<FarmDispatchAdminPage> {
               items: partners.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['full_name'].toString()))).toList(),
               onChanged: (v) => setState(() { if (v != null) selected[id] = v; }),
             ),
-            Align(alignment: Alignment.centerRight, child: FilledButton.tonal(onPressed: saving || partners.isEmpty ? null : () => assign(id), child: const Text('Save assignment'))),
+            Align(alignment: AlignmentDirectional.centerEnd, child: FilledButton.tonal(onPressed: saving || partners.isEmpty ? null : () => assign(id), child: const Text('Save assignment'))),
           ])));
         }),
         const SizedBox(height: 20),

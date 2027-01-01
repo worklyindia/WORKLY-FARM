@@ -59,35 +59,21 @@ Deno.serve(async (req: Request) => {
     if (authError || !authData.user) return json({ error: "Invalid session" }, 401);
 
     const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: limitRows, error: limitError } = await db.rpc("consume_api_rate_limit", { p_subject_id: authData.user.id, p_scope: "shiprocket-api", p_limit: 20, p_window_seconds: 60 });
-    if (limitError) { console.error("rate limit check failed", limitError); return json({ error: "Rate limit protection temporarily unavailable. Please retry shortly." }, 503); }
-    const limitRow = Array.isArray(limitRows) ? limitRows[0] : limitRows;
-    if (!limitRow?.allowed) return new Response(JSON.stringify({ error: "Too many delivery requests. Please wait before trying again.", retry_after_seconds: limitRow?.retry_after_seconds ?? 60 }), { status: 429, headers: { ...cors, "Content-Type": "application/json", "Retry-After": String(limitRow?.retry_after_seconds ?? 60) } });
     const { data: profile } = await db.from("profiles").select("role").eq("id", authData.user.id).maybeSingle();
     const isAdmin = profile?.role === "admin";
     const isSeller = profile?.role === "seller";
     const isCustomer = !isAdmin && !isSeller;
+    const {data:costSettings,error:costSettingsError}=await db.from("shared_delivery_cost_settings").select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id",1).single();
+    if(costSettingsError||!costSettings)throw new Error("Shared delivery cost settings are unavailable.");
+    const configuredCustomerPercent=Number(costSettings.customer_percent),configuredSellerPercent=Number(costSettings.seller_percent),configuredWorklyMartPercent=Number(costSettings.workly_mart_percent);
+    if(![configuredCustomerPercent,configuredSellerPercent,configuredWorklyMartPercent].every(Number.isFinite)||Math.abs(configuredCustomerPercent+configuredSellerPercent+configuredWorklyMartPercent-100)>0.001)throw new Error("Shared delivery cost percentages must total exactly 100%.");
     const body = await req.json();
     const action = String(body.action || "");
     const orderId = String(body.order_id || "");
     const requestedSellerId = String(body.seller_id || "");
-    let configuredCustomerPercent = 0, configuredSellerPercent = 0, configuredWorklyMartPercent = 0;
-    if (action !== "cancel_order" && action !== "wallet_balance") {
-      const { data: costSettings, error: costSettingsError } = await db.from("shared_delivery_cost_settings")
-        .select("customer_percent,seller_percent,workly_mart_percent,is_enabled").eq("id", 1).single();
-      if (costSettingsError || !costSettings) throw new Error("Shared delivery cost settings are unavailable.");
-      configuredCustomerPercent = Number(costSettings.customer_percent);
-      configuredSellerPercent = Number(costSettings.seller_percent);
-      configuredWorklyMartPercent = Number(costSettings.workly_mart_percent);
-      if (![configuredCustomerPercent, configuredSellerPercent, configuredWorklyMartPercent].every(Number.isFinite)
-        || Math.abs(configuredCustomerPercent + configuredSellerPercent + configuredWorklyMartPercent - 100) > 0.001) {
-        throw new Error("Shared delivery cost percentages must total exactly 100%.");
-      }
-    }
-    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance", "cancel_order"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
+    if (!["create_shipment", "refresh_tracking", "request_pickup", "wallet_balance"].includes(action) || (action !== "wallet_balance" && !orderId)) return json({ error: "Unsupported action or missing order_id" }, 400);
     if (action === "wallet_balance" && !isAdmin) return json({ error: "Admin access required" }, 403);
-    if (isCustomer && !["create_shipment", "cancel_order"].includes(action)) return json({ error: "Customer access is limited to their own order delivery actions." }, 403);
-    if (action === "cancel_order" && !isCustomer && !isAdmin) return json({ error: "Only the customer or an admin can cancel this order." }, 403);
+    if (isCustomer && action !== "create_shipment") return json({ error: "Customer access is limited to automatic shipment creation for their own paid/COD order." }, 403);
 
     let authorizedSellerId = "";
     if (isSeller) {
@@ -97,9 +83,12 @@ Deno.serve(async (req: Request) => {
       const { data: ownedItem } = await db.from("order_items").select("id").eq("order_id", orderId).eq("seller_id", authorizedSellerId).limit(1).maybeSingle();
       if (!ownedItem) return json({ error: "This order does not belong to your store" }, 403);
     }
-    let token: string | null = null;
+    if (!Deno.env.get("SHIPROCKET_API_EMAIL") || !Deno.env.get("SHIPROCKET_API_PASSWORD")) {
+      return json({ connected: false, code: "SHIPROCKET_NOT_CONFIGURED", error: "Add Shiprocket API credentials in Supabase Edge Function Secrets." }, 409);
+    }
+
+    const token = await getToken();
     const call = async (path: string, method = "GET", payload?: unknown) => {
-      if (!token) token = await getToken();
       const response = await fetch(base + path, {
         method,
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -182,58 +171,11 @@ Deno.serve(async (req: Request) => {
       .select("id,customer_id,subtotal,delivery_fee,delivery_quote,delivery_address,payment_method,payment_status,status,created_at")
       .eq("id", orderId).maybeSingle();
     if (orderError || !order) return json({ error: "Order not found" }, 404);
-    if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
-    if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
-    if (action === "cancel_order") {
-      if (isSeller) return json({ error: "Sellers cannot cancel customer orders through this action." }, 403);
-      if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only cancel your own order." }, 403);
-      if (!["pending", "confirmed"].includes(String(order.status || "").toLowerCase())) return json({ error: "This order is no longer cancellable." }, 409);
-      const { data: priorCancellation, error: priorCancellationError } = await db
-        .from("customer_order_cancellation_requests").select("id").eq("order_id", orderId).limit(1).maybeSingle();
-      if (priorCancellationError) return json({ error: "Could not verify the existing cancellation request." }, 500);
-      if (priorCancellation) return json({ error: "A cancellation request already exists for this order." }, 409);
-      const { data: cancellationShipments, error: cancellationLookupError } = await db
-        .from("shiprocket_shipments").select("id,shipment_id,shiprocket_order_id,awb_code,current_status,pickup_status,raw_tracking")
-        .eq("order_id", orderId);
-      if (cancellationLookupError) return json({ error: "Could not verify Shiprocket shipment state." }, 500);
-      const rows = cancellationShipments || [];
-      const handedOver = rows.some((s: any) => {
-        const status = String(s.current_status || "").toLowerCase().replaceAll("_", " ").replaceAll("-", " ");
-        return /picked\s*up|out for pickup|in transit|out for delivery|delivered|shipment collected/.test(status)
-          || ["picked_up", "completed"].includes(String(s.pickup_status || "").toLowerCase());
-      });
-      if (handedOver) return json({ error: "The parcel has been handed to the courier. Customer cancellation is no longer available." }, 409);
-      if (rows.length > 0) {
-        const awbs = [...new Set(rows.map((s: any) => String(s.awb_code || "").trim()).filter(Boolean))];
-        const shiprocketOrderIds = [...new Set(rows.map((s: any) => Number(s.shiprocket_order_id)).filter((v: number) => Number.isSafeInteger(v) && v > 0))];
-        if (shiprocketOrderIds.length) {
-          const cancelled = await call("/orders/cancel", "POST", { ids: shiprocketOrderIds });
-          if (Number(cancelled?.status_code) >= 400 || Number(cancelled?.status) === 400) {
-            throw new Error(cancelled?.message || "Shiprocket could not cancel the order.");
-          }
-        } else if (awbs.length) {
-          const cancelled = await call("/orders/cancel/shipment/awbs", "POST", { awbs });
-          if (Number(cancelled?.status_code) >= 400 || Number(cancelled?.status) === 400) {
-            throw new Error(cancelled?.error_msg || cancelled?.message || "Shiprocket could not cancel the AWB shipment.");
-          }
-        }
-        const now = new Date().toISOString();
-        for (const shipment of rows) {
-          const previousRaw = shipment.raw_tracking && typeof shipment.raw_tracking === "object" ? shipment.raw_tracking : {};
-          const { error: updateError } = await db.from("shiprocket_shipments").update({
-            current_status: "CANCELLATION REQUESTED",
-            raw_tracking: { ...previousRaw, cancellation: { requested_at: now, source: "customer_order_cancellation" } },
-            updated_at: now,
-          }).eq("id", shipment.id);
-          if (updateError) throw new Error("Shiprocket cancellation was sent, but local shipment status could not be updated. Refresh tracking before retrying.");
-        }
-      }
-      return json({ connected: true, cancelled: true, shiprocket_orders: rows.length, message: rows.length ? "Shiprocket cancellation requested. Courier confirmation may take time." : "No Shiprocket shipment existed; order can be cancelled." });
-    }
     const orderSplit=order.delivery_quote?.delivery_cost_split||{customer_percent:configuredCustomerPercent,seller_percent:configuredSellerPercent,workly_mart_percent:configuredWorklyMartPercent};
     const customerPercent=Number(orderSplit.customer_percent),sellerPercent=Number(orderSplit.seller_percent),worklyMartPercent=Number(orderSplit.workly_mart_percent);
     if(![customerPercent,sellerPercent,worklyMartPercent].every(Number.isFinite)||Math.abs(customerPercent+sellerPercent+worklyMartPercent-100)>0.001)throw new Error("This order has an invalid saved delivery cost split.");
-
+    if (isCustomer && order.customer_id !== authData.user.id) return json({ error: "You can only create delivery for your own order." }, 403);
+    if (isCustomer && order.status === "cancelled") return json({ error: "Cancelled orders cannot be shipped." }, 409);
     if (isCustomer && order.payment_method !== "cod" && order.payment_status !== "paid") return json({ error: "Online payment must be verified before delivery booking." }, 409);
 
     const { data: items, error: itemsError } = await db.from("order_items")
@@ -448,49 +390,11 @@ Deno.serve(async (req: Request) => {
             };
           }
 
-          // Reuse an already-created Shiprocket shipment on retries. Recreating the
-          // same parcel can create duplicate courier orders and duplicate wallet charges.
-          const { data: existingShipment, error: existingShipmentError } = await db.from("shiprocket_shipments")
-            .select("id,shipment_id,shiprocket_order_id,awb_code,raw_tracking,current_status,pickup_status")
-            .eq("order_id", orderId).eq("seller_id", sellerId)
-            .eq("order_item_id", itemId).eq("unit_index", parcel.unitIndex)
-            .maybeSingle();
-          if (existingShipmentError) throw existingShipmentError;
-          const priorCreate = existingShipment?.raw_tracking?.create;
-          const created = existingShipment?.shipment_id
-            ? (priorCreate || {})
-            : await call("/shipments/create/forward-shipment", "POST", payload);
+          const created = await call("/shipments/create/forward-shipment", "POST", payload);
           const shipmentData = created.payload || created.data?.payload || created;
-          const shipmentId = shipmentData.shipment_id || (existingShipment?.shipment_id ? Number(existingShipment.shipment_id) : null);
+          const shipmentId = shipmentData.shipment_id;
           if (!shipmentId) throw new Error(shipmentData.message || "Delivery service did not return a shipment ID.");
-          let awb = String(existingShipment?.awb_code || shipmentData.awb_code || "").trim() || null;
-          let awbAssignment: any = null;
-          let awbAssignmentError: string | null = null;
-          // Shiprocket's forward-shipment creation can return a shipment ID without an AWB.
-          // AWB assignment is a separate, wallet-charging booking operation. Never treat HTTP
-          // 200 alone as success: Shiprocket reports assignment failures in awb_assign_status.
-          if (!awb) {
-            try {
-              awbAssignment = await call("/courier/assign/awb", "POST", {
-                shipment_id: Number(shipmentId),
-                courier_id: Number(selectedCourier.courier_company_id || selectedCourier.id),
-                is_return: 0,
-              });
-              const assigned = awbAssignment?.response?.data || awbAssignment?.data || awbAssignment?.payload || {};
-              const assignStatus = Number(awbAssignment?.awb_assign_status ?? assigned?.awb_assign_status);
-              const assignedAwb = String(assigned?.awb_code || awbAssignment?.awb_code || "").trim();
-              if (assignStatus !== 1 || !assignedAwb) {
-                throw new Error(
-                  awbAssignment?.message || assigned?.awb_assign_error ||
-                  assigned?.message || "Shiprocket did not confirm AWB assignment."
-                );
-              }
-              awb = assignedAwb;
-              shipmentData.courier_name = assigned?.courier_name || shipmentData.courier_name;
-            } catch (error) {
-              awbAssignmentError = error instanceof Error ? error.message : String(error);
-            }
-          }
+          const awb = shipmentData.awb_code || null;
           const tracking = awb ? await call("/courier/track/awb/" + encodeURIComponent(String(awb))) : {};
           let invoice: any = {};
           try { invoice = await call("/orders/print/invoice", "POST", { ids: [Number(shipmentData.order_id)] }); }
@@ -533,12 +437,12 @@ Deno.serve(async (req: Request) => {
             tracking_url: tracking.tracking_data?.track_url || shipmentData.tracking_url || null,
             label_url: shipmentData.label_url || null,
             manifest_url: shipmentData.manifest_url || null,
-            current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : (awbAssignmentError ? "AWB ASSIGNMENT FAILED" : "SHIPMENT CREATED")),
+            current_status: shipmentData.pickup_generated ? "PICKUP SCHEDULED" : (awb ? "AWB ASSIGNED" : "SHIPMENT CREATED"),
             pickup_status: shipmentData.pickup_generated ? "scheduled" : "pending",
             pickup_requested_at: shipmentData.pickup_generated ? new Date().toISOString() : null,
             pickup_request_id: null,
             pickup_error: null,
-            raw_tracking: { create: created, awb_assignment: awbAssignment, awb_assignment_error: awbAssignmentError, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
+            raw_tracking: { create: created, tracking, invoice, package_details: { weight_kg: parcel.weight, length_cm: parcel.length, breadth_cm: parcel.breadth, height_cm: parcel.height, units: parcel.units, package_type: parcel.packageType, source: "seller_selected_product_packaging_type", order_item_id: itemId, unit_index: parcel.unitIndex, calculated_at: new Date().toISOString() } },
             updated_at: new Date().toISOString(),
           };
           const { data: saved, error: saveError } = await db.from("shiprocket_shipments")
@@ -560,50 +464,11 @@ Deno.serve(async (req: Request) => {
     const results = [];
     for (const shipment of shipments) {
       if (action === "request_pickup") {
-        if (!shipment.shipment_id) {
-          results.push({ id: shipment.id, error: "Shiprocket shipment ID is missing; pickup cannot be requested." });
+        if (!shipment.awb_code || !shipment.shipment_id) {
+          results.push({ id: shipment.id, error: "AWB Is Not Assigned Yet" });
           continue;
         }
-        let pickupReady = shipment;
-        if (!shipment.awb_code) {
-          const savedCourierId = Number(shipment.delivery_charge_breakdown?.courier_id);
-          if (!Number.isSafeInteger(savedCourierId) || savedCourierId <= 0) {
-            results.push({ id: shipment.id, error: "Saved courier selection is missing. Refresh courier rates and create a new booking." });
-            continue;
-          }
-          try {
-            const assignment = await call("/courier/assign/awb", "POST", {
-              shipment_id: Number(shipment.shipment_id),
-              courier_id: savedCourierId,
-              is_return: 0,
-            });
-            const assigned = assignment?.response?.data || assignment?.data || assignment?.payload || {};
-            const assignStatus = Number(assignment?.awb_assign_status ?? assigned?.awb_assign_status);
-            const awb = String(assigned?.awb_code || assignment?.awb_code || "").trim();
-            if (assignStatus !== 1 || !awb) {
-              throw new Error(assignment?.message || assigned?.awb_assign_error || assigned?.message || "Shiprocket did not confirm AWB assignment.");
-            }
-            const { data: saved, error: saveError } = await db.from("shiprocket_shipments").update({
-              awb_code: awb,
-              courier_name: assigned?.courier_name || shipment.courier_name,
-              current_status: "AWB ASSIGNED",
-              raw_tracking: { ...(shipment.raw_tracking || {}), awb_assignment: assignment },
-              updated_at: new Date().toISOString(),
-            }).eq("id", shipment.id).select().single();
-            if (saveError) throw saveError;
-            pickupReady = saved;
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            await db.from("shiprocket_shipments").update({
-              current_status: "AWB ASSIGNMENT FAILED",
-              raw_tracking: { ...(shipment.raw_tracking || {}), awb_assignment_error: message },
-              updated_at: new Date().toISOString(),
-            }).eq("id", shipment.id);
-            results.push({ id: shipment.id, error: "AWB assignment failed: " + message });
-            continue;
-          }
-        }
-        results.push(await schedulePickup(pickupReady));
+        results.push(await schedulePickup(shipment));
         continue;
       }
 
