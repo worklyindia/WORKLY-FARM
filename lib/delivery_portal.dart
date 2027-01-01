@@ -4,6 +4,7 @@ import 'workly_spacing.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import 'image_metadata_stripper.dart';
 import 'package:signature/signature.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'workly_theme.dart';
@@ -108,7 +109,7 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
     if(saving)return;
     setState(()=>saving=true);
     try {
-    final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82);
+    final photo = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 82, requestFullMetadata: false);
     if (photo == null) return;
     final recipient = TextEditingController();
     final noteController = TextEditingController();
@@ -136,10 +137,11 @@ class _DeliveryPartnerPageState extends State<DeliveryPartnerPage> {
       final signatureBytes = await signature.toPngBytes();
       if (signatureBytes == null) { note('Could not capture signature.'); return; }
       final assignmentId = job['id'].toString();
-      final photoPath = '$assignmentId/delivery-${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final cleanPhoto = sanitizeImageForUpload(await photo.readAsBytes(), quality: 82);
+      final photoPath = '$assignmentId/delivery-${DateTime.now().millisecondsSinceEpoch}.${cleanPhoto.extension}';
       final signaturePath = '$assignmentId/signature-${DateTime.now().millisecondsSinceEpoch}.png';
-      await db.storage.from('delivery-proofs').uploadBinary(photoPath, await photo.readAsBytes(),
-        fileOptions: const FileOptions(contentType: 'image/jpeg'));
+      await db.storage.from('delivery-proofs').uploadBinary(photoPath, cleanPhoto.bytes,
+        fileOptions: FileOptions(contentType: cleanPhoto.contentType));
       await db.storage.from('delivery-proofs').uploadBinary(signaturePath, signatureBytes,
         fileOptions: const FileOptions(contentType: 'image/png'));
       await db.from('delivery_proofs').insert({
