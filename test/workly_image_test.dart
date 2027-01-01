@@ -32,11 +32,13 @@ void main() {
   testWidgets('store and profile avatars stay circular', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        home: WorklyNetworkAvatar(
-          url: 'https://example.invalid/store.png',
-          radius: 20,
-          semanticLabel: 'Store logo',
-          fallbackIcon: Icons.storefront,
+        home: Center(
+          child: WorklyNetworkAvatar(
+            url: 'https://example.invalid/store.png',
+            radius: 20,
+            semanticLabel: 'Store logo',
+            fallbackIcon: Icons.storefront,
+          ),
         ),
       ),
     );
