@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'image_metadata_stripper.dart';
 import 'package:video_player/video_player.dart';
 import 'dart:convert';
 import 'dart:async';
@@ -2084,14 +2085,12 @@ class _ProfileDetailsPageState extends State<_ProfileDetailsPage>{
   Future<void> _pickAvatar()async{
     final user=Supabase.instance.client.auth.currentUser;if(user==null)return;
     try{
-      final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,maxHeight:1200);
+      final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1200,maxHeight:1200,requestFullMetadata:false);
       if(picked==null)return;
       setState(()=>uploadingAvatar=true);
-      final bytes=await picked.readAsBytes();
-      final ext=picked.name.toLowerCase().endsWith('.png')?'png':picked.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
-      final path='${user.id}/avatar.$ext';
-      final contentType=ext=='png'?'image/png':ext=='webp'?'image/webp':'image/jpeg';
-      await Supabase.instance.client.storage.from('profile-avatars').uploadBinary(path,bytes,fileOptions:FileOptions(contentType:contentType,upsert:true));
+      final cleanImage=sanitizeImageForUpload(await picked.readAsBytes(),quality:85);
+      final path='${user.id}/avatar.${cleanImage.extension}';
+      await Supabase.instance.client.storage.from('profile-avatars').uploadBinary(path,cleanImage.bytes,fileOptions:FileOptions(contentType:cleanImage.contentType,upsert:true));
       final url=Supabase.instance.client.storage.from('profile-avatars').getPublicUrl(path);
       await Supabase.instance.client.from('profiles').update({'avatar_url':'$url?v=${DateTime.now().millisecondsSinceEpoch}','updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',user.id);
       if(mounted)setState(()=>avatarUrl='$url?v=${DateTime.now().millisecondsSinceEpoch}');
