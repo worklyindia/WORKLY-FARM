@@ -102,29 +102,39 @@ class WorklyNetworkAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pixels = (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+    final diameter = radius * 2;
+    final pixels = (diameter * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(1, 512)
         .toInt();
-    return ClipOval(
-      child: SizedBox(
-        width: radius * 2,
-        height: radius * 2,
+    return SizedBox(
+      width: diameter,
+      height: diameter,
+      child: ClipOval(
         child: Image.network(
           url,
+          width: diameter,
+          height: diameter,
           fit: BoxFit.cover,
           cacheWidth: pixels,
           semanticLabel: semanticLabel,
-          errorBuilder: (context, error, stackTrace) =>
-              ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: Icon(fallbackIcon, size: radius, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
+          errorBuilder: (context, error, stackTrace) => ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Icon(
+              fallbackIcon,
+              size: radius,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
           loadingBuilder: (context, child, progress) => progress == null
               ? child
               : ColoredBox(
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: Icon(fallbackIcon, size: radius, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  child: Icon(
+                    fallbackIcon,
+                    size: radius,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
         ),
       ),
