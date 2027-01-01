@@ -1,20 +1,42 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 /// Stable product-card placeholder used while the first catalogue snapshot loads.
-class WorklyProductSkeleton extends StatelessWidget {
+class WorklyProductSkeleton extends StatefulWidget {
   const WorklyProductSkeleton({super.key, required this.index});
   final int index;
+
+  @override
+  State<WorklyProductSkeleton> createState() => _WorklyProductSkeletonState();
+}
+
+class _WorklyProductSkeletonState extends State<WorklyProductSkeleton> {
+  Timer? _staggerTimer;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _staggerTimer = Timer(Duration(milliseconds: widget.index * 50), () {
+      if (mounted) setState(() => _visible = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _staggerTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final base = colors.surfaceContainerHighest;
-    return TweenAnimationBuilder<double>(
-      key: ValueKey('home-skeleton-$index'),
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: Duration(milliseconds: 200 + (index * 50)),
+    return AnimatedOpacity(
+      opacity: _visible ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
-      builder: (context, opacity, child) => Opacity(opacity: opacity, child: child),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
