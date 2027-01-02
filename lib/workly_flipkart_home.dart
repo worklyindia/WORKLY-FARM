@@ -20,6 +20,7 @@ class WorklyFlipkartHome extends StatelessWidget {
     required this.onProductTap,
     required this.onAdd,
     required this.onCategoryTap,
+    required this.favoriteButtonBuilder,
   });
 
   final List<dynamic> products;
@@ -36,6 +37,7 @@ class WorklyFlipkartHome extends StatelessWidget {
   final ValueChanged<dynamic> onProductTap;
   final ValueChanged<dynamic> onAdd;
   final ValueChanged<String> onCategoryTap;
+  final Widget Function(dynamic product) favoriteButtonBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +337,7 @@ class WorklyFlipkartHome extends StatelessWidget {
                     product: products[index],
                     onTap: () => onProductTap(products[index]),
                     onAdd: () => onAdd(products[index]),
+                    favoriteButton: favoriteButtonBuilder(products[index]),
                   );
                 },
                 childCount: showSkeleton && products.isEmpty
@@ -393,11 +396,13 @@ class _ProductCard extends StatelessWidget {
     required this.product,
     required this.onTap,
     required this.onAdd,
+    required this.favoriteButton,
   });
 
   final dynamic product;
   final VoidCallback onTap;
   final VoidCallback onAdd;
+  final Widget favoriteButton;
 
   @override
   Widget build(BuildContext context) {
@@ -462,23 +467,7 @@ class _ProductCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Material(
-                        color: colors.surface.withValues(alpha: .92),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          constraints:
-                              const BoxConstraints.tightFor(width: 31, height: 31),
-                          padding: EdgeInsets.zero,
-                          onPressed: onTap,
-                          icon: const Icon(Icons.favorite_border_rounded,
-                              size: 17),
-                          tooltip: 'View product',
-                        ),
-                      ),
-                    ),
+                    Positioned(right: 3, top: 3, child: favoriteButton),
                   ],
                 ),
               ),
