@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'seller_portal.dart';
 import 'customer_levels.dart';
 import 'workly_theme.dart';
+import 'workly_flipkart_home.dart';
 import 'workly_image.dart';
 import 'workly_skeleton.dart';
 import 'admin_product_management_page.dart' show AdminProductManagementPage;
@@ -126,180 +128,40 @@ class _RevosHomePageState extends State<RevosHomePage>{
         NavigationDestination(icon:WorklyIcon(Icons.receipt_long_outlined),selectedIcon:WorklyIcon(Icons.receipt_long,selected:true),label:'Orders'),
         NavigationDestination(icon:WorklyIcon(Icons.menu),selectedIcon:WorklyIcon(Icons.menu_open,selected:true),label:'More')]));
   }
-  Widget _home(List<FarmProduct> list)=>RefreshIndicator(onRefresh:_load,child:CustomScrollView(slivers:[
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,8,18,14),child:Row(children:[
-      SizedBox(
-        width:58,height:58,
-        child:Image.network(
-          'https://bwbzcohfordgshszwggg.supabase.co/storage/v1/object/public/Workly%20Mart/file_00000000ec1092118e98f969c668e53f.png',
-          fit:BoxFit.contain,
-          errorBuilder:(_,__,___)=>const Icon(Icons.shopping_bag_outlined,color:Color(0xFF176B3A),size:38),
-        ),
+  Widget _home(List<FarmProduct> list) => WorklyFlipkartHome(
+    products: list,
+    categories: categoryRows,
+    loading: loading,
+    showSkeleton: showHomeSkeleton,
+    loadError: loadError,
+    query: query,
+    onRefresh: _load,
+    onSearchTap: () => Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => SearchProductsPage(products: products, onAdd: _add),
+    )),
+    onWishlistTap: () => Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => const SavedProductsPage(),
+    )),
+    onCartTap: () => Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => const _CartPage(),
+    )),
+    onViewCategories: () => setState(() => tab = 1),
+    onProductTap: (product) => Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => ProductDetailsPage(
+        product: product as FarmProduct,
+        onAdd: () => _add(product as FarmProduct),
       ),
-      const SizedBox(width:10),
-      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-        Text('Workly Mart',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
-          style:TextStyle(color:Theme.of(context).colorScheme.onSurface,fontSize:20,fontWeight:FontWeight.w900,letterSpacing:-.3)),
-        Text('Shop Everything',maxLines:1,overflow:TextOverflow.ellipsis,
-          style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11,fontWeight:FontWeight.w500)),
-      ])),
-      IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const SavedProductsPage())),icon:const Icon(Icons.favorite_border),tooltip:'Wishlist'),
-      IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const _CartPage())),icon:const Icon(Icons.shopping_bag_outlined)),
-      ]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:InkWell(
-      borderRadius:BorderRadius.circular(WorklyRadius.card),
-      onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SearchProductsPage(products:products,onAdd:_add))),
-      child:Container(height:54,padding:const EdgeInsets.symmetric(horizontal:16),decoration:BoxDecoration(
-        color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(WorklyRadius.card),
-        boxShadow:[BoxShadow(color:Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .10 : .035),blurRadius:10,offset:const Offset(0,3))],
-        border:Border.all(color:Theme.of(context).dividerColor)),
-        child:Row(children:[Icon(Icons.search,color:Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width:10),Expanded(child:Text('Search products, brands and categories',maxLines:1,softWrap:false,overflow:TextOverflow.ellipsis,
-            style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:14))),]))))),
-    SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
-          decoration: BoxDecoration(
-            color: const Color(0xFF124F36),
-            borderRadius: BorderRadius.circular(WorklyRadius.featured),
-          ),
-          child: Stack(
-            children: [
-              Positioned(
-                right: -30,
-                top: -35,
-                child: Container(
-                  width: 156,
-                  height: 156,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0x33D7F36A), width: 22),
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 12,
-                bottom: -18,
-                child: Icon(Icons.shopping_basket_rounded, size: 112,
-                    color: const Color(0x22D7F36A)),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD7F36A),
-                      borderRadius: BorderRadius.circular(WorklyRadius.featured),
-                    ),
-                    child: const Text(
-                      'THE WORKLY WAY TO SHOP',
-                      style: TextStyle(color: Color(0xFF17351F), fontSize: 9,
-                          fontWeight: FontWeight.w900, letterSpacing: .8),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Good finds.\nEveryday value.',
-                    style: TextStyle(color: Colors.white, fontSize: 25,
-                        height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.5),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Explore products picked for everyday living.',
-                    style: TextStyle(color: Color(0xFFDCEBE0), fontSize: 11),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+    )),
+    onAdd: (product) => _add(product as FarmProduct),
+    onCategoryTap: (name) => Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => CategoryProductsPage(
+        category: name,
+        products: products.where((p) => p.category.toLowerCase() == name.toLowerCase()).toList(),
+        onAdd: _add,
       ),
-    ),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,10),child:Row(children:[
-      const Expanded(child:Text('Shop by category',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
-      TextButton(onPressed:()=>setState(()=>tab=1),child:const Text('View all'))
-    ]))),
-    SliverToBoxAdapter(child:SizedBox(height:92,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:18),scrollDirection:Axis.horizontal,itemCount:categoryRows.length,separatorBuilder:(_,__)=>const SizedBox(width:12),itemBuilder:(ctx,i){
-      final row=categoryRows[i];final cat=row['name'].toString();final logo=row['image_url']?.toString()??'';
-      return GestureDetector(onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>CategoryProductsPage(category:cat,products:products.where((p)=>p.category.toLowerCase()==cat.toLowerCase()).toList(),onAdd:_add))),child:SizedBox(width:68,child:Column(children:[
-        Container(width:58,height:58,alignment:Alignment.center,decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(WorklyRadius.card),border:Border.all(color:category==cat?const Color(0xFF176B3A):Theme.of(context).dividerColor)),child:logo.isNotEmpty?ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.card),child:Image.network(logo,width:58,height:58,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Text(_emojiFor(cat),style:const TextStyle(fontSize:27)))):Text(_emojiFor(cat),style:const TextStyle(fontSize:27))),
-        const SizedBox(height:6),Text(cat,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700),maxLines:1,overflow:TextOverflow.ellipsis)])));
-    }))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(18,20,18,12),child:Row(children:[const Expanded(child:Text('Popular products',style:TextStyle(fontSize:17,fontWeight:FontWeight.w900))),if(loading)const SizedBox(width:WorklySpace.x4,height:16,child:CircularProgressIndicator(strokeWidth:2)),Text(list.length.toString()+' items',style:const TextStyle(color:Color(0xFF788178),fontSize:11))]))),
-    SliverPadding(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
-      sliver: SliverGrid(
-        delegate: SliverChildBuilderDelegate((ctx, i) {
-          // Skeleton slots are built before products exist; never index the empty list.
-          if(showHomeSkeleton&&list.isEmpty)return WorklyProductSkeleton(index:i);
-          final p = list[i];
-          return AnimatedSwitcher(
-            duration:const Duration(milliseconds:200),
-            child:KeyedSubtree(
-              key:ValueKey('home-product-${p.id??p.name}'),
-              child:WorklyHandoff(index:i,enabled:_homeSkeletonWasShown,child:InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute<void>(
-              builder: (_) => ProductDetailsPage(product: p, onAdd: () => _add(p)),
-            )),
-            borderRadius: BorderRadius.circular(WorklyRadius.card),
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(WorklyRadius.featured),
-                border: Border.all(color: Theme.of(context).dividerColor.withOpacity(.72)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(Theme.of(context).brightness == Brightness.dark ? .12 : .045), blurRadius: 18, offset: const Offset(0, 7))],
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Stack(children: [
-                    Positioned.fill(child: Container(
-                      width: double.infinity,
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      alignment: Alignment.center,
-                      child: p.imageUrl == null
-                        ? const _ProductImageFallback(compact:true)
-                        : WorklyNetworkImage(url:p.imageUrl!,aspectRatio:WorklyImageRatio.thumbnail,semanticLabel:'${p.name} product photo'),
-                    )),
-                    Positioned(top: 3, right: 3, child: _ProductFavoriteButton(product: p)),
-                  ]),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-                    if (p.sellerName != null || p.sellerLogoUrl != null) ...[
-                      const SizedBox(height: 5),
-                      Row(children: [
-                        (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:10,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:10,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.storefront,size:12)),
-                        const SizedBox(width: 5),
-                        Expanded(child: Text(p.sellerName ?? 'Seller', maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                      ]),
-                    ],
-                    const SizedBox(height: 4),
-                    _ProductPriceBlock(product:p,compact:true),
-                    const SizedBox(height: 6),
-                    _ProductCartButton(product:p),
-                  ]),
-                ),
-              ]),
-            ),
-          ))),
-        );
-        }, childCount: showHomeSkeleton&&list.isEmpty?6:list.length),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .62,
-        ),
-      ),
-    ),
-    SliverToBoxAdapter(child:list.isEmpty&&!showHomeSkeleton?Padding(padding:const EdgeInsets.all(30),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(loadError!=null?Icons.cloud_off_outlined:Icons.inventory_2_outlined,size:38,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(height:10),Text(loadError!=null?'Catalogue unavailable':query.trim().isNotEmpty?'No products match your search':'No products available right now',style:const TextStyle(fontWeight:FontWeight.w800)),if(loadError!=null)Padding(padding:const EdgeInsets.only(top:6),child:Text(loadError!,textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),if(loadError!=null)TextButton.icon(onPressed:loading?null:_load,icon:const Icon(Icons.refresh),label:const Text('Try again'))]))):const SizedBox.shrink()),
-  ]));
+    )),
+    favoriteButtonBuilder: (product) => _ProductFavoriteButton(product: product as FarmProduct),
+  );
   @override void dispose(){_homeSkeletonTimer?.cancel();super.dispose();}
   Widget _categories()=>Scaffold(
     backgroundColor:Theme.of(context).scaffoldBackgroundColor,
@@ -399,27 +261,46 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
       return Scaffold(appBar:AppBar(title:const Text('Wishlist')),
         body:const _EmptyPage(icon:Icons.favorite_border,title:'Sign in to view your wishlist',subtitle:'Your Saved Products Will Appear Here.'));
     }
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      appBar:AppBar(title:const Text('Wishlist',style:TextStyle(fontWeight:FontWeight.w900)),
-        actions:[IconButton(onPressed:()=>setState(()=>saved=_load()),icon:const Icon(Icons.refresh))]),
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:Theme.of(context).colorScheme.surface,
+        title:const Text('My Wishlist',style:TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:()=>setState(()=>saved=_load()),tooltip:'Refresh wishlist',icon:const Icon(Icons.refresh))],
+      ),
       body:FutureBuilder<List<FarmProduct>>(future:saved,builder:(context,snapshot){
         if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError)return Center(child:Text('Wishlist Unavailable: '+snapshot.error.toString()));
         final products=snapshot.data??[];
-        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your wishlist is empty',subtitle:'Save products to find them here.');
-        return GridView.builder(padding:const EdgeInsets.fromLTRB(16,14,16,24),itemCount:products.length,
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),
-          itemBuilder:(context,index){
-            final p=products[index];
-            return Stack(children:[
-              Positioned.fill(child:_MarketplaceProductCard(product:p,
-                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
-              Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
-                if(mounted)setState(()=>saved=_load());
-              })),
-            ]);
-          });
-      }));
+        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your wishlist is empty',subtitle:'Tap the heart on any product to save it here.');
+        return Column(children:[
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,12,16,14),
+            child:Row(children:[
+              const Icon(Icons.favorite,color:Color(0xFF176B3A),size:20),
+              const SizedBox(width:9),
+              Expanded(child:Text('${products.length} saved product${products.length==1?'':'s'}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),
+              Text('Price & offers',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+            ]),
+          ),
+          Expanded(child:GridView.builder(
+            padding:const EdgeInsets.fromLTRB(12,12,12,24),itemCount:products.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.62),
+            itemBuilder:(context,index){
+              final p=products[index];
+              return Stack(children:[
+                Positioned.fill(child:_MarketplaceProductCard(product:p,
+                  onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
+                Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
+                  if(mounted)setState(()=>saved=_load());
+                })),
+              ]);
+            },
+          )),
+        ]);
+      }),
+    );
   }
 }
 
@@ -564,25 +445,102 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
     final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
-      IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
-    ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:WorklyImageRatio.thumbnail,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
-      Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
-        const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
-        const SizedBox(height:8),
-        _ProductPriceBlock(product:p,compact:false),
-        const SizedBox(height:8),Row(children:[
-          const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
-          Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
-        ]),
-        const SizedBox(height:14),Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
-        const SizedBox(height:12),Row(children:[
-          const Icon(Icons.inventory_2_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
-          Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
-        ]),
-        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
+    final theme=Theme.of(context);
+    final colors=theme.colorScheme;
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:colors.surface,
+        surfaceTintColor:Colors.transparent,
+        title:const Text('Product details',style:TextStyle(fontWeight:FontWeight.w800)),
+        actions:[
+          IconButton(tooltip:'Copy product info',onPressed:()async{
+            await Clipboard.setData(ClipboardData(text:'${p.name} - ${_formatProductPrice(unitPrice)} / ${p.unit}'));
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product info copied.')));
+          },icon:const Icon(Icons.share_outlined)),
+          IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
+        ],
+      ),
+      body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
+        Container(
+          color:Colors.white,
+          child:AspectRatio(
+            aspectRatio:WorklyImageRatio.thumbnail,
+            child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl),
+          ),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,16,16,18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
+            const SizedBox(height:7),
+            Text(p.name,style:const TextStyle(fontSize:21,height:1.25,fontWeight:FontWeight.w800)),
+            const SizedBox(height:10),
+            Row(children:[
+              Container(
+                padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+                decoration:BoxDecoration(color:const Color(0xFF168548),borderRadius:BorderRadius.circular(5)),
+                child:Row(mainAxisSize:MainAxisSize.min,children:[
+                  Text(reviews.isEmpty?'New':avg.toStringAsFixed(1),style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800)),
+                  const SizedBox(width:3),const Icon(Icons.star_rounded,color:Colors.white,size:13),
+                ]),
+              ),
+              const SizedBox(width:8),
+              Text(reviews.isEmpty?'Be the first to review':'${reviews.length} ratings & reviews',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,fontWeight:FontWeight.w600)),
+            ]),
+            const SizedBox(height:12),
+            _ProductPriceBlock(product:p,compact:false),
+            if(p.discountPercent>0)Padding(
+              padding:const EdgeInsets.only(top:12),
+              child:Container(
+                width:double.infinity,
+                padding:const EdgeInsets.all(12),
+                decoration:BoxDecoration(color:const Color(0xFFEAF7EF),borderRadius:BorderRadius.circular(10),border:Border.all(color:const Color(0xFFCBE8D4))),
+                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Icon(Icons.local_offer_outlined,color:Color(0xFF168548),size:20),
+                  const SizedBox(width:9),
+                  Expanded(child:Text('Special price: save ${_formatProductPrice(p.price-unitPrice)} on this product.',style:const TextStyle(color:Color(0xFF176B3A),fontSize:12,fontWeight:FontWeight.w700))),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,15,16,16),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Delivery & availability',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
+            const SizedBox(height:11),
+            Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Icon(Icons.location_on_outlined,color:Color(0xFF176B3A),size:21),
+              const SizedBox(width:9),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const Text('Delivery options',style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
+                const SizedBox(height:3),
+                Text('Availability and delivery charges are confirmed at checkout.',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,height:1.35)),
+              ])),
+            ]),
+            const Divider(height:22),
+            Row(children:[
+              const Icon(Icons.inventory_2_outlined,color:Color(0xFF176B3A),size:20),
+              const SizedBox(width:9),
+              Expanded(child:Text(p.availableQuantity==null?'Stock details unavailable':'${p.availableQuantity} ${p.unit} available',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700))),
+              if(p.availableQuantity!=null&&p.availableQuantity!>0)const Text('In stock',style:TextStyle(color:Color(0xFF168548),fontWeight:FontWeight.w800,fontSize:12)),
+            ]),
+          ]),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,16,16,18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Product details',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
+            const SizedBox(height:9),
+            Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
+        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:14),child:Row(children:[
           (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:17,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.storefront,size:18)),
           const SizedBox(width:9),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -592,6 +550,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           if(p.sellerId!=null)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow')),
         ])),
         if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:44,top:2),child:Text('$sellerFollowers followers',style:Theme.of(context).textTheme.bodySmall)),
+          ]),
+        ),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
           const Text('Order tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
@@ -643,8 +603,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
           ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
-      ]))
-    ]),
+      ]),
     bottomNavigationBar:SafeArea(top:false,child:Padding(
       padding:const EdgeInsets.fromLTRB(16,8,16,8),
       child:Row(children:[
@@ -1562,59 +1521,129 @@ class _CartPageState extends State<_CartPage> {
       return Scaffold(appBar: AppBar(title: const Text('My Cart')),
         body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'));
     }
-    return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please Try Again Later.');
-        final rows = snap.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
-        num total = 0;
-        for (final row in rows) {
-          final p = row['products'];
-          if (p is Map) total += ((p['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:Theme.of(context).colorScheme.surface,
+        title:const Text('My Cart',style:TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:_refresh,tooltip:'Refresh cart',icon:const Icon(Icons.refresh))],
+      ),
+      body:FutureBuilder<List<Map<String,dynamic>>>(future:cartFuture,builder:(context,snap){
+        if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snap.hasError)return const _EmptyPage(icon:Icons.cloud_off_outlined,title:'Cart unavailable',subtitle:'Please Try Again Later.');
+        final rows=snap.data??[];
+        if(rows.isEmpty)return const _EmptyPage(icon:Icons.shopping_cart_outlined,title:'Your cart is empty',subtitle:'Explore the marketplace and add products.');
+        num total=0;num itemCount=0;
+        for(final row in rows){
+          final p=row['products'];
+          final q=(row['quantity'] as num?)??0;
+          itemCount+=q;
+          if(p is Map)total+=((p['price'] as num?)??0)*q;
         }
-        return Column(children: [
-          Expanded(child: ListView.separated(
-            padding: const EdgeInsets.all(WorklySpace.x4), itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-              final q = (row['quantity'] as num?) ?? 1;
-              return Card(elevation:0,clipBehavior:Clip.antiAlias,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),
-                  side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),
-                child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:SizedBox(width:88,height:92,
-                    child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
-                      ?WorklyNetworkImage(url:(p['image_paths'] as List).first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:WorklyRadius.control)
-                      :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
-                        child:const Icon(Icons.shopping_bag_outlined,size:30)))),
-                  const SizedBox(width:12),
-                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,
-                      style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-                    const SizedBox(height:5),
-                    Text('₹${p['price']??0} / ${p['unit']??'unit'}',
-                      style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-                    const SizedBox(height:8),
-                    Row(children:[
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q-1),
-                        icon:const Icon(Icons.remove_circle_outline)),
-                      Text(q.toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q+1),
-                        icon:const Icon(Icons.add_circle_outline)),
+        return Column(children:[
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,12,16,14),
+            child:Row(children:[
+              const Icon(Icons.local_shipping_outlined,color:Color(0xFF176B3A),size:21),
+              const SizedBox(width:9),
+              Expanded(child:Text('${itemCount.toStringAsFixed(itemCount%1==0?0:2)} item(s) in your cart',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),
+              Text('Secure checkout',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+            ]),
+          ),
+          Expanded(child:ListView.separated(
+            padding:const EdgeInsets.fromLTRB(12,12,12,16),itemCount:rows.length,
+            separatorBuilder:(_,__)=>const SizedBox(height:10),
+            itemBuilder:(context,i){
+              final row=rows[i];
+              final p=row['products'] is Map?row['products'] as Map:<String,dynamic>{};
+              final q=(row['quantity'] as num?)??1;
+              final price=(p['price'] as num?)??0;
+              final imagePaths=p['image_paths'];
+              return Card(
+                elevation:0,clipBehavior:Clip.antiAlias,
+                color:Theme.of(context).colorScheme.surface,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant.withOpacity(.7))),
+                child:Padding(
+                  padding:const EdgeInsets.all(12),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      ClipRRect(
+                        borderRadius:BorderRadius.circular(10),
+                        child:SizedBox(width:104,height:104,
+                          child:imagePaths is List&&imagePaths.isNotEmpty
+                            ?WorklyNetworkImage(url:imagePaths.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:10)
+                            :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.shopping_bag_outlined,size:34))),
+                      ),
+                      const SizedBox(width:13),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800)),
+                        const SizedBox(height:6),
+                        Text('₹${price.toStringAsFixed(2)} / ${p['unit']??'unit'}',style:const TextStyle(color:Color(0xFF176B3A),fontSize:15,fontWeight:FontWeight.w900)),
+                        const SizedBox(height:5),
+                        Text('In stock • Ready to order',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11)),
+                        const SizedBox(height:9),
+                        Text('Item total  ₹${(price*q).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+                      ])),
                     ]),
-                  ])),
-                ])));
+                    const Divider(height:22),
+                    Row(children:[
+                      TextButton.icon(
+                        onPressed:()=>_changeQuantity(row['id'].toString(),0),
+                        icon:const Icon(Icons.delete_outline,size:18),
+                        label:const Text('Remove'),
+                        style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.error),
+                      ),
+                      const Spacer(),
+                      Container(
+                        decoration:BoxDecoration(border:Border.all(color:Theme.of(context).colorScheme.outlineVariant),borderRadius:BorderRadius.circular(9)),
+                        child:Row(mainAxisSize:MainAxisSize.min,children:[
+                          IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:38,minHeight:38),onPressed:()=>_changeQuantity(row['id'].toString(),q-1),icon:const Icon(Icons.remove,size:18)),
+                          Text(q.toStringAsFixed(q%1==0?0:2),style:const TextStyle(fontWeight:FontWeight.w800)),
+                          IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:38,minHeight:38),onPressed:()=>_changeQuantity(row['id'].toString(),q+1),icon:const Icon(Icons.add,size:18)),
+                        ]),
+                      ),
+                    ]),
+                  ]),
+                ),
+              );
             },
           )),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            ])),
-            FilledButton(onPressed: _checkout, child: const Text('Checkout')),
-          ]))),
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,13,16,12),
+            child:SafeArea(
+              top:false,
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[
+                  const Expanded(child:Text('Price details',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16))),
+                  Text('${rows.length} product(s)',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+                ]),
+                const SizedBox(height:9),
+                Row(children:[
+                  const Expanded(child:Text('Subtotal')),
+                  Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w800)),
+                ]),
+                const SizedBox(height:4),
+                Row(children:[
+                  Expanded(child:Text('Delivery charges',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))),
+                  Text('Calculated at checkout',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+                ]),
+                const Divider(height:18),
+                Row(children:[
+                  const Expanded(child:Text('Total amount',style:TextStyle(fontSize:16,fontWeight:FontWeight.w900))),
+                  Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+                ]),
+                const SizedBox(height:10),
+                SizedBox(width:double.infinity,child:FilledButton.icon(
+                  onPressed:_checkout,
+                  icon:const Icon(Icons.lock_outline),
+                  label:const Text('Continue to checkout'),
+                  style:FilledButton.styleFrom(minimumSize:const Size.fromHeight(50),backgroundColor:const Color(0xFF176B3A)),
+                )),
+              ]),
+            ),
+          ),
         ]);
       }),
     );
