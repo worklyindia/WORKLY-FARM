@@ -27,6 +27,54 @@ jobs:
       - name: Generate Android platform scaffold
         id: android_scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
+      - name: Configure persistent Android release signing
+        id: android_signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, os
+          from pathlib import Path
+          required = ["ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"]
+          missing = [name for name in required if not os.environ.get(name)]
+          if missing:
+              raise SystemExit("Missing or empty GitHub Actions signing secrets: " + ", ".join(missing))
+          keystore = Path("android/app/workly-upload.jks")
+          keystore.write_bytes(base64.b64decode(os.environ["ANDROID_KEYSTORE_BASE64"], validate=True))
+          if not keystore.is_file() or keystore.stat().st_size == 0:
+              raise SystemExit("Decoded Android keystore is empty")
+          gradle = Path("android/app/build.gradle.kts")
+          if not gradle.exists():
+              raise SystemExit("Expected generated Kotlin Gradle file android/app/build.gradle.kts")
+          source = gradle.read_text()
+          if 'create("worklyRelease")' not in source:
+              config = '''
+              signingConfigs {
+                  create("worklyRelease") {
+                      storeFile = file("workly-upload.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              '''
+              if "    buildTypes {" not in source:
+                  raise SystemExit("Could not locate Android buildTypes block")
+              source = source.replace("    buildTypes {", config + "\n    buildTypes {", 1)
+          if 'signingConfig = signingConfigs.getByName("worklyRelease")' not in source:
+              source = source.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("worklyRelease")', 1)
+          if 'signingConfig = signingConfigs.getByName("worklyRelease")' not in source:
+              raise SystemExit("Could not configure release build to use persistent Workly signing key")
+          gradle.write_text(source)
+          print("Persistent Workly Mart release signing configured")
+          PY
+          keytool -list -keystore android/app/workly-upload.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          echo "Keystore and requested alias validated"
       - name: Add OkHttp required by UCrop image cropper
         run: |
           python3 - <<'PY'
@@ -148,6 +196,10 @@ jobs:
       - name: Build release APK (retry transient Maven rate limits)
         id: android_build
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           for attempt in 1 2 3 4; do
             echo "Android release build attempt ${attempt}/4"
