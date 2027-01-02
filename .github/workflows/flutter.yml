@@ -151,7 +151,7 @@ jobs:
         run: |
           for attempt in 1 2 3 4; do
             echo "Android release build attempt ${attempt}/4"
-            if flutter build apk --release --build-number "$GITHUB_RUN_NUMBER" \
+            if flutter build apk --release --build-name "0.2.${GITHUB_RUN_NUMBER}" --build-number "$GITHUB_RUN_NUMBER" \
               --dart-define=SUPABASE_URL=https://bwbzcohfordgshszwggg.supabase.co \
               --dart-define=SUPABASE_PUBLISHABLE_KEY=sb_publishable_KPmDCuxLiJzG9x0MBRPrcg_zvlCvpEz; then
               exit 0
@@ -235,7 +235,7 @@ jobs:
           pubspec_path = Path("pubspec.yaml")
           pubspec = pubspec_path.read_text(encoding="utf-8") if pubspec_path.is_file() else ""
           version_line = next((x.split(":",1)[1].strip() for x in pubspec.splitlines() if x.startswith("version:")), "unknown")
-          version_name = version_line.split("+",1)[0]
+          version_name = f"0.2.{e['RUN_NUMBER']}"
           run_url = f"https://github.com/{e['REPOSITORY']}/actions/runs/{e['RUN_ID']}/attempts/{e['RUN_ATTEMPT']}"
           overall = "SUCCESS" if all(val(k) == "success" for _,k in steps) else "CHECK REQUIRED"
 
