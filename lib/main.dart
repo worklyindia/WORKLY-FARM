@@ -261,27 +261,46 @@ class _SavedProductsPageState extends State<SavedProductsPage>{
       return Scaffold(appBar:AppBar(title:const Text('Wishlist')),
         body:const _EmptyPage(icon:Icons.favorite_border,title:'Sign in to view your wishlist',subtitle:'Your Saved Products Will Appear Here.'));
     }
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      appBar:AppBar(title:const Text('Wishlist',style:TextStyle(fontWeight:FontWeight.w900)),
-        actions:[IconButton(onPressed:()=>setState(()=>saved=_load()),icon:const Icon(Icons.refresh))]),
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:Theme.of(context).colorScheme.surface,
+        title:const Text('My Wishlist',style:TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:()=>setState(()=>saved=_load()),tooltip:'Refresh wishlist',icon:const Icon(Icons.refresh))],
+      ),
       body:FutureBuilder<List<FarmProduct>>(future:saved,builder:(context,snapshot){
         if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
         if(snapshot.hasError)return Center(child:Text('Wishlist Unavailable: '+snapshot.error.toString()));
         final products=snapshot.data??[];
-        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your wishlist is empty',subtitle:'Save products to find them here.');
-        return GridView.builder(padding:const EdgeInsets.fromLTRB(16,14,16,24),itemCount:products.length,
-          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:12,mainAxisSpacing:12,childAspectRatio:.62),
-          itemBuilder:(context,index){
-            final p=products[index];
-            return Stack(children:[
-              Positioned.fill(child:_MarketplaceProductCard(product:p,
-                onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
-              Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
-                if(mounted)setState(()=>saved=_load());
-              })),
-            ]);
-          });
-      }));
+        if(products.isEmpty)return const _EmptyPage(icon:Icons.favorite_border,title:'Your wishlist is empty',subtitle:'Tap the heart on any product to save it here.');
+        return Column(children:[
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,12,16,14),
+            child:Row(children:[
+              const Icon(Icons.favorite,color:Color(0xFF176B3A),size:20),
+              const SizedBox(width:9),
+              Expanded(child:Text('${products.length} saved product${products.length==1?'':'s'}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),
+              Text('Price & offers',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+            ]),
+          ),
+          Expanded(child:GridView.builder(
+            padding:const EdgeInsets.fromLTRB(12,12,12,24),itemCount:products.length,
+            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.62),
+            itemBuilder:(context,index){
+              final p=products[index];
+              return Stack(children:[
+                Positioned.fill(child:_MarketplaceProductCard(product:p,
+                  onTap:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>ProductDetailsPage(product:p,onAdd:()=>_add(p)))))),
+                Positioned(right:3,top:3,child:_ProductFavoriteButton(product:p,onChanged:(){
+                  if(mounted)setState(()=>saved=_load());
+                })),
+              ]);
+            },
+          )),
+        ]);
+      }),
+    );
   }
 }
 
@@ -1503,59 +1522,129 @@ class _CartPageState extends State<_CartPage> {
       return Scaffold(appBar: AppBar(title: const Text('My Cart')),
         body: const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Sign in to use your cart', subtitle: 'Your selected farm products will appear here.'));
     }
-    return Scaffold(appBar: AppBar(title: const Text('My Cart')),
-      body: FutureBuilder<List<Map<String, dynamic>>>(future: cartFuture, builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-        if (snap.hasError) return const _EmptyPage(icon: Icons.cloud_off_outlined, title: 'Cart unavailable', subtitle: 'Please Try Again Later.');
-        final rows = snap.data ?? [];
-        if (rows.isEmpty) return const _EmptyPage(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty', subtitle: 'Explore the marketplace and add products.');
-        num total = 0;
-        for (final row in rows) {
-          final p = row['products'];
-          if (p is Map) total += ((p['price'] as num?) ?? 0) * ((row['quantity'] as num?) ?? 0);
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:Theme.of(context).colorScheme.surface,
+        title:const Text('My Cart',style:TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:_refresh,tooltip:'Refresh cart',icon:const Icon(Icons.refresh))],
+      ),
+      body:FutureBuilder<List<Map<String,dynamic>>>(future:cartFuture,builder:(context,snap){
+        if(snap.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+        if(snap.hasError)return const _EmptyPage(icon:Icons.cloud_off_outlined,title:'Cart unavailable',subtitle:'Please Try Again Later.');
+        final rows=snap.data??[];
+        if(rows.isEmpty)return const _EmptyPage(icon:Icons.shopping_cart_outlined,title:'Your cart is empty',subtitle:'Explore the marketplace and add products.');
+        num total=0;num itemCount=0;
+        for(final row in rows){
+          final p=row['products'];
+          final q=(row['quantity'] as num?)??0;
+          itemCount+=q;
+          if(p is Map)total+=((p['price'] as num?)??0)*q;
         }
-        return Column(children: [
-          Expanded(child: ListView.separated(
-            padding: const EdgeInsets.all(WorklySpace.x4), itemCount: rows.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, i) {
-              final row = rows[i];
-              final p = row['products'] is Map ? row['products'] as Map : <String, dynamic>{};
-              final q = (row['quantity'] as num?) ?? 1;
-              return Card(elevation:0,clipBehavior:Clip.antiAlias,
-                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(WorklyRadius.card),
-                  side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant)),
-                child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
-                  ClipRRect(borderRadius:BorderRadius.circular(WorklyRadius.control),child:SizedBox(width:88,height:92,
-                    child:(p['image_paths'] is List&&(p['image_paths'] as List).isNotEmpty)
-                      ?WorklyNetworkImage(url:(p['image_paths'] as List).first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:WorklyRadius.control)
-                      :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,
-                        child:const Icon(Icons.shopping_bag_outlined,size:30)))),
-                  const SizedBox(width:12),
-                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,
-                      style:const TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
-                    const SizedBox(height:5),
-                    Text('₹${p['price']??0} / ${p['unit']??'unit'}',
-                      style:const TextStyle(fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
-                    const SizedBox(height:8),
-                    Row(children:[
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q-1),
-                        icon:const Icon(Icons.remove_circle_outline)),
-                      Text(q.toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
-                      IconButton(visualDensity:VisualDensity.compact,onPressed:()=>_changeQuantity(row['id'].toString(),q+1),
-                        icon:const Icon(Icons.add_circle_outline)),
+        return Column(children:[
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,12,16,14),
+            child:Row(children:[
+              const Icon(Icons.local_shipping_outlined,color:Color(0xFF176B3A),size:21),
+              const SizedBox(width:9),
+              Expanded(child:Text('${itemCount.toStringAsFixed(itemCount%1==0?0:2)} item(s) in your cart',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:15))),
+              Text('Secure checkout',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+            ]),
+          ),
+          Expanded(child:ListView.separated(
+            padding:const EdgeInsets.fromLTRB(12,12,12,16),itemCount:rows.length,
+            separatorBuilder:(_,__)=>const SizedBox(height:10),
+            itemBuilder:(context,i){
+              final row=rows[i];
+              final p=row['products'] is Map?row['products'] as Map:<String,dynamic>{};
+              final q=(row['quantity'] as num?)??1;
+              final price=(p['price'] as num?)??0;
+              final imagePaths=p['image_paths'];
+              return Card(
+                elevation:0,clipBehavior:Clip.antiAlias,
+                color:Theme.of(context).colorScheme.surface,
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),side:BorderSide(color:Theme.of(context).colorScheme.outlineVariant.withOpacity(.7))),
+                child:Padding(
+                  padding:const EdgeInsets.all(12),
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                      ClipRRect(
+                        borderRadius:BorderRadius.circular(10),
+                        child:SizedBox(width:104,height:104,
+                          child:imagePaths is List&&imagePaths.isNotEmpty
+                            ?WorklyNetworkImage(url:imagePaths.first.toString(),aspectRatio:WorklyImageRatio.avatar,semanticLabel:'${p['name']??'Product'} cart thumbnail',radius:10)
+                            :Container(color:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.shopping_bag_outlined,size:34))),
+                      ),
+                      const SizedBox(width:13),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(p['name']?.toString()??'Product',maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800)),
+                        const SizedBox(height:6),
+                        Text('₹${price.toStringAsFixed(2)} / ${p['unit']??'unit'}',style:const TextStyle(color:Color(0xFF176B3A),fontSize:15,fontWeight:FontWeight.w900)),
+                        const SizedBox(height:5),
+                        Text('In stock • Ready to order',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:11)),
+                        const SizedBox(height:9),
+                        Text('Item total  ₹${(price*q).toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+                      ])),
                     ]),
-                  ])),
-                ])));
+                    const Divider(height:22),
+                    Row(children:[
+                      TextButton.icon(
+                        onPressed:()=>_changeQuantity(row['id'].toString(),0),
+                        icon:const Icon(Icons.delete_outline,size:18),
+                        label:const Text('Remove'),
+                        style:TextButton.styleFrom(foregroundColor:Theme.of(context).colorScheme.error),
+                      ),
+                      const Spacer(),
+                      Container(
+                        decoration:BoxDecoration(border:Border.all(color:Theme.of(context).colorScheme.outlineVariant),borderRadius:BorderRadius.circular(9)),
+                        child:Row(mainAxisSize:MainAxisSize.min,children:[
+                          IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:38,minHeight:38),onPressed:()=>_changeQuantity(row['id'].toString(),q-1),icon:const Icon(Icons.remove,size:18)),
+                          Text(q.toStringAsFixed(q%1==0?0:2),style:const TextStyle(fontWeight:FontWeight.w800)),
+                          IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints(minWidth:38,minHeight:38),onPressed:()=>_changeQuantity(row['id'].toString(),q+1),icon:const Icon(Icons.add,size:18)),
+                        ]),
+                      ),
+                    ]),
+                  ]),
+                ),
+              );
             },
           )),
-          SafeArea(child: Padding(padding: const EdgeInsets.all(WorklySpace.x4), child: Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Subtotal'), Text('₹${total.toStringAsFixed(2)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            ])),
-            FilledButton(onPressed: _checkout, child: const Text('Checkout')),
-          ]))),
+          Container(
+            color:Theme.of(context).colorScheme.surface,
+            padding:const EdgeInsets.fromLTRB(16,13,16,12),
+            child:SafeArea(
+              top:false,
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[
+                  const Expanded(child:Text('Price details',style:TextStyle(fontWeight:FontWeight.w900,fontSize:16))),
+                  Text('${rows.length} product(s)',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+                ]),
+                const SizedBox(height:9),
+                Row(children:[
+                  const Expanded(child:Text('Subtotal')),
+                  Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontWeight:FontWeight.w800)),
+                ]),
+                const SizedBox(height:4),
+                Row(children:[
+                  Expanded(child:Text('Delivery charges',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant))),
+                  Text('Calculated at checkout',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant,fontSize:12)),
+                ]),
+                const Divider(height:18),
+                Row(children:[
+                  const Expanded(child:Text('Total amount',style:TextStyle(fontSize:16,fontWeight:FontWeight.w900))),
+                  Text('₹${total.toStringAsFixed(2)}',style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900,color:Color(0xFF176B3A))),
+                ]),
+                const SizedBox(height:10),
+                SizedBox(width:double.infinity,child:FilledButton.icon(
+                  onPressed:_checkout,
+                  icon:const Icon(Icons.lock_outline),
+                  label:const Text('Continue to checkout'),
+                  style:FilledButton.styleFrom(minimumSize:const Size.fromHeight(50),backgroundColor:const Color(0xFF176B3A)),
+                )),
+              ]),
+            ),
+          ),
         ]);
       }),
     );
