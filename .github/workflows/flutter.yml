@@ -232,7 +232,8 @@ jobs:
           else:
               file_info = ("Not produced", "—", "—", "—")
 
-          pubspec_path = Path("pubspec.yaml")\n          pubspec = pubspec_path.read_text(encoding="utf-8") if pubspec_path.is_file() else ""
+          pubspec_path = Path("pubspec.yaml")
+          pubspec = pubspec_path.read_text(encoding="utf-8") if pubspec_path.is_file() else ""
           version_line = next((x.split(":",1)[1].strip() for x in pubspec.splitlines() if x.startswith("version:")), "unknown")
           version_name = version_line.split("+",1)[0]
           run_url = f"https://github.com/{e['REPOSITORY']}/actions/runs/{e['RUN_ID']}/attempts/{e['RUN_ATTEMPT']}"
