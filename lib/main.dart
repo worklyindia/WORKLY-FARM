@@ -425,25 +425,102 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
     final p=widget.product;
     final avg=reviews.isEmpty?0.0:reviews.map((r)=>(r['rating'] as num).toDouble()).reduce((a,b)=>a+b)/reviews.length;
     final unitPrice=p.discountPercent>0?p.price*(1-p.discountPercent/100):p.price;
-    return Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(title:const Text('Product details'),actions:[
-      IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
-    ]),body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-      AspectRatio(aspectRatio:WorklyImageRatio.thumbnail,child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl)),
-      Padding(padding:const EdgeInsets.all(18),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
-        const SizedBox(height:6),Text(p.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
-        const SizedBox(height:8),
-        _ProductPriceBlock(product:p,compact:false),
-        const SizedBox(height:8),Row(children:[
-          const Icon(Icons.star_rounded,color:Color(0xFFFFB300),size:19),
-          Text(reviews.isEmpty?'No reviews':avg.toStringAsFixed(1)+' ('+reviews.length.toString()+')',style:const TextStyle(fontWeight:FontWeight.w700))
-        ]),
-        const SizedBox(height:14),Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
-        const SizedBox(height:12),Row(children:[
-          const Icon(Icons.inventory_2_outlined,size:18,color:Color(0xFF667267)),const SizedBox(width:7),
-          Text(p.availableQuantity==null?'Stock details unavailable':'Available: '+p.availableQuantity.toString()+' '+p.unit,style:const TextStyle(fontWeight:FontWeight.w600))
-        ]),
-        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:10),child:Row(children:[
+    final theme=Theme.of(context);
+    final colors=theme.colorScheme;
+    return Scaffold(
+      backgroundColor:const Color(0xFFF1F3F6),
+      appBar:AppBar(
+        backgroundColor:colors.surface,
+        surfaceTintColor:Colors.transparent,
+        title:const Text('Product details',style:TextStyle(fontWeight:FontWeight.w800)),
+        actions:[
+          IconButton(tooltip:'Share product',onPressed:()async{
+            await Clipboard.setData(ClipboardData(text:'${p.name} - ${_formatProductPrice(unitPrice)} / ${p.unit}'));
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product details copied.')));
+          },icon:const Icon(Icons.share_outlined)),
+          IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
+        ],
+      ),
+      body:ListView(padding:const EdgeInsets.only(bottom:18),children:[
+        Container(
+          color:Colors.white,
+          child:AspectRatio(
+            aspectRatio:WorklyImageRatio.thumbnail,
+            child:ProductMediaGallery(images:p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?const <String>[]:[p.imageUrl!]),videoUrl:p.videoUrl),
+          ),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,16,16,18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(p.category.toUpperCase(),style:const TextStyle(color:Color(0xFF43834C),fontSize:11,fontWeight:FontWeight.w800,letterSpacing:1)),
+            const SizedBox(height:7),
+            Text(p.name,style:const TextStyle(fontSize:21,height:1.25,fontWeight:FontWeight.w800)),
+            const SizedBox(height:10),
+            Row(children:[
+              Container(
+                padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+                decoration:BoxDecoration(color:const Color(0xFF168548),borderRadius:BorderRadius.circular(5)),
+                child:Row(mainAxisSize:MainAxisSize.min,children:[
+                  Text(reviews.isEmpty?'New':avg.toStringAsFixed(1),style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w800)),
+                  const SizedBox(width:3),const Icon(Icons.star_rounded,color:Colors.white,size:13),
+                ]),
+              ),
+              const SizedBox(width:8),
+              Text(reviews.isEmpty?'Be the first to review':'${reviews.length} ratings & reviews',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,fontWeight:FontWeight.w600)),
+            ]),
+            const SizedBox(height:12),
+            _ProductPriceBlock(product:p,compact:false),
+            if(p.discountPercent>0)Padding(
+              padding:const EdgeInsets.only(top:12),
+              child:Container(
+                width:double.infinity,
+                padding:const EdgeInsets.all(12),
+                decoration:BoxDecoration(color:const Color(0xFFEAF7EF),borderRadius:BorderRadius.circular(10),border:Border.all(color:const Color(0xFFCBE8D4))),
+                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Icon(Icons.local_offer_outlined,color:Color(0xFF168548),size:20),
+                  const SizedBox(width:9),
+                  Expanded(child:Text('Special price: save ${_formatProductPrice(p.price-unitPrice)} on this product.',style:const TextStyle(color:Color(0xFF176B3A),fontSize:12,fontWeight:FontWeight.w700))),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,15,16,16),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Delivery & availability',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
+            const SizedBox(height:11),
+            Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Icon(Icons.location_on_outlined,color:Color(0xFF176B3A),size:21),
+              const SizedBox(width:9),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const Text('Delivery options',style:TextStyle(fontWeight:FontWeight.w700,fontSize:13)),
+                const SizedBox(height:3),
+                Text('Availability and delivery charges are confirmed at checkout.',style:TextStyle(color:colors.onSurfaceVariant,fontSize:12,height:1.35)),
+              ])),
+            ]),
+            const Divider(height:22),
+            Row(children:[
+              const Icon(Icons.inventory_2_outlined,color:Color(0xFF176B3A),size:20),
+              const SizedBox(width:9),
+              Expanded(child:Text(p.availableQuantity==null?'Stock details unavailable':'${p.availableQuantity} ${p.unit} available',style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700))),
+              if(p.availableQuantity!=null&&p.availableQuantity!>0)const Text('In stock',style:TextStyle(color:Color(0xFF168548),fontWeight:FontWeight.w800,fontSize:12)),
+            ]),
+          ]),
+        ),
+        Container(
+          color:Colors.white,
+          margin:const EdgeInsets.only(top:8),
+          padding:const EdgeInsets.fromLTRB(16,16,16,18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Text('Product details',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800)),
+            const SizedBox(height:9),
+            Text(p.description?.isNotEmpty==true?p.description!:'Fresh farm listing. Contact the seller for more product information.',style:const TextStyle(fontSize:14,height:1.5)),
+        if(p.sellerName!=null||p.sellerDistrict!=null||p.sellerLogoUrl!=null)Padding(padding:const EdgeInsets.only(top:14),child:Row(children:[
           (p.sellerLogoUrl?.isNotEmpty??false)?WorklyNetworkAvatar(url:p.sellerLogoUrl!,radius:17,semanticLabel:'${p.sellerName??'Seller'} store logo',fallbackIcon:Icons.storefront):CircleAvatar(radius:17,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest,child:const Icon(Icons.storefront,size:18)),
           const SizedBox(width:9),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -453,6 +530,8 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
           if(p.sellerId!=null)TextButton.icon(onPressed:followBusy?null:_toggleSellerFollow,icon:Icon(sellerFollowed?Icons.favorite:Icons.favorite_border,size:17),label:Text(followBusy?'...':sellerFollowed?'Following':'Follow')),
         ])),
         if(p.sellerId!=null)Padding(padding:const EdgeInsets.only(left:44,top:2),child:Text('$sellerFollowers followers',style:Theme.of(context).textTheme.bodySmall)),
+          ]),
+        ),
         if(productOrders.isNotEmpty)...[
           const Divider(height:30),
           const Text('Order tracking',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900)),
