@@ -157,7 +157,8 @@ class _RevosHomePageState extends State<RevosHomePage>{
         category: name,
         products: products.where((p) => p.category.toLowerCase() == name.toLowerCase()).toList(),
         onAdd: _add,
-      ),
+      ),,
+    favoriteButtonBuilder: (product) => _ProductFavoriteButton(product: product as FarmProduct)
     )),
   );
   @override void dispose(){_homeSkeletonTimer?.cancel();super.dispose();}
