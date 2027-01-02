@@ -16,11 +16,16 @@ jobs:
   test-and-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - name: Checkout source
+        id: checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter
+        id: flutter_setup
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
       - name: Generate Android platform scaffold
+        id: android_scaffold
         run: flutter create . --platforms=android --org com.worklyindia --project-name workly_farm
       - name: Add OkHttp required by UCrop image cropper
         run: |
@@ -107,7 +112,9 @@ jobs:
               else:
                   print('No generated adaptive icon background color to change')
           PY
-      - run: flutter pub get
+      - name: Resolve Flutter dependencies
+        id: pub_get
+        run: flutter pub get
       - name: Patch image_cropper Android library compile SDK
         run: |
           python3 - <<'PY'
@@ -158,6 +165,7 @@ jobs:
           echo "Release build failed after 4 attempts."
           exit 1
       - name: Name release APK
+        id: name_apk
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Mart.apk
       - name: Upload Android APK artifact
         id: apk_upload
@@ -168,44 +176,125 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish build summary
+      - name: Publish complete Workly Mart build summary
         if: always()
         shell: bash
         env:
-          ANALYZE_RESULT: ${{ steps.flutter_analyze.outcome || 'not-run' }}
-          TEST_RESULT: ${{ steps.flutter_tests.outcome || 'not-run' }}
-          APK_BUILD_RESULT: ${{ steps.android_build.outcome || 'not-run' }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          REPOSITORY: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          CHECKOUT_STATUS: ${{ steps.checkout.outcome }}
+          FLUTTER_SETUP_STATUS: ${{ steps.flutter_setup.outcome }}
+          ANDROID_SCAFFOLD_STATUS: ${{ steps.android_scaffold.outcome }}
+          PUB_GET_STATUS: ${{ steps.pub_get.outcome }}
+          ANALYZE_STATUS: ${{ steps.flutter_analyze.outcome }}
+          TEST_STATUS: ${{ steps.flutter_tests.outcome }}
+          APK_BUILD_STATUS: ${{ steps.android_build.outcome }}
+          APK_RENAME_STATUS: ${{ steps.name_apk.outcome }}
+          APK_UPLOAD_STATUS: ${{ steps.apk_upload.outcome }}
           ARTIFACT_URL: ${{ steps.apk_upload.outputs.artifact-url }}
+          ARTIFACT_ID: ${{ steps.apk_upload.outputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ steps.apk_upload.outputs.artifact-digest }}
         run: |
-          VERSION_NAME="$(sed -n 's/^version: *//p' pubspec.yaml | cut -d '+' -f 1 | tr -d '\r')"
-          VERSION_CODE="$GITHUB_RUN_NUMBER"
-          APK_PATH="build/app/outputs/flutter-apk/Workly-Mart.apk"
-          if [ -f "$APK_PATH" ]; then
-            APK_SIZE="$(du -h "$APK_PATH" | cut -f1)"
-            APK_SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f1)"
-          else
-            APK_SIZE="Not generated"
-            APK_SHA256="Not available"
-          fi
-          {
-            echo "# Workly Mart — Android Build Summary"
-            echo
-            echo "| Detail | Result |"
-            echo "|---|---|"
-            echo "| Overall job status | **$([[ "$ANALYZE_RESULT" == success && "$TEST_RESULT" == success && "$APK_BUILD_RESULT" == success ]] && echo SUCCESS || echo CHECK REQUIRED)** |"
-            echo "| Branch | `$GITHUB_REF_NAME` |"
-            echo "| Commit | `$GITHUB_SHA` |"
-            echo "| Workflow run | [#$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) |"
-            echo "| Version name | `$VERSION_NAME` |"
-            echo "| Automatic versionCode | `$VERSION_CODE` |"
-            echo "| Flutter Analyze | **$ANALYZE_RESULT** |"
-            echo "| Flutter Tests | **$TEST_RESULT** |"
-            echo "| Android release APK | **$APK_BUILD_RESULT** |"
-            echo "| APK size | $APK_SIZE |"
-            echo "| APK SHA-256 | `$APK_SHA256` |"
-            echo "| Artifact | ${ARTIFACT_URL:-Not uploaded} |"
-            echo "| Artifact digest | ${ARTIFACT_DIGEST:-Not available} |"
-            echo
-            echo "APK artifacts are retained for 14 days. Every workflow run receives a new build number; only builds from the main branch are production candidates."
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import hashlib, os
+          from pathlib import Path
+
+          e = os.environ
+          out = Path(e["GITHUB_STEP_SUMMARY"])
+          def val(k): return e.get(k) or "not run"
+          def pretty(v):
+              return {"success":"Success","failure":"Failed","cancelled":"Cancelled","skipped":"Skipped","not run":"Not run"}.get(v,v)
+
+          steps = [
+              ("Checkout source", "CHECKOUT_STATUS"),
+              ("Flutter SDK setup", "FLUTTER_SETUP_STATUS"),
+              ("Android platform scaffold", "ANDROID_SCAFFOLD_STATUS"),
+              ("Flutter dependency resolution", "PUB_GET_STATUS"),
+              ("Flutter Analyze", "ANALYZE_STATUS"),
+              ("Flutter Tests", "TEST_STATUS"),
+              ("Android release APK build", "APK_BUILD_STATUS"),
+              ("APK rename", "APK_RENAME_STATUS"),
+              ("GitHub APK artifact upload", "APK_UPLOAD_STATUS"),
+          ]
+          failed = [(n,k) for n,k in steps if val(k) == "failure"]
+          skipped = [(n,k) for n,k in steps if val(k) == "skipped"]
+          production = e["REF_NAME"] == "main" and e["EVENT_NAME"] != "pull_request"
+          apk_path = Path("build/app/outputs/flutter-apk/Workly-Mart.apk")
+          if apk_path.is_file():
+              size = apk_path.stat().st_size
+              digest = hashlib.sha256(apk_path.read_bytes()).hexdigest()
+              file_info = (f"{size:,}", f"{size/1_000_000:.2f}", f"{size/(1024*1024):.2f}", digest)
+          else:
+              file_info = ("Not produced", "—", "—", "—")
+
+          pubspec_path = Path("pubspec.yaml")
+          pubspec = pubspec_path.read_text(encoding="utf-8") if pubspec_path.is_file() else ""
+          version_line = next((x.split(":",1)[1].strip() for x in pubspec.splitlines() if x.startswith("version:")), "unknown")
+          version_name = version_line.split("+",1)[0]
+          run_url = f"https://github.com/{e['REPOSITORY']}/actions/runs/{e['RUN_ID']}/attempts/{e['RUN_ATTEMPT']}"
+          overall = "SUCCESS" if all(val(k) == "success" for _,k in steps) else "CHECK REQUIRED"
+
+          lines = [
+              "# Workly Mart Android — complete build summary",
+              "",
+              "| Field | Result |",
+              "|---|---|",
+              "| App | Workly Mart |",
+              "| Application ID | `com.worklyindia.workly_farm` |",
+              f"| Version name | `{version_name}` |",
+              f"| Automatic versionCode | `{e['RUN_NUMBER']}` |",
+              f"| Build result | **{overall}** |",
+              f"| Build type | {'Production main build' if production else 'PR / branch verification build — not production'} |",
+              f"| Branch | `{e['REF_NAME']}` |",
+              f"| Trigger | `{e['EVENT_NAME']}` |",
+              f"| Commit | `{e['COMMIT_SHA']}` |",
+              f"| Workflow run | [#{e['RUN_ID']}]({run_url}) · Attempt {e['RUN_ATTEMPT']} |",
+              f"| APK artifact | {'Uploaded — [Download artifact](' + e['ARTIFACT_URL'] + ')' if e.get('ARTIFACT_URL') else pretty(val('APK_UPLOAD_STATUS'))} |",
+              f"| Artifact ID | {val('ARTIFACT_ID')} |",
+              f"| Artifact digest | `{val('ARTIFACT_DIGEST')}` |",
+              "",
+              "## Step-by-step status",
+              "",
+              "| Step | Status |",
+              "|---|---|",
+          ]
+          lines += [f"| {name} | {pretty(val(key))} |" for name,key in steps]
+          lines += [
+              "",
+              "## APK exact artifact diagnostics",
+              "",
+              "| File | Exact size (bytes) | Decimal MB | Binary MiB | SHA-256 |",
+              "|---|---:|---:|---:|---|",
+              f"| Workly-Mart.apk | {file_info[0]} | {file_info[1]} | {file_info[2]} | `{file_info[3]}` |",
+              "",
+              "## Error details",
+              "",
+          ]
+          if failed:
+              lines += [f"- **{name}:** failed. [Open this run's logs]({run_url}) and inspect the step." for name,_ in failed]
+          else:
+              lines.append("- No failed steps were reported by GitHub Actions.")
+          lines += ["", "## Skip details", ""]
+          if skipped:
+              lines += [f"- **{name}:** skipped by workflow conditions or because an earlier step failed." for name,_ in skipped]
+          else:
+              lines.append("- No workflow steps were skipped.")
+          lines += [
+              "",
+              "## Update and publishing notes",
+              "",
+              "- Each workflow run uses its unique GitHub Actions run number as Android versionCode.",
+              "- A higher versionCode makes a later APK eligible as an Android update only when its application ID and signing certificate also match the installed app.",
+              "- GitHub Actions artifact is a downloadable build output; uploading an artifact does not install the update on users' phones.",
+              "- PR builds are verification-only. Production candidates are builds triggered from main.",
+              "- GitHub Actions artifact retention: 14 days.",
+              "",
+          ]
+          with out.open("a", encoding="utf-8") as f:
+              f.write("\n".join(lines))
+          PY
