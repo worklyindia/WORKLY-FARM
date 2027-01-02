@@ -160,47 +160,57 @@ class _RevosHomePageState extends State<RevosHomePage>{
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 4),
         child: Container(
-          padding: const EdgeInsets.all(WorklySpace.x5),
+          clipBehavior: Clip.antiAlias,
+          padding: const EdgeInsets.fromLTRB(20, 20, 16, 18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(26),
-            boxShadow: [BoxShadow(color: const Color(0xFF176B3A).withOpacity(.20), blurRadius: 22, offset: const Offset(0, 10))],
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF104D2C), Color(0xFF2F8750), Color(0xFF79A94F)],
-            ),
+            color: const Color(0xFF124F36),
+            borderRadius: BorderRadius.circular(WorklyRadius.featured),
           ),
           child: Stack(
             children: [
-              const Positioned(
-                right: 0,
-                bottom: -12,
-                child: Icon(Icons.eco, size: 115, color: Color(0x337FFFFF)),
+              Positioned(
+                right: -30,
+                top: -35,
+                child: Container(
+                  width: 156,
+                  height: 156,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0x33D7F36A), width: 22),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 12,
+                bottom: -18,
+                child: Icon(Icons.shopping_basket_rounded, size: 112,
+                    color: const Color(0x22D7F36A)),
               ),
               Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: const Color(0x33FFFFFF),
+                      color: const Color(0xFFD7F36A),
                       borderRadius: BorderRadius.circular(WorklyRadius.featured),
                     ),
                     child: const Text(
-                      'YOUR EVERYDAY MARKETPLACE',
-                      style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1),
+                      'THE WORKLY WAY TO SHOP',
+                      style: TextStyle(color: Color(0xFF17351F), fontSize: 9,
+                          fontWeight: FontWeight.w900, letterSpacing: .8),
                     ),
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   const Text(
-                    'Everything you need,\nall in one place.',
-                    style: TextStyle(color: Colors.white, fontSize: 23, height: 1.08, fontWeight: FontWeight.w900),
+                    'Good finds.\nEveryday value.',
+                    style: TextStyle(color: Colors.white, fontSize: 25,
+                        height: 1.08, fontWeight: FontWeight.w900, letterSpacing: -.5),
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 8),
                   const Text(
-                    'Discover great products at prices you love',
-                    style: TextStyle(color: Colors.white70, fontSize: 11),
+                    'Explore products picked for everyday living.',
+                    style: TextStyle(color: Color(0xFFDCEBE0), fontSize: 11),
                   ),
                 ],
               ),
