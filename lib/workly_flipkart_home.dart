@@ -143,7 +143,7 @@ class WorklyFlipkartHome extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 2),
               child: Container(
-                height: 164,
+                constraints: const BoxConstraints(minHeight: 164),
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(19),
