@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'workly_icon.dart';
 import 'workly_spacing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -434,9 +435,9 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
         surfaceTintColor:Colors.transparent,
         title:const Text('Product details',style:TextStyle(fontWeight:FontWeight.w800)),
         actions:[
-          IconButton(tooltip:'Share product',onPressed:()async{
+          IconButton(tooltip:'Copy product info',onPressed:()async{
             await Clipboard.setData(ClipboardData(text:'${p.name} - ${_formatProductPrice(unitPrice)} / ${p.unit}'));
-            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product details copied.')));
+            if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product info copied.')));
           },icon:const Icon(Icons.share_outlined)),
           IconButton(tooltip:favoriteSaving?'Updating wishlist':'Wishlist',onPressed:favoriteSaving?null:_toggleFavorite,icon:favoriteSaving?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):Icon(favorite?Icons.favorite:Icons.favorite_border,color:favorite?Colors.red:null))
         ],
