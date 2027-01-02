@@ -132,9 +132,14 @@ jobs:
           if not changed:
               print('image_cropper already uses compile SDK 34 or later')
           PY
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      - run: flutter test
+      - name: Flutter Analyze
+        id: flutter_analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Flutter Tests
+        id: flutter_tests
+        run: flutter test
       - name: Build release APK (retry transient Maven rate limits)
+        id: android_build
         shell: bash
         run: |
           for attempt in 1 2 3 4; do
@@ -154,10 +159,53 @@ jobs:
           exit 1
       - name: Name release APK
         run: cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/Workly-Mart.apk
-      - uses: actions/upload-artifact@v4
+      - name: Upload Android APK artifact
+        id: apk_upload
+        uses: actions/upload-artifact@v4
         with:
           name: Workly-Mart-Android
           path: build/app/outputs/flutter-apk/Workly-Mart.apk
           if-no-files-found: error
           retention-days: 14
 
+      - name: Publish build summary
+        if: always()
+        shell: bash
+        env:
+          ANALYZE_RESULT: ${{ steps.flutter_analyze.outcome || 'not-run' }}
+          TEST_RESULT: ${{ steps.flutter_tests.outcome || 'not-run' }}
+          APK_BUILD_RESULT: ${{ steps.android_build.outcome || 'not-run' }}
+          ARTIFACT_URL: ${{ steps.apk_upload.outputs.artifact-url }}
+          ARTIFACT_DIGEST: ${{ steps.apk_upload.outputs.artifact-digest }}
+        run: |
+          VERSION_NAME="$(sed -n 's/^version: *//p' pubspec.yaml | cut -d '+' -f 1 | tr -d '\r')"
+          VERSION_CODE="$GITHUB_RUN_NUMBER"
+          APK_PATH="build/app/outputs/flutter-apk/Workly-Mart.apk"
+          if [ -f "$APK_PATH" ]; then
+            APK_SIZE="$(du -h "$APK_PATH" | cut -f1)"
+            APK_SHA256="$(sha256sum "$APK_PATH" | cut -d ' ' -f1)"
+          else
+            APK_SIZE="Not generated"
+            APK_SHA256="Not available"
+          fi
+          {
+            echo "# Workly Mart — Android Build Summary"
+            echo
+            echo "| Detail | Result |"
+            echo "|---|---|"
+            echo "| Overall job status | **$([[ "$ANALYZE_RESULT" == success && "$TEST_RESULT" == success && "$APK_BUILD_RESULT" == success ]] && echo SUCCESS || echo CHECK REQUIRED)** |"
+            echo "| Branch | `$GITHUB_REF_NAME` |"
+            echo "| Commit | `$GITHUB_SHA` |"
+            echo "| Workflow run | [#$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) |"
+            echo "| Version name | `$VERSION_NAME` |"
+            echo "| Automatic versionCode | `$VERSION_CODE` |"
+            echo "| Flutter Analyze | **$ANALYZE_RESULT** |"
+            echo "| Flutter Tests | **$TEST_RESULT** |"
+            echo "| Android release APK | **$APK_BUILD_RESULT** |"
+            echo "| APK size | $APK_SIZE |"
+            echo "| APK SHA-256 | `$APK_SHA256` |"
+            echo "| Artifact | ${ARTIFACT_URL:-Not uploaded} |"
+            echo "| Artifact digest | ${ARTIFACT_DIGEST:-Not available} |"
+            echo
+            echo "APK artifacts are retained for 14 days. Every workflow run receives a new build number; only builds from the main branch are production candidates."
+          } >> "$GITHUB_STEP_SUMMARY"
