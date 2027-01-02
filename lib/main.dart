@@ -603,8 +603,7 @@ class _ProductDetailsPageState extends State<ProductDetailsPage>{
             const SizedBox(height:10),SizedBox(width:double.infinity,child:OutlinedButton(onPressed:saving?null:_submitReview,child:Text(saving?'Saving...':'Submit review')))
           ] else Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(Supabase.instance.client.auth.currentUser==null?'Sign in and purchase this product to leave a verified review.':'Purchase this product first to leave a verified review.',style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)))
         ]
-      ]))
-    ]),
+      ]),
     bottomNavigationBar:SafeArea(top:false,child:Padding(
       padding:const EdgeInsets.fromLTRB(16,8,16,8),
       child:Row(children:[
